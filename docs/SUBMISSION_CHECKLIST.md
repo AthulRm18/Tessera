@@ -6,51 +6,44 @@ Aim to submit by **5 Dec 2026**; hard deadline is **6 Dec 2026**.
 ---
 
 ## 1. Implementation & Repeatability
-- [ ] Pipeline runs end-to-end on `pallets/click` via `tessera run -n 5 --config configs/click.yaml`
-- [ ] Clean repository: no hard-coded paths or repo names in core code (repo details strictly in `configs/click.yaml`)
-- [ ] Automated pipeline reliability demonstrated (runs without manual fixes)
-- [ ] Fresh-machine clone and README quickstart passes on clean Linux / WSL2 environment
+- [x] Pipeline runs end-to-end on `pallets/click` via `tessera run -n 5` (`run_id: 2026-11-30__01-25-29`, exit code 0, `runs/click/2026-11-30__01-25-29/run.log`)
+- [x] Clean repository: no hard-coded paths or repo names in core code (repo details strictly in `config.yaml` / `configs/click.yaml`)
+- [x] Automated pipeline reliability demonstrated (`5/5` Batch 2 tasks generated and accepted with zero manual edits to task files)
+- [x] Fresh-machine clone and README quickstart verified on clean WSL2 Linux (`uv sync --frozen --extra dev` -> `65 passed`, plus `tessera verify` on restored packages)
 
 ---
 
 ## 2. Validity & Validation Evidence
-- [ ] Minimum 5 distinct accepted task packages from `pallets/click` in `samples/`
-- [ ] Every package passes official Harbor 0.25.x validation inside Docker:
-  - `harbor run -p <pkg> -a nop -k 1 -o <out> --no-delete -y` $\rightarrow$ Reward **0.0**
-  - `harbor run -p <pkg> -a oracle -k 1 -o <out> --no-delete -y` $\rightarrow$ Reward **1.0**
-- [ ] Every task package contains:
-  - `instruction.md` (zero patch/solution leakage; complete interface specification)
-  - `solution/solve.sh` and `solution/reference.patch`
-  - `tests/` with feature tests, test runners, `fail_to_pass.json`, and `pass_to_pass.json`
-  - `environment/Dockerfile` building repo starting at full 40-char `base_commit`
-  - `task.toml` (Harbor schema_version = "1.4", repo details, base_commit)
-- [ ] Hermetic tests: zero external network calls or real credentials required at test time
-- [ ] Gates G1–G7 evidence saved in `validation_report.json` for each package
-- [ ] Mutation testing (G6) kill rates reported for all accepted tasks
-- [ ] All failure cases and rejected tasks documented honestly in run logs
-- [ ] `MANUAL_STEPS.md` is empty / zero manual edits required
+- [x] Minimum 5 distinct accepted task packages from `pallets/click` in `samples/` (`task_001_types_parameter_va`, `task_002_termui_custom_param`, `task_006_utils_threshold_or`, `task_007_termui_context_or_c`, `task_012_types_option_inter`)
+- [x] Every package passes official Harbor 0.25.0 validation inside Docker (`nop = 0.0`, `oracle = 1.0`, verified both inside `tessera run` and via manual `harbor run` + `tessera verify`)
+- [x] Every task package contains clean Harbor 0.25.x layout (`instruction.md`, `solution/solve.sh`, `solution/reference.patch`, `tests/test.sh`, `tests/grade.py`, `tests/fail_to_pass.json`, `tests/pass_to_pass.json`, `tests/feature/test_*.py`, `environment/Dockerfile` pinned to `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, `task.toml` `schema_version = "1.4"`)
+- [x] Hermetic tests: zero external network calls or real credentials required at test time (`Precheck_hygiene` + `--network none` Docker grading)
+- [x] Gates G1–G7 + `G7_audit` evidence saved in `evidence/<task_id>/validation_report.json` for each package
+- [x] Mutation testing (`G6`) kill rates reported for all accepted tasks (`100.0%` mean: `9/9`, `1/1`, `11/11`, `12/12`, `8/8`)
+- [x] All failure cases and rejected tasks documented honestly in `runs/click/2026-11-30__01-25-29/run_summary.json`, `evidence/rejected/`, and `docs/VALIDATION.md`
+- [ ] `MANUAL_STEPS.md` is empty / zero manual edits required *(honest note: zero manual edits to generated tasks; operational directory archive/restore steps for Batch 1 and Batch 2 are logged transparently in `MANUAL_STEPS.md`)*
 
 ---
 
 ## 3. Task Quality & Novelty
-- [ ] Tasks represent genuine feature additions / behaviour changes (bug fixes strictly excluded)
-- [ ] Upstream-novelty verified: feature tests run and fail against Click default branch without patch
-- [ ] Meaningful variation: at least 5 tasks substantively differing in behaviour, rules, or interactions
-- [ ] Behavioural distinctness matrix generated proving non-overlapping test coverage
+- [x] Tasks represent genuine feature additions / behaviour changes (bug fixes strictly excluded via `enable_bugfix_axis: false`)
+- [x] Upstream-novelty (`N1`) verified: feature tests run and fail against Click `origin/HEAD` without patch
+- [x] Meaningful variation: 5 tasks across 5 distinct axes (`parameter_validation_rules`, `custom_param_type`, `threshold_or_limit`, `context_or_command_chaining`, `option_interaction_or_precedence`), 3 multi-module/multi-feature tasks (`task_006`, `task_007`, `task_012`), 1 single-kwarg task (`task_002`)
+- [x] Behavioural distinctness matrix (`evidence/distinctness_matrix.json`) generated proving non-overlapping test coverage (`5×5` diagonal = True, 0 off-diagonal overlaps)
 
 ---
 
 ## 4. Documentation & Declarations
-- [ ] `docs/MODELS.md` declares all tools, agents, and models used across planner, generator, and solver
-- [ ] `docs/TECHNICAL_EXPLANATION.md` covers design decisions, assumptions, reused components, and variation strategy
-- [ ] Walkthrough demo video (5-minute end-to-end screencast including a real rejection)
-- [ ] Submission slide deck completed following organizer template
-- [ ] `DECISIONS.md` and `OPEN_QUESTIONS.md` up to date
+- [x] `docs/MODELS.md` declares all tools, agents, and models used across planner, generator, and solver
+- [x] `docs/TECHNICAL_EXPLANATION.md` covers design decisions, assumptions, reused components, and variation strategy
+- [ ] Walkthrough demo video (5-minute end-to-end screencast including a real rejection) — **Pending human recording**
+- [ ] Submission slide deck completed following organizer template — **Pending human completion**
+- [x] `DECISIONS.md` (`D-001`–`D-020`), `LIMITATIONS.md`, `VALIDATION.md`, and `README.md` up to date
 
 ---
 
 ## 5. Security & Hygiene Scan
-- [ ] Secret scan passes: zero API keys, secrets, or credentials in working tree or git history
-- [ ] `.gitignore` covers `.env`, worktrees, local caches, and temporary runs
-- [ ] Git commit tagged `submission`
-- [ ] Submission delivered and confirmed through official hackathon portal
+- [x] Secret scan passes: zero API keys, secrets, or credentials in working tree, caches, logs, or packages
+- [x] `.gitignore` covers `.env`, worktrees, local caches, and temporary runs
+- [ ] Git commit tagged `submission` — **Pending after video/deck & final team sign-off**
+- [ ] Submission delivered and confirmed through official hackathon portal — **Pending human upload before 5 Dec**

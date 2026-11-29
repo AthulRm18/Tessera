@@ -118,3 +118,15 @@ Context: Free-tier Gemini quota (`20` requests/day) blocked multi-task runs. Ope
 Decision: Install official `openai` SDK (`>=3.0.0`, installed `3.60.0`), support `max_completion_tokens` and `OPENAI_REASONING_EFFORT=low` in `factory/llm.py`, and use `gpt-6-luna` (planner), `gpt-6.1-terra` (generator/repair), and `gpt-6.1-sol` (independent G7 solver).
 Alternatives: Stay on free-tier Gemini (`limit: 20/day`) or single-model generator+solver.
 Consequences: Zero daily request cap, independent G7 verification, and low estimated token cost (`~$1–$2` across 5 tasks).
+
+### D-019 · Simplify to two model env vars and add G7 Fairness Audit · 2026-11-30
+Context: Planner/generator/repair share one capable model (`LLM_MODEL=gpt-6.1-terra`) while G7 blind solving uses a stronger distinct model (`LLM_SOLVER_MODEL=gpt-6.1-sol`). Partial G7 failures (`< 1.0`) needed structured separation between specification gaps, over-specified tests, and genuine solver errors.
+Decision: Remove unused planner role env vars; on `G7 reward < 1.0` run one structured `run_g7_fairness_audit` step (`instruction_gap` / `overspecified_test` / `solver_error`). Amendments re-run ALL gates + G7 once; `solver_error` requires programmatically verified verbatim quotes in `instruction.md` and labels the task `hard: solver 0.xx`.
+Alternatives: Blindly accept all partial G7 failures without checking specification fairness.
+Consequences: Eliminates false-negative test assertions (e.g. unstated docstring phrase checks on `task_002`) while keeping genuine hard tasks cleanly labeled.
+
+### D-020 · Enforce task-shape diversity quotas and prompt normalization · 2026-11-30
+Context: Unconstrained runs skewed toward "add one keyword parameter with validation" shapes, and raw pytest durations shifted prompt tail slices across Windows/Linux replay runs.
+Decision: Classify shapes from actual `reference.patch` `src/` files and hunks; enforce `<= 2` single-kwarg tasks and `>= 3` multi-feature/module tasks across the accepted 5; add cross-run package overwrite/delete guards; normalize durations, temp paths, ports, timestamps, and unordered sets before hashing or slicing prompts.
+Alternatives: Manual filtering after generation.
+Consequences: Fully automated portfolio diversity (`task_006`, `task_007`, `task_012` span 2–3 `src/` modules each) and zero risk of clobbering prior runs.

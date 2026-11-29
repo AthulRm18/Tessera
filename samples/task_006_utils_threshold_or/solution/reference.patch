@@ -1,0 +1,184 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..48d6cc9 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -36,6 +36,7 @@ from .exceptions import FileError as FileError
+ from .exceptions import MissingParameter as MissingParameter
+ from .exceptions import NoSuchCommand as NoSuchCommand
+ from .exceptions import NoSuchOption as NoSuchOption
++from .exceptions import OutputLimitExceeded as OutputLimitExceeded
+ from .exceptions import UsageError as UsageError
+ from .formatting import HelpFormatter as HelpFormatter
+ from .formatting import wrap_text as wrap_text
+@@ -71,6 +72,7 @@ from .utils import echo as echo
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
+ from .utils import open_file as open_file
++from .utils import output_budget as output_budget
+ 
+ 
+ def __getattr__(name: str) -> object:
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..65964c0 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -7,6 +7,7 @@ from gettext import ngettext
+ 
+ from ._compat import get_text_stderr
+ from .globals import resolve_color_default
++from .utils import _suspend_output_budget
+ from .utils import echo
+ from .utils import format_filename
+ 
+@@ -55,14 +56,22 @@ class ClickException(Exception):
+         return self.message
+ 
+     def show(self, file: t.IO[t.Any] | None = None) -> None:
+-        if file is None:
+-            file = get_text_stderr()
++        with _suspend_output_budget():
++            if file is None:
++                file = get_text_stderr()
++
++            echo(
++                _("Error: {message}").format(message=self.format_message()),
++                file=file,
++                color=self.show_color,
++            )
+ 
+-        echo(
+-            _("Error: {message}").format(message=self.format_message()),
+-            file=file,
+-            color=self.show_color,
+-        )
++
++class OutputLimitExceeded(ClickException):
++    """Raised when an echo payload exceeds an active output budget."""
++
++    def __init__(self) -> None:
++        super().__init__("Output limit exceeded.")
+ 
+ 
+ class UsageError(ClickException):
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..2df7de5 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -237,6 +237,59 @@ class _KeepOpenFile:
+         return iter(self._file)
+ 
+ 
++def _output_budget_state() -> t.Any:
++    # Initialize lazily to avoid adding contextvars to Click's startup imports.
++    from contextvars import ContextVar
++
++    return globals().setdefault(
++        "_output_budget_context", ContextVar("click_output_budgets", default=())
++    )
++
++
++def output_budget(limit: int) -> t.ContextManager[None]:
++    """Limit the cumulative payload size of echo calls in this context.
++
++    Text is measured in Unicode code points and binary output in bytes.
++    Nested scopes apply all their limits.
++    """
++    if isinstance(limit, bool) or not isinstance(limit, int):
++        raise TypeError("limit must be an integer")
++
++    if limit < 0:
++        raise ValueError("limit must be non-negative")
++
++    from contextlib import contextmanager
++
++    @contextmanager
++    def scope() -> t.Iterator[None]:
++        state = _output_budget_state()
++        marker = object()
++        state.set((*state.get(), (marker, limit)))
++
++        try:
++            yield None
++        finally:
++            state.set(tuple(item for item in state.get() if item[0] is not marker))
++
++    return scope()
++
++
++def _suspend_output_budget() -> t.ContextManager[None]:
++    from contextlib import contextmanager
++
++    @contextmanager
++    def suspended() -> t.Iterator[None]:
++        state = _output_budget_state()
++        token = state.set(())
++
++        try:
++            yield None
++        finally:
++            state.reset(token)
++
++    return suspended()
++
++
+ def echo(
+     message: object = None,
+     file: t.IO[t.Any] | None = None,
+@@ -313,25 +366,42 @@ def echo(
+         file.flush()
+         return
+ 
+-    # If there is a message and the value looks like bytes, we manually
+-    # need to find the binary stream and write the message in there.
+-    # This is done separately so that most stream types will work as you
+-    # would expect. Eg: you can write to StringIO for other cases.
++    # Measure text after ANSI handling. Binary output is never stripped.
++    if isinstance(out, str) and should_strip_ansi(file, resolve_color_default(color)):
++        out = strip_ansi(out)
++
++    state = globals().get("_output_budget_context")
++    budgets = state.get() if state is not None else ()
++    size = len(out)
++
++    if any(size > remaining for _, remaining in budgets):
++        from .exceptions import OutputLimitExceeded
++
++        raise OutputLimitExceeded()
++
++    binary_file = None
++
+     if isinstance(out, (bytes, bytearray)):
+         binary_file = _find_binary_writer(file)
+-        if binary_file is not None:
+-            file.flush()
+-            binary_file.write(out)
+-            binary_file.flush()
+-            return
+ 
+-    # ANSI style code support. For no message or bytes, nothing happens.
+-    # When outputting to a file instead of a terminal, strip codes.
+-    elif should_strip_ansi(file, resolve_color_default(color)):
+-        out = strip_ansi(out)
++    if binary_file is not None:
++        file.flush()
++        binary_file.write(out)
++        binary_file.flush()
++    else:
++        file.write(out)  # type: ignore
++        file.flush()
+ 
+-    file.write(out)  # type: ignore
+-    file.flush()
++    if budgets:
++        # Commit only after all stream operations succeed. Preserve any scope
++        # changes made by a reentrant stream.
++        markers = {marker for marker, _ in budgets}
++        state.set(
++            tuple(
++                (marker, remaining - size if marker in markers else remaining)
++                for marker, remaining in state.get()
++            )
++        )
+ 
+ 
+ def _get_binary_stream(name: t.Literal["stdin", "stdout", "stderr"]) -> t.BinaryIO:

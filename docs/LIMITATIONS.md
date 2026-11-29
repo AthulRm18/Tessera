@@ -7,9 +7,11 @@ Honest limits are scored under "engineering judgement". Keep this accurate: conf
 2. **Equivalent mutants.** Some mutants do not change behaviour; they cannot be detected automatically, so kill rate underestimates test strength slightly.
 3. **Shared blind spots.** The same model writes the reference patch and feature tests; both may miss the same subtle edge case. Container mutation (G6) and independent solving (G7) reduce but do not remove this.
 4. **Solver nondeterminism.** A 2-attempt solver budget gives a solvability/difficulty signal, not a guarantee across arbitrary agents.
-5. **Simple mutation operators.** Line-level operators on added `src/` lines only; no AST-level semantic or multi-line mutants.
+5. **Simple mutation operators & small-diff variance.** Line-level operators on added `src/` lines only; no AST-level semantic or multi-line mutants. Tasks with very concise diffs (e.g. `task_002_termui_custom_param` in Batch 2: `1/1` mutant on a single guard condition) yield low mutant counts.
 6. **Single target repo proven.** Pipeline code is config-driven (verified natively on a local fixture repo and stand-ins earlier), while full Harbor 0.25.0 container submission validation is proven only on `pallets/click` (`8.5.1`).
 7. **Windows worktree file locking.** Temporary git worktrees under Windows occasionally hit transient `Permission denied` locks during `git worktree remove`; handled via retry + read-only bit clearing + `git worktree prune`.
+8. **Cross-platform `--replay` cache nuance.** Batch 2 (`2026-11-30__01-25-29`) ran prior to commit `21835fe`, which fixed tail slicing (`[-4500:]`) to normalize pytest output *before* slicing. Consequently, Batch 2's cache replays `task_001` cleanly on WSL2 Linux (`100%` hits) and misses at `task_002`'s fairness audit slice (`2786cd969102` vs `5fef03768d83`); the post-fix normalization is covered by `tests/test_llm.py`.
+9. **G7 solver synthesis failures.** In Batch 2, `task_012_types_option_inter` received `0.00` from `gpt-6.1-sol` because both attempts failed SEARCH/REPLACE synthesis (attempt 1 tried creating a new file; attempt 2 missed verbatim context), accepted via verified `solver_error` audit quotes alongside `oracle = 1.0` and `G6 = 8/8` (`100%`).
 
 ## Failure modes seen during development
 | What failed | Where observed | Mitigation |

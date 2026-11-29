@@ -28,6 +28,7 @@ evidence/
 jobs/
 scratch/
 temp_harbor_init/
+.tessera_run_owners.json
 
 # Target repos (supplied separately; never modify in place)
 target_repo/

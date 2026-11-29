@@ -1,0 +1,20 @@
+[
+  "tests/feature/test_prompt_default_formatter.py::test_signature_reexport_and_existing_positional_arguments",
+  "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_falsey_default_once_before_input[0]",
+  "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_falsey_default_once_before_input[False]",
+  "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_falsey_default_once_before_input[]",
+  "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_original_file_and_callable_defaults",
+  "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[original-False-Value: ]",
+  "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[original--Value: ]",
+  "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[None-True-Value: ]",
+  "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[original-custom-Value [(custom)]: ]",
+  "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[None-custom-Value [(custom)]: ]",
+  "tests/feature/test_prompt_default_formatter.py::test_decorated_command_converts_original_default_or_input[\\n-converted:7]",
+  "tests/feature/test_prompt_default_formatter.py::test_decorated_command_converts_original_default_or_input[12\\n-converted:12]",
+  "tests/feature/test_prompt_default_formatter.py::test_formatter_exception_propagates_unchanged_before_input[exception0]",
+  "tests/feature/test_prompt_default_formatter.py::test_formatter_exception_propagates_unchanged_before_input[exception1]",
+  "tests/feature/test_prompt_default_formatter.py::test_retries_and_confirmation_do_not_reformat",
+  "tests/feature/test_prompt_default_formatter.py::test_choices_suffix_and_stderr_use_formatted_preview",
+  "tests/feature/test_prompt_default_formatter.py::test_formatted_preview_obeys_existing_ansi_handling",
+  "tests/feature/test_prompt_default_formatter.py::test_prompt_documents_display_only_formatter"
+]

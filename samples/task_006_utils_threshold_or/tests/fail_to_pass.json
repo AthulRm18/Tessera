@@ -1,0 +1,18 @@
+[
+  "tests/feature/test_output_budget.py::test_scope_validation_and_public_aliases",
+  "tests/feature/test_output_budget.py::test_nested_scopes_restore_remaining_allowance_after_exception",
+  "tests/feature/test_output_budget.py::test_text_conversion_newline_and_color_are_counted_after_rendering",
+  "tests/feature/test_output_budget.py::test_binary_payload_and_newline_are_counted_as_bytes",
+  "tests/feature/test_output_budget.py::test_all_destinations_share_budget_and_exact_boundary",
+  "tests/feature/test_output_budget.py::test_rejection_does_not_write_flush_or_consume_any_scope",
+  "tests/feature/test_output_budget.py::test_missing_default_stream_and_conversion_failure_do_not_consume",
+  "tests/feature/test_output_budget.py::test_write_and_flush_failures_leave_all_allowances_unchanged",
+  "tests/feature/test_output_budget.py::test_empty_flush_and_short_write_contract",
+  "tests/feature/test_output_budget.py::test_exception_diagnostics_are_exempt_and_preserve_remaining_budget",
+  "tests/feature/test_output_budget.py::test_exception_show_stream_selection_errors_and_overrides",
+  "tests/feature/test_output_budget.py::test_copied_contexts_inherit_remaining_and_diverge",
+  "tests/feature/test_output_budget.py::test_async_task_inherits_snapshot_and_is_independent",
+  "tests/feature/test_output_budget.py::test_new_thread_has_no_budget_without_context_propagation",
+  "tests/feature/test_output_budget.py::test_nested_limit_rejection_then_success_across_text_and_binary",
+  "tests/feature/test_output_budget.py::test_cli_behavior_without_budget_and_exception_reporting"
+]
