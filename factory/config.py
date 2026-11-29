@@ -29,18 +29,19 @@ class RepoConfig(BaseModel):
 class GenerationConfig(BaseModel):
     """Task generation settings."""
 
-    n_tasks: int = Field(default=6, ge=1)   # target: 5–6 strong tasks
+    n_tasks: int = Field(default=5, ge=1)
+    max_candidates: int = Field(default=12, ge=1)
     behaviour_axes: list[str] = Field(default_factory=lambda: [
-        "new_business_rule",
+        "parameter_validation_rules",
+        "custom_param_type",
+        "option_interaction_or_precedence",
+        "help_formatting_behaviour",
+        "context_or_command_chaining",
         "threshold_or_limit",
         "state_transition",
-        "validation_and_error_policy",
-        "ordering_or_priority",
-        "interaction_between_features",
         "idempotency",
-        "rounding_or_units",
     ])
-    enable_bugfix_axis: bool = False   # enable only after feature tasks work (UNVERIFIED organizer req)
+    enable_bugfix_axis: bool = False   # Official PDF strictly excludes bug fixes
     max_repairs: int = Field(default=2, ge=0)
 
 
@@ -49,10 +50,15 @@ class GatesConfig(BaseModel):
 
     determinism_runs: int = Field(default=3, ge=1)
     mutation_kill_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
-    solver_attempts: int = Field(default=3, ge=1)
+    base_fail_ratio_min: float = Field(default=0.80, ge=0.0, le=1.0)
+    base_fail_ratio_repair_min: float = Field(default=0.50, ge=0.0, le=1.0)
+    fail_to_pass_min_count: int = Field(default=5, ge=1)
+    solver_attempts: int = Field(default=2, ge=1)
     solver_provider_env: str = "LLM_SOLVER_PROVIDER"
     # G7 uses a DIFFERENT model/session than the generator
     solver_model_env: str = "LLM_SOLVER_MODEL"
+    solver_model_pinned: str = ""
+    solver_reasoning_effort: str = "medium"
 
 
 class LLMConfig(BaseModel):
@@ -60,10 +66,12 @@ class LLMConfig(BaseModel):
 
     provider_env: str = "LLM_PROVIDER"
     model_env: str = "LLM_MODEL"
-    planner_model_env: str = "LLM_PLANNER_MODEL"
-    key_env: str = "LLM_API_KEY"
-    max_tokens: int = Field(default=4096, ge=256)
+    key_env: str = "OPENAI_API_KEY"
+    model_pinned: str = ""
+    max_tokens: int = Field(default=16384, ge=256)
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    planner_reasoning_effort: str = "low"
+    generator_reasoning_effort: str = "medium"
 
 
 class OutputConfig(BaseModel):

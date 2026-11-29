@@ -14,6 +14,7 @@ repo:
 
 generation:
   n_tasks: 5
+  max_candidates: 12
   enable_bugfix_axis: false  # Official PDF strictly excludes bug fixes
   behaviour_axes:
     - parameter_validation_rules
@@ -29,23 +30,30 @@ generation:
 gates:
   determinism_runs: 3
   mutation_kill_threshold: 0.70
+  base_fail_ratio_min: 0.80
+  base_fail_ratio_repair_min: 0.50
+  fail_to_pass_min_count: 5
   solver_attempts: 2
   solver_provider_env: "LLM_SOLVER_PROVIDER"
   solver_model_env: "LLM_SOLVER_MODEL"
+  solver_model_pinned: "gpt-6.1-sol (verified 2026-11-29)"
+  solver_reasoning_effort: "medium"
 
 llm:
   provider_env: "LLM_PROVIDER"
-  planner_model_env: "LLM_PLANNER_MODEL"
   model_env: "LLM_MODEL"
   key_env: "OPENAI_API_KEY"
+  model_pinned: "gpt-6.1-terra (verified 2026-11-29)"
   max_tokens: 16384
   temperature: 0.2
+  planner_reasoning_effort: "low"
+  generator_reasoning_effort: "medium"
 
 budget:
   max_tokens_per_run: 1000000
-  max_cost_per_run: 2.00
+  max_cost_per_run: 3.00
   max_tokens_per_task: 120000
-  max_cost_per_task: 0.40
+  max_cost_per_task: 0.45
 
 output:
   runs_dir: "runs/click"

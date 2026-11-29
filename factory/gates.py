@@ -123,6 +123,75 @@ def _check_syntax(wt: Path, ctx: GateContext) -> tuple[bool, str]:
 # G2 — Fail-to-pass
 # ---------------------------------------------------------------------------
 
+def count_added_executable_lines(patch_text: str, src_prefix: str = "src/") -> int:
+    """Count non-trivial executable lines added under src_prefix in a unified diff."""
+    current_file: str | None = None
+    in_docstring: str | None = None
+    count = 0
+
+    for raw in patch_text.splitlines():
+        if raw.startswith("+++ b/"):
+            current_file = raw[6:].strip()
+            in_docstring = None
+            continue
+        if raw.startswith("--- ") or raw.startswith("@@ "):
+            in_docstring = None
+            continue
+        if not raw.startswith("+") or raw.startswith("+++"):
+            continue
+        if not current_file:
+            continue
+        if src_prefix and not current_file.startswith(src_prefix):
+            continue
+
+        stripped = raw[1:].strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        # Handle Python multi-line docstrings cleanly
+        if in_docstring is not None:
+            if in_docstring in stripped:
+                in_docstring = None
+            continue
+        for quote in ('"""', "'''"):
+            if stripped.startswith(quote):
+                rest = stripped[3:]
+                if quote not in rest:
+                    in_docstring = quote
+                stripped = ""
+                break
+        if not stripped:
+            continue
+
+        if stripped.startswith(("import ", "from ", "class ", "def ")):
+            continue
+        count += 1
+
+    return count
+
+
+def evaluate_base_feature_ratio(ctx: GateContext) -> dict[str, Any]:
+    """Run feature tests natively on unmodified base and compute failing share."""
+    with _temp_worktree(ctx) as wt:
+        base_result = _run_feature_tests(ctx, wt)
+
+    _print_test_result(base_result, "base", expect_fail=True)
+    total = base_result.total or (base_result.n_passed + base_result.n_failed + base_result.n_errors)
+    failing = base_result.n_failed + base_result.n_errors
+    ratio = (failing / total) if total > 0 else 0.0
+    return {
+        "total": total,
+        "n_passed": base_result.n_passed,
+        "n_failed": failing,
+        "fail_ratio": round(ratio, 4),
+        "passed_ids": base_result.passed_ids,
+        "failed_ids": base_result.failed_ids + base_result.error_ids,
+        "failure_types": base_result.failure_types,
+        "duration_s": base_result.duration_s,
+        "raw_output": base_result.raw_output,
+    }
+
+
 def run_g2(ctx: GateContext) -> G2Result:
     """G2: Feature tests FAIL on base, PASS with reference patch.
 
@@ -133,7 +202,7 @@ def run_g2(ctx: GateContext) -> G2Result:
 
     Import/syntax errors in feature tests do NOT count as valid failures (G2 fails).
     """
-    console.print("\n[bold]G2[/bold] fail-to-pass")
+    console.print("  [bold]G2[/bold] fail-to-pass")
 
     organizer = OrganizerChecks()
 
@@ -141,7 +210,7 @@ def run_g2(ctx: GateContext) -> G2Result:
     with _temp_worktree(ctx) as wt:
         base_result = _run_feature_tests(ctx, wt)
 
-    _print_test_result(base_result, "base (expect FAIL)")
+    _print_test_result(base_result, "base", expect_fail=True)
     organizer.original_repo_works = True  # the base repo is intact (G1 confirmed)
 
     # Reject if base failures are import/syntax errors — not valid failures
@@ -441,4 +510,5 @@ def _temp_worktree(ctx: GateContext):  # type: ignore[type-arg]
                 remove_worktree(ctx.repo_path, wt)
             except Exception:
                 pass
-        shutil.rmtree(str(parent), ignore_errors=True)
+        from factory.repo import _force_rmtree
+        _force_rmtree(parent)

@@ -23,14 +23,14 @@ from factory.schemas import CoverageGrid, TaskPlan
 console = Console()
 
 PLAN_SYSTEM_PROMPT = """You are a senior software engineer designing realistic feature-development coding tasks for an AI coding benchmark.
-Given an existing source code module, its real symbols, and a targeted behaviour axis:
-Propose a realistic, grounded feature addition or behaviour extension that builds naturally on existing code.
+Given an existing source code module, its AST symbol signatures, and a targeted behaviour axis:
+Propose a realistic, grounded NEW feature or behaviour extension that does NOT already exist in the base repository.
 Constraints:
-- Only propose NEW features or behaviour extensions; NEVER propose bug fixes or code cleanups.
-- Reference ONLY real symbols that exist in the module.
-- Do NOT propose trivial documentation changes, logging-only tweaks, or variable renaming.
-- Propose a concrete, deterministic, testable behavioral capability, validation rule, option interaction, formatting rule, or state transition.
-- Do NOT propose features requiring network I/O, external credentials, or non-deterministic wall-clock sleeps.
+- Only propose NEW features or behaviour extensions; NEVER propose bug fixes, cleanups, logging-only tweaks, or docs-only changes.
+- Reference ONLY real symbols that exist in the module under `target_symbols`.
+- Cite a verbatim 1-4 line `quoted_excerpt` from the module source showing current behaviour, and explicitly state `missing_behaviour` (what is currently NOT supported).
+- List any brand-new public symbol or keyword parameter names in `proposed_new_symbols` so we can verify they do not already exist upstream.
+- Propose concrete, deterministic, testable behaviour; NO network I/O, external credentials, or wall-clock timing dependence.
 - Respond ONLY with a valid JSON object matching the requested schema.
 """
 
@@ -60,6 +60,52 @@ def _select_source_modules(repo_map: list[FileSymbols]) -> list[FileSymbols]:
     return source_modules
 
 
+def _find_existing_proposed_symbols(
+    repo_path: Path,
+    module_path: str,
+    proposed_symbols: list[str],
+    repo_map: list[FileSymbols] | None = None,
+) -> list[str]:
+    """Cheap grep/AST check: detect proposed 'new' public names already present at base."""
+    if not proposed_symbols:
+        return []
+    import re
+
+    mod_file = repo_path / module_path
+    mod_text = mod_file.read_text(encoding="utf-8", errors="ignore") if mod_file.exists() else ""
+
+    known_top: set[str] = set()
+    if repo_map:
+        for fs in repo_map:
+            known_top.update(fs.classes)
+            known_top.update(fs.functions)
+            known_top.update(fs.exports)
+
+    collisions: list[str] = []
+    for raw in proposed_symbols:
+        sym = str(raw).strip().split("(")[0].strip()
+        if not sym:
+            continue
+        if "." in sym:
+            owner, member = sym.rsplit(".", 1)
+            owner = owner.split(".")[-1].strip()
+            member = member.strip()
+            if mod_text and member:
+                # Check if def member( or self.member or parameter member= already exists near class owner
+                class_m = re.search(rf"class\s+{re.escape(owner)}\b.*?(?=\nclass\s|\Z)", mod_text, re.DOTALL)
+                scope = class_m.group(0) if class_m else mod_text
+                if re.search(rf"\bdef\s+{re.escape(member)}\s*\(", scope) or re.search(
+                    rf"\b{re.escape(member)}\s*[:=]", scope
+                ):
+                    collisions.append(sym)
+        else:
+            if sym in known_top:
+                collisions.append(sym)
+            elif mod_text and re.search(rf"^(?:class|def|async\s+def)\s+{re.escape(sym)}\b", mod_text, re.MULTILINE):
+                collisions.append(sym)
+    return collisions
+
+
 def plan_task_with_llm(
     plan_id: str,
     module: FileSymbols,
@@ -69,6 +115,7 @@ def plan_task_with_llm(
     ledger: UsageLedger | None = None,
     cache_dir: Path | str | None = None,
     prior_titles: list[str] | None = None,
+    repo_path: Path | str = "target_repo",
 ) -> TaskPlan:
     """Ground a (module, axis, partner) grid cell into a concrete TaskPlan using LLM."""
     existing_symbols = [
@@ -84,14 +131,15 @@ def plan_task_with_llm(
     if prior_titles:
         avoid_str = f"Avoid overlapping with already planned tasks: {', '.join(prior_titles)}\n"
 
+    repo_root = Path(repo_path)
     outline = ""
-    if Path("target_repo", module.path).exists():
+    if (repo_root / module.path).exists():
         from factory.repo import extract_module_outline
-        outline = extract_module_outline("target_repo", module.path, max_chars=3000)
+        outline = extract_module_outline(repo_root, module.path, max_chars=2600)
 
     prompt = (
         f"Module: {module.path}\n"
-        f"Existing Public Symbols & Signatures (DO NOT re-propose parameters or features already present!):\n"
+        f"Existing Public Symbols & Signatures (DO NOT re-propose behaviour/params already present!):\n"
         f"{outline or ', '.join(existing_symbols[:18])}\n\n"
         f"Targeted Behaviour Axis: {axis}\n"
         f"Interaction Partner Module: {partner_path or 'None (isolated within module)'}\n"
@@ -100,28 +148,34 @@ def plan_task_with_llm(
         '{\n'
         '  "title": "<short descriptive NEW feature title>",\n'
         '  "description": "<clear description of the NEW feature/behaviour rule and expected CLI/API contract>",\n'
-        '  "target_symbols": ["<1-3 real public symbol names from the module that will be extended or referenced>"]\n'
+        '  "target_symbols": ["<1-3 real existing symbol names in this module>"],\n'
+        '  "quoted_excerpt": "<verbatim 1-4 line excerpt from the module signatures/code showing current behaviour>",\n'
+        '  "missing_behaviour": "<one clear sentence stating what is NOT supported today>",\n'
+        '  "proposed_new_symbols": ["<any new public classes, functions, methods, or keyword parameters introduced>"]\n'
         '}\n'
     )
 
-    model_env = getattr(llm_cfg, "planner_model_env", llm_cfg.model_env)
     data = call_llm(
         messages=[
             {"role": "system", "content": PLAN_SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
         ],
         provider_env=llm_cfg.provider_env,
-        model_env=model_env,
+        model_env=llm_cfg.model_env,
         ledger=ledger,
         cache_dir=cache_dir,
-        max_tokens=4096,
+        max_tokens=1536,
         temperature=llm_cfg.temperature,
         expect_json=True,
+        reasoning_effort=getattr(llm_cfg, "planner_reasoning_effort", "low"),
     )
 
     title = data.get("title", f"Feature on {Path(module.path).stem} ({axis})")
     description = data.get("description", f"Add {axis} behavior to {module.path}")
     target_symbols = data.get("target_symbols", [])
+    quoted_excerpt = str(data.get("quoted_excerpt", "") or "")
+    missing_behaviour = str(data.get("missing_behaviour", "") or "")
+    proposed_symbols = [str(s) for s in (data.get("proposed_new_symbols") or []) if s]
 
     return TaskPlan(
         plan_id=plan_id,
@@ -131,6 +185,9 @@ def plan_task_with_llm(
         title=title,
         description=description,
         target_symbols=target_symbols,
+        quoted_excerpt=quoted_excerpt,
+        missing_behaviour=missing_behaviour,
+        proposed_symbols=proposed_symbols,
     )
 
 
@@ -216,7 +273,19 @@ def build_coverage_grid(
                 ledger=ledger,
                 cache_dir=cfg.output.cache_dir,
                 prior_titles=prior_titles,
+                repo_path=cfg.repo.path,
             )
+            collisions = _find_existing_proposed_symbols(
+                Path(cfg.repo.path),
+                module.path,
+                plan.proposed_symbols,
+                repo_map=repo_map,
+            )
+            if collisions:
+                console.print(
+                    f"  [yellow]Dropped plan {plan_id}: proposed symbols already exist at base ({collisions})[/yellow]"
+                )
+                continue
             prior_titles.append(plan.title)
             grid_plans.append(plan)
             plan_idx += 1

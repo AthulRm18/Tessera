@@ -1,40 +1,29 @@
-# Coding Task Factory
+# Tessera — Coding Task Factory
 
-Turn a real codebase into **solvable, testable, meaningfully different** feature-development tasks for evaluating AI coding systems. Every task ships with requirements, a reference implementation, feature tests and regression checks, and is only accepted if it passes automated validation gates.
+Turn a real codebase into **solvable, testable, meaningfully different** feature-development tasks for evaluating AI coding systems (Innodata Frontier AI Hackathon 2026, Track 1 — `pallets/click` `8.5.1`).
 
-**Status:** pre-development. Fill the sections marked `FILL` from real runs only. Never write a number you did not measure.
-
-## What it does
-1. **Profiles** the supplied repo (stack, test command, baseline health, repo map).
-2. **Plans** a coverage grid of distinct tasks (module x behaviour axis x interaction).
-3. **Generates** requirements, a reference patch and tests with an LLM, inside isolated git worktrees.
-4. **Validates** each task through gates G1-G7 (fail-to-pass, no regressions, determinism, traceability, mutation check, independent solve).
-5. **Checks distinctness** behaviourally (task A's tests vs task B's patch).
-6. **Packages** accepted tasks in the official interface format, plus a clean-room `verify` command.
-7. **Reports** real numbers: acceptance rate, mutation kill rate, solver pass rate, coverage, cost.
-
-## Quickstart (FILL after Phase 1)
+## One-Command Setup & Run
 ```bash
-# 1. clone and enter
-# 2. python -m venv .venv && source .venv/bin/activate
-# 3. pip install -e .
-# 4. cp .env.example .env   # add keys locally, never commit
-# 5. place the supplied repo at ./target_repo and spec files in ./docs/supplied/
-factory profile
-factory run -n 10
-factory verify packages/<task_id>
-factory report
-factory demo
+# Setup (locked dependencies from uv.lock)
+uv sync --frozen
+
+# Configure credentials locally (never commit .env) and verify environment
+cp .env.example .env
+uv run tessera doctor
+
+# Run pipeline
+uv run tessera run -n 5
 ```
 
 ## Commands
 | Command | Purpose |
 |---|---|
-| `factory profile` | Detect stack, run baseline tests, build repo map |
-| `factory run -n N` | Plan, generate, validate, package N tasks |
-| `factory verify PATH` | Clean-room re-validation of one package |
-| `factory report` | Aggregate real metrics from run logs |
-| `factory demo [--replay]` | Live generate+validate one package (or replay cached run) |
+| `uv run tessera doctor` | Verify Docker, Harbor 0.25.x, git, Python, env vars, and disk space |
+| `uv run tessera profile` | Profile target repo, run baseline tests, build AST repo map |
+| `uv run tessera run -n N` | Plan, generate, validate (`G1–G7`, `N1`, Harbor `nop`/`oracle`), and package `N` tasks |
+| `uv run tessera run --replay` | Offline deterministic replay using cached LLM responses |
+| `uv run tessera verify PATH` | Clean-room re-validation of one Harbor task package |
+| `uv run tessera report` | Aggregate real metrics from run logs |
 
 ## Documentation map
 | File | Read it for |

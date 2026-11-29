@@ -26,6 +26,9 @@ class TaskPlan(BaseModel):
     title: str = ""
     description: str = ""
     target_symbols: list[str] = Field(default_factory=list)
+    quoted_excerpt: str = ""
+    missing_behaviour: str = ""
+    proposed_symbols: list[str] = Field(default_factory=list)
 
 
 class CoverageGrid(BaseModel):
@@ -124,6 +127,7 @@ class G6Result(GateResult):
     mutants: int = 0
     killed: int = 0
     kill_rate: float = 0.0
+    operators: list[str] = Field(default_factory=list)
     survivors: list[str] = Field(default_factory=list)
 
 

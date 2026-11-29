@@ -67,6 +67,7 @@ class BaseProvider:
         max_tokens: int,
         temperature: float,
         expect_json: bool = False,
+        reasoning_effort: str | None = None,
     ) -> dict[str, Any]:
         """Return a dict with keys: content (str), input_tokens (int), output_tokens (int)."""
         raise NotImplementedError
@@ -76,7 +77,15 @@ class BaseProvider:
 class AnthropicProvider(BaseProvider):
     name = "anthropic"
 
-    def complete(self, model: str, messages: list[dict[str, str]], max_tokens: int, temperature: float, expect_json: bool = False) -> dict[str, Any]:
+    def complete(
+        self,
+        model: str,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        temperature: float,
+        expect_json: bool = False,
+        reasoning_effort: str | None = None,
+    ) -> dict[str, Any]:
         try:
             import anthropic  # type: ignore[import]
         except ImportError:
@@ -117,7 +126,15 @@ class AnthropicProvider(BaseProvider):
 class OpenAIProvider(BaseProvider):
     name = "openai"
 
-    def complete(self, model: str, messages: list[dict[str, str]], max_tokens: int, temperature: float, expect_json: bool = False) -> dict[str, Any]:
+    def complete(
+        self,
+        model: str,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        temperature: float,
+        expect_json: bool = False,
+        reasoning_effort: str | None = None,
+    ) -> dict[str, Any]:
         try:
             from openai import OpenAI  # type: ignore[import]
         except ImportError:
@@ -134,9 +151,9 @@ class OpenAIProvider(BaseProvider):
             "max_completion_tokens": max_tokens,
             "temperature": temperature,
         }
-        reasoning_effort = os.environ.get("OPENAI_REASONING_EFFORT", "").strip()
-        if reasoning_effort:
-            kwargs["reasoning_effort"] = reasoning_effort
+        effort = (reasoning_effort if reasoning_effort is not None else os.environ.get("OPENAI_REASONING_EFFORT", "")).strip()
+        if effort:
+            kwargs["reasoning_effort"] = effort
         if expect_json:
             kwargs["response_format"] = {"type": "json_object"}
 
@@ -186,7 +203,15 @@ class GeminiProvider(BaseProvider):
 
     name = "gemini"
 
-    def complete(self, model: str, messages: list[dict[str, str]], max_tokens: int, temperature: float, expect_json: bool = False) -> dict[str, Any]:
+    def complete(
+        self,
+        model: str,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        temperature: float,
+        expect_json: bool = False,
+        reasoning_effort: str | None = None,
+    ) -> dict[str, Any]:
         try:
             from google import genai  # type: ignore[import]
             from google.genai import types  # type: ignore[import]
@@ -265,7 +290,15 @@ class MockProvider(BaseProvider):
 
     name = "mock"
 
-    def complete(self, model: str, messages: list[dict[str, str]], max_tokens: int, temperature: float, expect_json: bool = False) -> dict[str, Any]:
+    def complete(
+        self,
+        model: str,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        temperature: float,
+        expect_json: bool = False,
+        reasoning_effort: str | None = None,
+    ) -> dict[str, Any]:
         # Return custom mock if set in environment, else default minimal response
         content = os.environ.get("LLM_MOCK_RESPONSE") or json.dumps({"mock": True, "message": "mock response for testing"})
         return {
@@ -442,6 +475,7 @@ def call_llm(
     max_tokens: int = 4096,
     temperature: float = 0.2,
     expect_json: bool = True,
+    reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
     """Call the LLM and return structured JSON.
 
@@ -467,11 +501,14 @@ def call_llm(
     provider = _PROVIDERS[provider_name]()
     is_mock = provider_name == "mock"
 
-    params = {"max_tokens": max_tokens, "temperature": temperature}
+    params: dict[str, Any] = {"max_tokens": max_tokens, "temperature": temperature}
+    if reasoning_effort is not None:
+        params["reasoning_effort"] = reasoning_effort
     key = _cache_key(model, messages, params)
     cpath = _cache_path(cdir, key)
 
     replay_only = os.environ.get("TESSERA_REPLAY", "").lower() in ("1", "true", "yes")
+    verbose = os.environ.get("TESSERA_VERBOSE", "").lower() in ("1", "true", "yes")
 
     # Cache hit?
     cached = _load_cache(cpath)
@@ -486,7 +523,8 @@ def call_llm(
             prompt_hash=key[:12],
             duration_s=0.0,
         )
-        console.print(f"[dim]llm cache hit: {key[:12]}[/dim]")
+        if verbose:
+            console.print(f"[dim]llm cache hit: {key[:12]}[/dim]")
         raw = cached["content"]
     elif replay_only:
         raise RuntimeError(
@@ -494,7 +532,14 @@ def call_llm(
         )
     else:
         t0 = time.monotonic()
-        result = provider.complete(model, messages, max_tokens, temperature, expect_json=expect_json)
+        result = provider.complete(
+            model,
+            messages,
+            max_tokens,
+            temperature,
+            expect_json=expect_json,
+            reasoning_effort=reasoning_effort,
+        )
         duration = time.monotonic() - t0
 
         raw = result["content"]
@@ -520,10 +565,11 @@ def call_llm(
             prompt_hash=key[:12],
             duration_s=duration,
         )
-        console.print(
-            f"[dim]llm call: {model} | {in_tok}+{out_tok} tok | "
-            f"estimated ${cost:.4f} | {duration:.1f}s[/dim]"
-        )
+        if verbose:
+            console.print(
+                f"[dim]llm call: {model} | {in_tok}+{out_tok} tok | "
+                f"estimated ${cost:.4f} | {duration:.1f}s[/dim]"
+            )
 
     if not expect_json:
         return {"content": raw}

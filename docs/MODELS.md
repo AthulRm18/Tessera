@@ -8,17 +8,14 @@ This document declares all LLMs, coding agents, and tools used by the Tessera pi
 
 ## 1. Declared Model Roles in Tessera
 
-| Role | Default Model | Provider | Temperature | Max Tokens | Purpose |
-|---|---|---|---|---|---|
-| **Planner** | `gpt-6-luna` | OpenAI | 0.2 | 4,096 | Cheapest adequate model (`$0.10/1M` in, `$0.50/1M` out); grounds coverage grid `(module × axis × partner)` in real AST symbols. |
-| **Generator** | `gpt-6.1-terra` | OpenAI | 0.2 | 16,384 | Mid-tier OpenAI model (`$1.00/1M` in, `$5.00/1M` out, `reasoning_effort=low`); produces `instruction.md`, reference patches (`solve.sh`), and feature test suites. |
-| **Repair Agent** | `gpt-6.1-terra` | OpenAI | 0.2 | 16,384 | Automated repair loop: consumes structured gate failure feedback (git apply, pytest tracebacks, mutation survivors). |
-| **Independent Solver (G7)** | `gpt-6.1-sol` | OpenAI | 0.2 | 16,384 | Stronger, distinct model (`$2.00/1M` in, `$10.00/1M` out, `reasoning_effort=low`) for solvability verification; sees **ONLY** `instruction.md` and base repo (zero test/patch leakage). |
-| **Alternative Providers** | `gemini-3.5-flash` / `claude-sonnet-4-20250514` | Google Gemini / Anthropic | 0.2 | 8,192 | Supported via `LLM_PROVIDER` / `LLM_SOLVER_PROVIDER` env overrides with zero code changes. |
+| Role | Env Var | Pinned Model ID | Date Verified | Reasoning Effort | Provider | Purpose |
+|---|---|---|---|---|---|---|
+| **Planner / Generator / Repair** | `LLM_MODEL` | `gpt-6.1-terra` | 2026-11-29 | `low` (planner, 1,536 max tok), `medium` (generator & repair, 16,384 max tok) | OpenAI | Grounds coverage grid in AST symbols, writes `instruction.md`, `solution/reference.patch`, feature tests, and repairs gate failures. |
+| **Independent Solver (G7)** | `LLM_SOLVER_MODEL` | `gpt-6.1-sol` | 2026-11-29 | `medium` (16,384 max tok) | OpenAI | Distinct, stronger model for blind solvability verification; sees **ONLY** `instruction.md` and base repo (zero test/patch leakage). |
 
 *Note on Model Independence & Pricing Estimates:*
-- OpenAI model IDs (`gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`) were verified live against the OpenAI API on 29 Nov 2026 (`openai==3.60.0`, `reasoning_effort=low`). Earlier `ip_address_type` reality-check fixture testing used Google Gemini (`gemini-3.5-flash` / `gemini-3.6-flash`).
-- G7 solver uses a separate, stronger model (`LLM_SOLVER_MODEL=gpt-6.1-sol`, distinct from `LLM_MODEL=gpt-6.1-terra`) and isolated prompt session from the generator. Provider-agnostic wiring allows switching any role via environment variables.
+- Exact model IDs `gpt-6.1-terra` and `gpt-6.1-sol` were verified live against OpenAI's `/v1/models` endpoint on **29 Nov 2026** (`openai==3.60.0`; neither model returned a separate dated alias in `/v1/models`). Earlier fixture reality-check runs (`ip_address_type`) used `gemini-3.5-flash` / `gemini-3.6-flash`.
+- **Vendor overlap note:** Both `LLM_MODEL` (`gpt-6.1-terra`) and `LLM_SOLVER_MODEL` (`gpt-6.1-sol`) currently use OpenAI (distinct model weights/sessions, shared vendor) because free-tier Gemini daily quota (`20/day`) was exhausted and no Anthropic credits were configured; documented in [docs/LIMITATIONS.md](LIMITATIONS.md).
 - All token cost figures logged by `factory/llm.py` and CLI reports are explicitly labeled **estimated** using Nov 2026 public rates (`openai.com/pricing`, `ai.google.dev/pricing`, `anthropic.com/pricing`).
 
 ---

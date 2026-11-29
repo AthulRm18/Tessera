@@ -484,7 +484,18 @@ def save_profile(profile: RepoProfile, path: str | Path) -> None:
     console.print(f"  saved → [cyan]{p}[/cyan]")
 
 
-def _print_test_result(r: TestResult, label: str) -> None:
+def _print_test_result(r: TestResult, label: str, *, expect_fail: bool = False) -> None:
+    total = r.total or (r.n_passed + r.n_failed + r.n_errors)
+    if expect_fail:
+        if not r.passed:
+            console.print(
+                f"  [green]✓ base fails as expected ({r.n_passed}/{total} pass) | {r.duration_s:.2f}s[/green]"
+            )
+        else:
+            console.print(
+                f"  [red]✗ {label} unexpectedly passed ({r.n_passed}/{total} pass) | {r.duration_s:.2f}s[/red]"
+            )
+        return
     color = "green" if r.passed else "red"
     mark = "✓" if r.passed else "✗"
     console.print(
@@ -536,6 +547,35 @@ def reverse_patch(patch_path: str | Path, repo_path: str | Path) -> tuple[bool, 
 # Git worktree management
 # ---------------------------------------------------------------------------
 
+def _force_rmtree(path: Path, retries: int = 3) -> None:
+    """Remove a directory tree, clearing read-only attributes and retrying brief Windows locks."""
+    import stat
+    import sys
+    import time
+
+    def _on_error(func: Any, target: str, exc_info: Any = None) -> None:
+        try:
+            os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+            func(target)
+        except OSError:
+            pass
+
+    for attempt in range(retries):
+        if not path.exists():
+            return
+        try:
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(str(path), onexc=_on_error)
+            else:
+                shutil.rmtree(str(path), onerror=_on_error)
+        except OSError:
+            pass
+        if not path.exists():
+            return
+        if attempt < retries - 1:
+            time.sleep(0.15 * (attempt + 1))
+
+
 def create_worktree(
     repo_path: str | Path,
     base_commit: str,
@@ -558,18 +598,21 @@ def create_worktree(
     )
     if rc != 0:
         raise RuntimeError(f"Failed to create worktree at {wt_path}: {stderr.strip()}")
-    console.print(f"  worktree: [cyan]{wt_path}[/cyan]")
+    if os.environ.get("TESSERA_VERBOSE", "").lower() in ("1", "true", "yes"):
+        console.print(f"  worktree: [cyan]{wt_path}[/cyan]")
     return wt_path
 
 
 def remove_worktree(repo_path: str | Path, wt_path: str | Path) -> None:
-    """Remove a git worktree and prune the reference."""
-    rc, _, stderr = run_cmd(f"git worktree remove {wt_path} --force", cwd=repo_path)
-    if rc != 0:
-        console.print(f"[yellow]⚠ Could not remove worktree {wt_path}: {stderr.strip()}[/yellow]")
-        # Try manual removal as fallback
-        shutil.rmtree(str(wt_path), ignore_errors=True)
+    """Remove a git worktree cleanly (retrying read-only/locked files) and prune."""
+    wt = Path(wt_path)
+    rc, _, stderr = run_cmd(f"git worktree remove {wt} --force", cwd=repo_path)
+    if wt.exists():
+        _force_rmtree(wt)
     run_cmd("git worktree prune", cwd=repo_path)
+    if wt.exists() and rc != 0:
+        if os.environ.get("TESSERA_VERBOSE", "").lower() in ("1", "true", "yes"):
+            console.print(f"[yellow]⚠ Could not remove worktree {wt}: {stderr.strip()}[/yellow]")
 
 
 def list_worktrees(repo_path: str | Path) -> list[str]:
@@ -625,7 +668,7 @@ def capture_baseline_pass_to_pass(
     finally:
         if wt is not None:
             remove_worktree(repo_path, wt)
-        shutil.rmtree(wt_parent, ignore_errors=True)
+        _force_rmtree(wt_parent)
 
 
 def synthesize_patch_from_response(
@@ -756,4 +799,4 @@ def synthesize_patch_from_response(
     finally:
         if wt is not None:
             remove_worktree(repo_path, wt)
-        shutil.rmtree(wt_parent, ignore_errors=True)
+        _force_rmtree(wt_parent)

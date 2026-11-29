@@ -311,8 +311,10 @@ def generate_requirements(
         f"Target Symbols: {', '.join(plan.target_symbols)}\n"
         f"Behaviour Axis: {plan.behaviour_axis}\n"
         f"Interaction Partner: {plan.interaction_partner or 'None'}\n"
-        f"Problem Summary: {plan.description}\n\n"
-        f"Relevant Base Source ({plan.module}):\n```\n{module_code[:15000]}\n```\n"
+        f"Problem Summary: {plan.description}\n"
+        + (f"Quoted Current Behaviour ({plan.module}):\n```\n{plan.quoted_excerpt}\n```\n" if plan.quoted_excerpt else "")
+        + (f"Missing Behaviour Statement: {plan.missing_behaviour}\n" if plan.missing_behaviour else "")
+        + f"\nRelevant Base Source ({plan.module}):\n```\n{module_code[:15000]}\n```\n"
     )
 
     data = call_llm(
@@ -327,6 +329,7 @@ def generate_requirements(
         max_tokens=cfg.llm.max_tokens,
         temperature=cfg.llm.temperature,
         expect_json=False,
+        reasoning_effort=getattr(cfg.llm, "generator_reasoning_effort", "medium"),
     )
 
     md_text, criteria, symbols = _parse_requirements_response(str(data.get("content", "")), plan)
@@ -365,7 +368,9 @@ def generate_implementation_and_tests(
         f"Task Title: {plan.title}\n"
         f"Module: {plan.module}\n"
         f"Test Framework: {cfg.repo.result_format}\n\n"
-        f"Specification (`instruction.md`):\n{requirements_md}\n\n"
+        + (f"Quoted Current Behaviour:\n```\n{plan.quoted_excerpt}\n```\n" if plan.quoted_excerpt else "")
+        + (f"Missing Behaviour:\n{plan.missing_behaviour}\n\n" if plan.missing_behaviour else "")
+        + f"Specification (`instruction.md`):\n{requirements_md}\n\n"
         f"Base Source (`{plan.module}`):\n```\n{module_code[:55000]}\n```\n\n"
         f"Additional Repository Context:\n{extra_context[:10000]}\n"
     )
@@ -382,6 +387,7 @@ def generate_implementation_and_tests(
         max_tokens=cfg.llm.max_tokens,
         temperature=cfg.llm.temperature,
         expect_json=False,
+        reasoning_effort=getattr(cfg.llm, "generator_reasoning_effort", "medium"),
     )
 
     default_fname = f"test_{plan.plan_id}.py"
@@ -408,6 +414,94 @@ def generate_implementation_and_tests(
         json.dump({"test_filename": test_filename}, f, indent=2)
 
     return patch, test_code, test_filename
+
+
+def check_test_hygiene(test_code: str) -> tuple[bool, list[str]]:
+    """Deterministic check that feature tests avoid network, wall-clock sleeps, or raw TTY detection."""
+    violations: list[str] = []
+    banned_patterns = [
+        (r"\b(?:urllib\.request|requests\.(?:get|post|put|delete|Session)|httpx\.|aiohttp\.|socket\.)", "network call"),
+        (r"\btime\.sleep\s*\(", "wall-clock time.sleep"),
+        (r"\.isatty\s*\(", "terminal detection (.isatty)"),
+    ]
+    for pat, label in banned_patterns:
+        if re.search(pat, test_code):
+            violations.append(f"Disallowed non-hermetic pattern ({label}) matched /{pat}/")
+    return (len(violations) == 0), violations
+
+
+def run_preflight_early_checks(
+    patch_file: Path,
+    test_file: Path,
+    patch_text: str,
+    test_code: str,
+    cfg: FactoryConfig,
+) -> tuple[bool, str, str, dict[str, Any]]:
+    """Run deterministic Section 4 pre-checks (0-exec-lines, hygiene, G1, native base_fail_ratio).
+
+    Returns (passed, gate_name, reason, gates_evidence).
+    Used both inside `generate_and_validate_task` and for offline inspection/diagnostics.
+    """
+    from factory.gates import count_added_executable_lines, evaluate_base_feature_ratio
+
+    repo_root = Path(cfg.repo.path).resolve()
+    src_prefix = "src/" if (repo_root / "src").is_dir() else ""
+    gates_ev: dict[str, Any] = {}
+
+    exec_lines = count_added_executable_lines(patch_text, src_prefix=src_prefix)
+    gates_ev["Precheck_patch"] = {
+        "passed": exec_lines > 0,
+        "added_executable_lines": exec_lines,
+        "src_prefix": src_prefix,
+    }
+    if exec_lines == 0:
+        return False, "Precheck_patch", "Reference patch adds no executable lines under src/", gates_ev
+
+    hyg_ok, hyg_err = check_test_hygiene(test_code)
+    gates_ev["Precheck_hygiene"] = {"passed": hyg_ok, "violations": hyg_err}
+    if not hyg_ok:
+        return False, "Precheck_hygiene", "; ".join(hyg_err), gates_ev
+
+    ctx = GateContext(
+        repo_path=repo_root,
+        base_commit=cfg.repo.base_ref,
+        patch_path=patch_file,
+        feature_test_paths=[test_file],
+        regression_test_paths=[],
+        test_cmd=cfg.repo.test_cmd,
+        result_format=cfg.repo.result_format,
+        timeout_s=cfg.repo.timeout_s,
+        determinism_runs=cfg.gates.determinism_runs,
+        setup_cmd=cfg.repo.setup_cmd,
+        docker_image=cfg.repo.docker_image,
+    )
+
+    g1 = run_g1(ctx)
+    gates_ev["G1"] = g1.model_dump()
+    if not g1.passed:
+        return False, "G1", str(g1.evidence), gates_ev
+
+    base_chk = evaluate_base_feature_ratio(ctx)
+    gates_ev["Precheck_base_ratio"] = {k: v for k, v in base_chk.items() if k != "raw_output"}
+    b_ratio = float(base_chk["fail_ratio"])
+    b_failed = int(base_chk["n_failed"])
+    b_total = int(base_chk["total"])
+    if b_ratio < cfg.gates.base_fail_ratio_repair_min:
+        return (
+            False,
+            "Precheck_base_ratio",
+            f"feature likely exists or tests do not exercise it (base_fail_ratio={b_ratio:.2f} < {cfg.gates.base_fail_ratio_repair_min:.2f}, {b_failed}/{b_total} failed)",
+            gates_ev,
+        )
+    if b_ratio < cfg.gates.base_fail_ratio_min or b_failed < cfg.gates.fail_to_pass_min_count:
+        return (
+            False,
+            "Precheck_base_ratio_repairable",
+            f"Only {b_failed}/{b_total} failed on base (ratio={b_ratio:.2f}, min={cfg.gates.base_fail_ratio_min:.2f}, min_count={cfg.gates.fail_to_pass_min_count})",
+            gates_ev,
+        )
+
+    return True, "ok", "ok", gates_ev
 
 
 def _clean_diff_text(patch: str) -> str:
@@ -461,6 +555,7 @@ def repair_task(
         max_tokens=cfg.llm.max_tokens,
         temperature=cfg.llm.temperature,
         expect_json=False,
+        reasoning_effort=getattr(cfg.llm, "generator_reasoning_effort", "medium"),
     )
 
     new_patch, new_test, _ = _extract_tagged_sections(
@@ -614,7 +709,7 @@ def generate_and_validate_task(
     repairs = 0
     max_repairs = cfg.generation.max_repairs
     g6_repaired_survivors = False
-    docker_img = cfg.repo.docker_image or "tessera-click-hardened:cf19179"
+    docker_img = cfg.repo.docker_image
     p2p_list = pass_to_pass or []
     f2p_list: list[str] = []
 
@@ -624,14 +719,51 @@ def generate_and_validate_task(
         repairs=0,
     )
 
-    # Phase A: Pre-Harbor cheapest gates + Repair loop (G1 -> G2 -> G3 -> G4 -> G5 -> G6)
+    # Phase A: Deterministic Pre-checks + G1 -> Native Base Ratio -> G5 -> G2 -> G3 -> G4 -> G6
+    t_task_start = time.monotonic()
     preflight_passed = False
+    base_ratio_repaired = False
+    g6_repaired_survivors = False
+    repairs = 0
+    max_repairs = cfg.generation.max_repairs
+
     while True:
         t_tok, t_cost = _task_usage()
         check_budget_guard(cfg, ledger, t_tok, t_cost)
 
         patch_file = task_dir / "reference.patch"
         test_file = task_dir / test_filename
+
+        # 0. Pre-check: patch must add executable lines under src/
+        from factory.gates import count_added_executable_lines, evaluate_base_feature_ratio
+
+        src_prefix = "src/" if (repo_root / "src").is_dir() else ""
+        exec_lines = count_added_executable_lines(patch_text, src_prefix=src_prefix)
+        validation_report.gates["Precheck_patch"] = {
+            "passed": exec_lines > 0,
+            "added_executable_lines": exec_lines,
+            "src_prefix": src_prefix,
+        }
+        if exec_lines == 0:
+            validation_report.reject_reason = "Reference patch adds no executable lines under src/"
+            validation_report.first_failing_gate = "Precheck_patch"
+            break
+
+        # 0b. Pre-check: non-hermetic test pattern check (no network, wall-clock sleep, raw tty)
+        hyg_ok, hyg_err = check_test_hygiene(test_code)
+        validation_report.gates["Precheck_hygiene"] = {"passed": hyg_ok, "violations": hyg_err}
+        if not hyg_ok:
+            if repairs < max_repairs:
+                repairs += 1
+                patch_text, test_code = repair_task(
+                    plan, requirements_md, "Precheck_hygiene",
+                    f"Remove disallowed non-hermetic patterns from feature tests: {hyg_err}",
+                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                )
+                continue
+            validation_report.reject_reason = f"Test hygiene check failed: {'; '.join(hyg_err)}"
+            validation_report.first_failing_gate = "Precheck_hygiene"
+            break
 
         ctx = GateContext(
             repo_path=repo_root,
@@ -663,7 +795,81 @@ def generate_and_validate_task(
             validation_report.first_failing_gate = "G1"
             break
 
-        # 2. G2: Native Fail-to-Pass pre-check
+        # 1b. Early Native Base Ratio Check (reject <0.50 immediately; 1 targeted repair if 0.50..0.80)
+        base_chk = evaluate_base_feature_ratio(ctx)
+        validation_report.gates["Precheck_base_ratio"] = {
+            k: v for k, v in base_chk.items() if k != "raw_output"
+        }
+        b_ratio = float(base_chk["fail_ratio"])
+        b_failed = int(base_chk["n_failed"])
+        b_total = int(base_chk["total"])
+        b_passed_ids: list[str] = list(base_chk["passed_ids"])
+        bad_types = [t for t in base_chk.get("failure_types", []) if t in ("import_error", "syntax_error")]
+
+        if bad_types and len(base_chk["failed_ids"]) == 0:
+            if repairs < max_repairs:
+                repairs += 1
+                patch_text, test_code = repair_task(
+                    plan, requirements_md, "Precheck_base_ratio (Collection/Import Error)",
+                    f"Feature tests raised import/syntax errors on base:\n{str(base_chk.get('raw_output', ''))[-2000:]}",
+                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                )
+                continue
+            validation_report.reject_reason = "Feature tests errored on base with import/syntax errors"
+            validation_report.first_failing_gate = "Precheck_base_ratio"
+            break
+
+        if b_ratio < cfg.gates.base_fail_ratio_repair_min:
+            validation_report.reject_reason = (
+                f"feature likely exists or tests do not exercise it "
+                f"(base_fail_ratio={b_ratio:.2f} < {cfg.gates.base_fail_ratio_repair_min:.2f}, "
+                f"{b_failed}/{b_total} failed)"
+            )
+            validation_report.first_failing_gate = "Precheck_base_ratio"
+            break
+
+        if b_ratio < cfg.gates.base_fail_ratio_min or b_failed < cfg.gates.fail_to_pass_min_count:
+            if not base_ratio_repaired and repairs < max_repairs:
+                repairs += 1
+                base_ratio_repaired = True
+                patch_text, test_code = repair_task(
+                    plan,
+                    requirements_md,
+                    "Precheck_base_ratio (Low Base Failure Share)",
+                    (
+                        f"Only {b_failed}/{b_total} tests failed on base (ratio={b_ratio:.2f}, "
+                        f"required >= {cfg.gates.base_fail_ratio_min:.2f} and >= {cfg.gates.fail_to_pass_min_count} failing tests). "
+                        f"Tests that already PASS on unmodified base: {b_passed_ids}. "
+                        f"Make those tests directly test new behaviour so they fail on base, or remove regression-only tests from the feature suite."
+                    ),
+                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                )
+                continue
+            validation_report.reject_reason = (
+                f"Insufficient base failure coverage: ratio={b_ratio:.2f} "
+                f"(min {cfg.gates.base_fail_ratio_min:.2f}), failed={b_failed} "
+                f"(min {cfg.gates.fail_to_pass_min_count})"
+            )
+            validation_report.first_failing_gate = "Precheck_base_ratio"
+            break
+
+        # 2. G5: Traceability & Interface Completeness (cheaper than running full regression suite)
+        g5 = run_g5_traceability(requirements_md, criteria, interface_symbols, test_code, patch_text)
+        validation_report.gates["G5"] = g5.model_dump()
+        if not g5.passed:
+            if repairs < max_repairs:
+                repairs += 1
+                patch_text, test_code = repair_task(
+                    plan, requirements_md, "G5 (Traceability)",
+                    f"Uncovered ACs: {g5.uncovered_criteria}; Orphan tests: {g5.orphan_tests}; Missing symbols: {g5.undeclared_symbols}",
+                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                )
+                continue
+            validation_report.reject_reason = f"G5 failed after {repairs} repairs: uncovered={g5.uncovered_criteria}"
+            validation_report.first_failing_gate = "G5"
+            break
+
+        # 3. G2: Native Fail-to-Pass pre-check
         g2 = run_g2(ctx)
         validation_report.gates["G2"] = g2.model_dump()
         if not g2.passed:
@@ -679,15 +885,23 @@ def generate_and_validate_task(
             validation_report.first_failing_gate = "G2"
             break
 
-        # Derive fail_to_pass.json automatically from real G2 node IDs
-        # Format: tests/feature/<test_filename>::<test_fn_name>
-        raw_f2p = [nid for nid in g2.patched_passed if nid in set(g2.base_failed)] or list(g2.patched_passed)
+        # Derive fail_to_pass.json strictly from tests failing on base & passing with patch.
+        # Tests passing on both base and patched are regression guards, NOT fail_to_pass.
+        base_failed_set = set(g2.base_failed)
+        raw_f2p = [nid for nid in g2.patched_passed if nid in base_failed_set]
         f2p_list = []
         for nid in raw_f2p:
             tail = nid.split("::", 1)[-1] if "::" in nid else nid
             f2p_list.append(f"tests/feature/{test_filename}::{tail}")
 
-        # 3. G3: No Regressions pre-check
+        if len(f2p_list) < cfg.gates.fail_to_pass_min_count:
+            validation_report.reject_reason = (
+                f"Only {len(f2p_list)} fail_to_pass tests (minimum {cfg.gates.fail_to_pass_min_count})"
+            )
+            validation_report.first_failing_gate = "G2"
+            break
+
+        # 4. G3: No Regressions pre-check
         g3 = run_g3(ctx, baseline)
         validation_report.gates["G3"] = g3.model_dump()
         if not g3.passed:
@@ -703,28 +917,12 @@ def generate_and_validate_task(
             validation_report.first_failing_gate = "G3"
             break
 
-        # 4. G4: Determinism (3 runs)
+        # 5. G4: Determinism (3 runs)
         g4 = run_g4(ctx, runs=cfg.gates.determinism_runs)
         validation_report.gates["G4"] = g4.model_dump()
         if not g4.passed:
             validation_report.reject_reason = f"G4 failed: flaky tests {g4.flaky_tests}"
             validation_report.first_failing_gate = "G4"
-            break
-
-        # 5. G5: Traceability & Interface Completeness
-        g5 = run_g5_traceability(requirements_md, criteria, interface_symbols, test_code, patch_text)
-        validation_report.gates["G5"] = g5.model_dump()
-        if not g5.passed:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "G5 (Traceability)",
-                    f"Uncovered ACs: {g5.uncovered_criteria}; Orphan tests: {g5.orphan_tests}; Missing symbols: {g5.undeclared_symbols}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = f"G5 failed after {repairs} repairs: uncovered={g5.uncovered_criteria}"
-            validation_report.first_failing_gate = "G5"
             break
 
         # 6. G6: Scoped Container Mutation (added src/ lines only)
@@ -759,6 +957,13 @@ def generate_and_validate_task(
     validation_report.repairs = repairs
 
     if not preflight_passed:
+        t_tok, t_cost = _task_usage()
+        validation_report.run = {
+            "run_id": run_id,
+            "task_tokens": t_tok,
+            "task_estimated_cost_usd": round(t_cost, 6),
+            "wall_time_s": round(time.monotonic() - t_task_start, 2),
+        }
         _persist_rejection(task_dir, plan, validation_report, cfg)
         return False, None, validation_report
 
@@ -795,6 +1000,13 @@ def generate_and_validate_task(
     harbor_res = _run_official_harbor_check(pkg_path, run_dir, plan.plan_id, cfg.repo.timeout_s)
     validation_report.gates["Harbor_official"] = harbor_res
     if not harbor_res["passed"]:
+        t_tok, t_cost = _task_usage()
+        validation_report.run = {
+            "run_id": run_id,
+            "task_tokens": t_tok,
+            "task_estimated_cost_usd": round(t_cost, 6),
+            "wall_time_s": round(time.monotonic() - t_task_start, 2),
+        }
         validation_report.reject_reason = f"Official Harbor check failed: {harbor_res['reason']}"
         validation_report.first_failing_gate = "Harbor_official"
         _persist_rejection(task_dir, plan, validation_report, cfg)
@@ -810,6 +1022,13 @@ def generate_and_validate_task(
     )
     validation_report.gates["N1_upstream_novelty"] = n1.model_dump()
     if not n1.passed:
+        t_tok, t_cost = _task_usage()
+        validation_report.run = {
+            "run_id": run_id,
+            "task_tokens": t_tok,
+            "task_estimated_cost_usd": round(t_cost, 6),
+            "wall_time_s": round(time.monotonic() - t_task_start, 2),
+        }
         validation_report.reject_reason = f"N1 upstream-novelty failed: {n1.evidence}"
         validation_report.first_failing_gate = "N1_upstream_novelty"
         _persist_rejection(task_dir, plan, validation_report, cfg)
@@ -832,6 +1051,13 @@ def generate_and_validate_task(
     )
     validation_report.gates["G7_solver"] = g7.model_dump()
     if not g7.passed:
+        t_tok, t_cost = _task_usage()
+        validation_report.run = {
+            "run_id": run_id,
+            "task_tokens": t_tok,
+            "task_estimated_cost_usd": round(t_cost, 6),
+            "wall_time_s": round(time.monotonic() - t_task_start, 2),
+        }
         validation_report.reject_reason = f"G7 independent solver failed: {g7.notes}"
         validation_report.first_failing_gate = "G7_solver"
         _persist_rejection(task_dir, plan, validation_report, cfg)
@@ -840,10 +1066,12 @@ def generate_and_validate_task(
     # Accepted! Update evidence files outside package
     validation_report.accepted = True
     t_tok, t_cost = _task_usage()
+    wall_task = round(time.monotonic() - t_task_start, 2)
     validation_report.run = {
         "run_id": run_id,
         "task_tokens": t_tok,
         "task_estimated_cost_usd": round(t_cost, 6),
+        "wall_time_s": wall_task,
     }
 
     report_path.write_text(validation_report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
@@ -856,29 +1084,36 @@ def generate_and_validate_task(
         metadata.model_dump_json(indent=2), encoding="utf-8", newline="\n"
     )
 
-    console.print(f"  [green bold]✓ Task {plan.plan_id} ACCEPTED across G1–G7, N1, and Harbor nop/oracle[/green bold]")
+    console.print(
+        f"  [green bold]✓ Task {plan.plan_id} ACCEPTED[/green bold] "
+        f"(est. ${t_cost:.4f}, {wall_task:.1f}s)"
+    )
     return True, pkg_path, validation_report
 
 
 def _persist_rejection(task_dir: Path, plan: TaskPlan, report: ValidationReport, cfg: FactoryConfig) -> None:
     report.accepted = False
     (task_dir / "validation_report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
-    (task_dir / "rejected.json").write_text(
-        json.dumps(
-            {
-                "task_id": plan.plan_id,
-                "reason": report.reject_reason,
-                "first_failing_gate": report.first_failing_gate,
-                "gates": report.gates,
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
-        newline="\n",
+    rej_payload = json.dumps(
+        {
+            "task_id": plan.plan_id,
+            "title": plan.title,
+            "module": plan.module,
+            "behaviour_axis": plan.behaviour_axis,
+            "reason": report.reject_reason,
+            "first_failing_gate": report.first_failing_gate,
+            "repairs": report.repairs,
+            "gates": report.gates,
+        },
+        indent=2,
     )
-    ev_dir = Path("evidence") / plan.plan_id
+    (task_dir / "rejected.json").write_text(rej_payload, encoding="utf-8", newline="\n")
+    ev_dir = Path("evidence") / "rejected" / plan.plan_id
     ev_dir.mkdir(parents=True, exist_ok=True)
-    (ev_dir / "rejected.json").write_text(
-        (task_dir / "rejected.json").read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
-    )
+    (ev_dir / "rejected.json").write_text(rej_payload, encoding="utf-8", newline="\n")
+    (ev_dir / "validation_report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
+    for fname in ("requirements.md", "reference.patch"):
+        src = task_dir / fname
+        if src.exists():
+            (ev_dir / fname).write_text(src.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     console.print(f"  [red]✗ Task {plan.plan_id} REJECTED at {report.first_failing_gate}:[/red] {report.reject_reason}")

@@ -304,24 +304,32 @@ print(json.dumps(results))
         outcomes = json.loads(last_line)
         killed_count = sum(1 for o in outcomes if o["killed"])
         survivors = [f"{o['id']} ({o['desc']})" for o in outcomes if not o["killed"]]
+        operators_used = sorted({
+            m["id"].split("_", 1)[1]
+            for m in mutants
+            if "_" in m.get("id", "")
+        })
         kill_rate = killed_count / len(outcomes) if outcomes else 0.0
         passed = kill_rate >= kill_threshold
 
         color = "green" if passed else "red"
         mark = "✓" if passed else "✗"
+        ops_str = ", ".join(operators_used) if operators_used else "none"
         console.print(
-            f"  [{color}]{mark} G6 mutation kill rate: {killed_count}/{len(outcomes)} ({kill_rate:.1%}, threshold {kill_threshold:.0%})[/{color}]"
+            f"  [{color}]{mark} G6 mutation: {killed_count}/{len(outcomes)} ({kill_rate:.0%}, "
+            f"ops: {ops_str})[/{color}]"
         )
         if survivors:
-            console.print(f"  Survivors: {survivors[:5]}")
+            console.print(f"  [dim]Survivors: {survivors[:4]}[/dim]")
 
         return G6Result(
             passed=passed,
             mutants=len(outcomes),
             killed=killed_count,
             kill_rate=round(kill_rate, 4),
+            operators=operators_used,
             survivors=survivors,
-            evidence={"outcomes": outcomes, "threshold": kill_threshold},
+            evidence={"outcomes": outcomes, "operators": operators_used, "threshold": kill_threshold},
         )
     finally:
         if wt is not None:
@@ -329,7 +337,8 @@ print(json.dumps(results))
                 remove_worktree(repo_path, wt)
             except Exception:
                 pass
-        shutil.rmtree(parent, ignore_errors=True)
+        from factory.repo import _force_rmtree
+        _force_rmtree(parent)
 
 
 # ---------------------------------------------------------------------------
@@ -537,6 +546,7 @@ def run_g7_solver(
             max_tokens=cfg.llm.max_tokens,
             temperature=0.2,
             expect_json=False,
+            reasoning_effort=getattr(cfg.gates, "solver_reasoning_effort", "medium"),
         )
 
         from factory.repo import synthesize_patch_from_response
