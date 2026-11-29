@@ -538,6 +538,9 @@ def repair_task(
     check_budget_guard(cfg, ledger)
     console.print(f"  [yellow]Executing repair #{repair_idx}[/yellow] after {failing_gate} failure...")
     clean_error = re.sub(r"tessera_[A-Za-z0-9_]+", "tessera_wt", error_msg)
+    clean_error = re.sub(r"\bin\s+\d+(?:\.\d+)?s\b", "in <TIME>s", clean_error)
+    clean_error = re.sub(r"pytest-of-[A-Za-z0-9_.-]+", "pytest-of-user", clean_error)
+    clean_error = re.sub(r"0x[0-9a-fA-F]+", "0xADDR", clean_error)
 
     prompt = (
         f"Task: {plan.title}\n"

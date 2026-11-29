@@ -398,9 +398,14 @@ def run_n1_upstream_novelty(
     """N1: Fetch upstream default branch, grep new symbols, and verify feature tests fail against it."""
     console.print("\n[bold]N1[/bold] upstream-novelty check")
 
-    # 1. Fetch latest origin (best-effort network; record status explicitly)
-    fetch_rc, _, fetch_err = run_cmd("git fetch origin", cwd=repo_path, timeout_s=60)
-    fetched = (fetch_rc == 0)
+    # 1. Fetch latest origin (skip network during offline --replay if origin ref already exists)
+    replay_mode = os.environ.get("TESSERA_REPLAY", "").lower() in ("1", "true", "yes")
+    rc_ref0, _, _ = run_cmd("git rev-parse --verify origin/HEAD", cwd=repo_path)
+    if replay_mode and rc_ref0 == 0:
+        fetched, fetch_err = False, ""
+    else:
+        fetch_rc, _, fetch_err = run_cmd("git fetch origin", cwd=repo_path, timeout_s=60)
+        fetched = (fetch_rc == 0)
 
     # Resolve upstream default branch ref
     rc_ref, upstream_ref_out, _ = run_cmd("git rev-parse --verify origin/HEAD", cwd=repo_path)
