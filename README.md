@@ -55,5 +55,7 @@ uv run tessera run -n 5
 | **openai** | `>=3.60.0` | Apache-2.0 | OpenAI GPT-6 provider client |
 | **google-genai** | `>=3.6.1` | Apache-2.0 | Google Gemini provider client |
 
-## Team
-- **Athul** — Pipeline architecture, validation gates, Docker/Harbor integration, and documentation.
+## Team — Infinite Loops
+- **Athul R Mohan** — Pipeline architecture, LLM orchestration & caching, Harbor 0.25.0 packaging, and CLI (`tessera`).
+- **Gourinath Sunil** — Validation gates (`G1`–`G7`, `N1`), scoped container mutation testing, and distinctness verification.
+- **Atharv Remeshan** — Target repository profiling, Docker/WSL2 containerization, technical documentation, and demo presentation.
