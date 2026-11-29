@@ -1024,6 +1024,7 @@ def generate_and_validate_task(
         }
         validation_report.reject_reason = f"Official Harbor check failed: {harbor_res['reason']}"
         validation_report.first_failing_gate = "Harbor_official"
+        shutil.rmtree(pkg_path, ignore_errors=True)
         _persist_rejection(task_dir, plan, validation_report, cfg)
         return False, None, validation_report
 
@@ -1046,10 +1047,11 @@ def generate_and_validate_task(
         }
         validation_report.reject_reason = f"N1 upstream-novelty failed: {n1.evidence}"
         validation_report.first_failing_gate = "N1_upstream_novelty"
+        shutil.rmtree(pkg_path, ignore_errors=True)
         _persist_rejection(task_dir, plan, validation_report, cfg)
         return False, None, validation_report
 
-    # Phase D: G7 Independent Solver (sees ONLY instruction.md + base repo)
+    # Phase D: G7 Independent Solver — difficulty signal (NOT a rejection gate)
     t_tok, t_cost = _task_usage()
     check_budget_guard(cfg, ledger, t_tok, t_cost)
     g7 = run_g7_solver(
@@ -1066,17 +1068,9 @@ def generate_and_validate_task(
     )
     validation_report.gates["G7_solver"] = g7.model_dump()
     if not g7.passed:
-        t_tok, t_cost = _task_usage()
-        validation_report.run = {
-            "run_id": run_id,
-            "task_tokens": t_tok,
-            "task_estimated_cost_usd": round(t_cost, 6),
-            "wall_time_s": round(time.monotonic() - t_task_start, 2),
-        }
-        validation_report.reject_reason = f"G7 independent solver failed: {g7.notes}"
-        validation_report.first_failing_gate = "G7_solver"
-        _persist_rejection(task_dir, plan, validation_report, cfg)
-        return False, None, validation_report
+        console.print(
+            f"  [yellow]Difficulty signal:[/yellow] G7 solver partial/unsolved ({g7.notes}; recorded, not rejected)"
+        )
 
     # Accepted! Update evidence files outside package
     validation_report.accepted = True

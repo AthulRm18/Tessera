@@ -37,13 +37,16 @@ Constraints:
 
 def _select_source_modules(repo_map: list[FileSymbols]) -> list[FileSymbols]:
     """Filter repo map down to primary non-private source modules with real symbols."""
+    has_src_tree = any(fs.path.replace("\\", "/").startswith("src/") for fs in repo_map)
     source_modules: list[FileSymbols] = []
     for fs in repo_map:
         path_norm = fs.path.replace("\\", "/")
         path_lower = path_norm.lower()
         name = Path(path_norm).name
-        # Exclude test files, package init re-export wrappers, setup, docs, scripts
-        if any(skip in path_lower for skip in ["test", "setup.py", "conftest", "docs", "scripts"]):
+        # Exclude tests, examples, docs, scripts, setup wrappers, and private files
+        if any(skip in path_lower for skip in ["test", "setup.py", "conftest", "docs", "scripts", "examples"]):
+            continue
+        if has_src_tree and not path_lower.startswith("src/"):
             continue
         if name == "__init__.py" or name.startswith("_"):
             continue

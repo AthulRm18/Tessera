@@ -284,7 +284,8 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
     """Extract ultra-compact Rich summary columns that fit 80-100+ columns without ellipsis."""
     gates = rep.get("gates", {})
     if rep.get("accepted"):
-        gates_str = "[green]G1-G7 ✓[/green]"
+        g7_solved = bool(gates.get("G7_solver", {}).get("solved", False))
+        gates_str = "[green]G1-G7 ✓[/green]" if g7_solved else "[green]G1-N1 ✓[/green]"
     else:
         fail_g = rep.get("first_failing_gate", "?")
         short_fail = {
@@ -312,7 +313,18 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
     mut_str = f"{g6.get('killed', 0)}/{g6.get('mutants', 0)}" if g6 else "-"
 
     g7 = gates.get("G7_solver", {})
-    g7_str = f"{'✓' if g7.get('solved') else '✗'}({g7.get('attempts', 0)})" if g7 else "-"
+    if g7:
+        att = g7.get("attempts", 0)
+        if g7.get("solved"):
+            g7_str = f"1.0({att})"
+        else:
+            best_r = max(
+                [float(a.get("reward", 0.0)) for a in (g7.get("evidence") or {}).get("attempts_log", []) if isinstance(a, dict)]
+                + [0.0]
+            )
+            g7_str = f"{best_r:.2f}({att})"
+    else:
+        g7_str = "-"
 
     run_meta = rep.get("run", {})
     cost_str = f"${float(run_meta.get('task_estimated_cost_usd', 0.0)):.3f}" if run_meta else "-"

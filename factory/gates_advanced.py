@@ -406,23 +406,37 @@ def run_n1_upstream_novelty(
     rc_ref, upstream_ref_out, _ = run_cmd("git rev-parse --verify origin/HEAD", cwd=repo_path)
     upstream_ref = "origin/HEAD" if rc_ref == 0 else "origin/main"
 
-    # 2. Extract newly added public symbols from patch
-    new_symbols: list[str] = []
+    # 2. Extract BRAND-NEW public symbols added by patch (exclude existing base classes/functions whose signatures were modified)
+    removed_lines_text = "\n".join(
+        line[1:] for line in patch_text.splitlines() if line.startswith("-") and not line.startswith("---")
+    )
+    candidate_symbols: list[str] = []
     for line in patch_text.splitlines():
         if not (line.startswith("+") and not line.startswith("+++")):
             continue
         code = line[1:]
         m_cls = re.match(r"^class\s+([A-Z][A-Za-z0-9_]*)", code)
         if m_cls:
-            new_symbols.append(m_cls.group(1))
+            sym = m_cls.group(1)
+            if not re.search(rf"\bclass\s+{re.escape(sym)}\b", removed_lines_text):
+                candidate_symbols.append(sym)
         m_def = re.match(r"^def\s+([a-z][A-Za-z0-9_]*)", code)
         if m_def and not m_def.group(1).startswith("_"):
-            new_symbols.append(m_def.group(1))
+            sym = m_def.group(1)
+            if not re.search(rf"\bdef\s+{re.escape(sym)}\b", removed_lines_text):
+                candidate_symbols.append(sym)
         m_const = re.match(r"^([A-Z][A-Z0-9_]{2,})\b", code)
         if m_const:
-            new_symbols.append(m_const.group(1))
+            sym = m_const.group(1)
+            if not re.search(rf"\b{re.escape(sym)}\b", removed_lines_text):
+                candidate_symbols.append(sym)
 
-    new_symbols = sorted(set(new_symbols))
+    # Filter out any symbol that already existed in base HEAD (not newly introduced)
+    new_symbols: list[str] = []
+    for sym in sorted(set(candidate_symbols)):
+        rc_base, _, _ = run_cmd(f'git grep -n -w "{sym}" HEAD -- src/', cwd=repo_path)
+        if rc_base != 0:
+            new_symbols.append(sym)
 
     symbol_hits: dict[str, list[str]] = {}
     inconclusive_notes: list[str] = []
@@ -467,7 +481,8 @@ def run_n1_upstream_novelty(
                 remove_worktree(repo_path, wt)
             except Exception:
                 pass
-        shutil.rmtree(parent, ignore_errors=True)
+        from factory.repo import _force_rmtree
+        _force_rmtree(parent)
 
     passed = (not symbol_hits) and (not upstream_tests_passed)
     if passed:
@@ -555,7 +570,8 @@ def run_g7_solver(
                 remove_worktree(repo_path, wt)
             except Exception:
                 pass
-        shutil.rmtree(parent, ignore_errors=True)
+        from factory.repo import _force_rmtree
+        _force_rmtree(parent)
     feedback = ""
     attempts_used = 0
     solved = False
