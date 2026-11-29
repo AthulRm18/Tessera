@@ -190,7 +190,7 @@ def doctor(
         'Install in WSL2/Linux: pip install "harbor==0.25.*" or uv tool install harbor==0.25.0',
     ))
 
-    # 5. Env vars (never print key values!)
+    # 5. Env vars (never print key values or key properties!)
     provider = os.environ.get(cfg.llm.provider_env, "")
     llm_model = os.environ.get(cfg.llm.model_env, "")
     solver_model = os.environ.get(cfg.gates.solver_model_env, "")
@@ -199,8 +199,8 @@ def doctor(
     env_ok = bool(provider and llm_model and solver_model and found_key and llm_model != solver_model)
     env_detail = (
         f"provider={provider or '?'}, LLM_MODEL={llm_model or '?'}, "
-        f"LLM_SOLVER_MODEL={solver_model or '?'}, key={found_key or 'MISSING'}"
-        + (f" (len={len(os.environ[found_key])})" if found_key else "")
+        f"LLM_SOLVER_MODEL={solver_model or '?'}, "
+        + (f"{found_key}=set" if found_key else "API_KEY=MISSING")
     )
     checks.append((
         "Env vars (.env)",
@@ -280,55 +280,142 @@ class _TeeStream:
         return getattr(self._primary, name)
 
 
-def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, str, str, str, str, str]:
-    """Extract compact Rich summary columns from one task's validation_report."""
+def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, str, str, str, str, str, str]:
+    """Extract ultra-compact Rich summary columns that fit 80-100+ columns without ellipsis."""
     gates = rep.get("gates", {})
-    gate_marks: list[str] = []
-    for short, key in [
-        ("P", "Precheck_patch"),
-        ("B", "Precheck_base_ratio"),
-        ("G1", "G1"),
-        ("G2", "G2"),
-        ("G3", "G3"),
-        ("G4", "G4"),
-        ("G5", "G5"),
-        ("G6", "G6"),
-        ("H", "Harbor_official"),
-        ("N1", "N1_upstream_novelty"),
-        ("G7", "G7_solver"),
-    ]:
-        if key not in gates:
-            continue
-        ok = bool(gates[key].get("passed"))
-        gate_marks.append(f"[green]{short}✓[/green]" if ok else f"[red]{short}✗[/red]")
+    if rep.get("accepted"):
+        gates_str = "[green]G1-G7 ✓[/green]"
+    else:
+        fail_g = rep.get("first_failing_gate", "?")
+        short_fail = {
+            "Precheck_patch": "Patch✗",
+            "Precheck_hygiene": "Hyg✗",
+            "Precheck_base_ratio": "Base✗",
+            "G1": "G1✗",
+            "G2": "G1✓ G2✗",
+            "G3": "G1-G2✓ G3✗",
+            "G4": "G1-G3✓ G4✗",
+            "G5": "G1-G4✓ G5✗",
+            "G6": "G1-G5✓ G6✗",
+            "Harbor_official": "G1-G6✓ H✗",
+            "N1_upstream_novelty": "G1-H✓ N1✗",
+            "G7_solver": "G1-N1✓ G7✗",
+            "Distinctness": "Dist✗",
+        }.get(str(fail_g), f"{fail_g}✗")
+        gates_str = f"[red]{short_fail}[/red]"
 
     harbor = gates.get("Harbor_official", {})
     nop_r = str((harbor.get("nop") or {}).get("reward", "-"))
     ora_r = str((harbor.get("oracle") or {}).get("reward", "-"))
 
     g6 = gates.get("G6", {})
-    if g6:
-        raw_ops = g6.get("operators") or [
-            o["id"].split("_", 1)[1]
-            for o in (g6.get("evidence") or {}).get("outcomes", [])
-            if isinstance(o, dict) and "_" in str(o.get("id", ""))
-        ]
-        ops = ",".join(sorted(set(raw_ops))[:3]) or "none"
-        mut_str = f"{g6.get('killed', 0)}/{g6.get('mutants', 0)} ({ops})"
-    else:
-        mut_str = "-"
+    mut_str = f"{g6.get('killed', 0)}/{g6.get('mutants', 0)}" if g6 else "-"
 
     g7 = gates.get("G7_solver", {})
-    if g7:
-        g7_str = f"{'✓' if g7.get('solved') else '✗'} ({g7.get('attempts', 0)} att)"
-    else:
-        g7_str = "-"
+    g7_str = f"{'✓' if g7.get('solved') else '✗'}({g7.get('attempts', 0)})" if g7 else "-"
 
     run_meta = rep.get("run", {})
-    cost_str = f"${float(run_meta.get('task_estimated_cost_usd', 0.0)):.4f}" if run_meta else "-"
-    time_str = f"{float(run_meta.get('wall_time_s', 0.0)):.1f}s" if run_meta else "-"
-    status = "[green]ACCEPTED[/green]" if rep.get("accepted") else f"[red]REJECTED ({rep.get('first_failing_gate', '?')})[/red]"
-    return (task_id, status, " ".join(gate_marks) or "-", nop_r, ora_r, mut_str, g7_str, f"{cost_str} / {time_str}")
+    cost_str = f"${float(run_meta.get('task_estimated_cost_usd', 0.0)):.3f}" if run_meta else "-"
+    time_str = f"{float(run_meta.get('wall_time_s', 0.0)):.0f}s" if run_meta else "-"
+    res_str = "[green]PASS[/green]" if rep.get("accepted") else "[red]FAIL[/red]"
+    return (task_id, res_str, gates_str, nop_r, ora_r, mut_str, g7_str, cost_str, time_str)
+
+
+def render_run_summary_table(task_reports: dict[str, dict[str, Any]], run_id: str) -> Any:
+    """Build compact summary Rich Table designed to fit 80 and 100 columns with no ellipsis."""
+    from rich.table import Table
+    from rich import box
+
+    tbl = Table(title=f"Tessera Summary ({run_id})", box=box.SIMPLE_HEAD, padding=(0, 1))
+    tbl.add_column("Task", overflow="fold", min_width=14, no_wrap=False)
+    tbl.add_column("Res", no_wrap=True)
+    tbl.add_column("Gates", no_wrap=True)
+    tbl.add_column("Nop", justify="right", no_wrap=True)
+    tbl.add_column("Ora", justify="right", no_wrap=True)
+    tbl.add_column("Mut", justify="right", no_wrap=True)
+    tbl.add_column("Solv", no_wrap=True)
+    tbl.add_column("Cost", justify="right", no_wrap=True)
+    tbl.add_column("Time", justify="right", no_wrap=True)
+    for tid, rep in task_reports.items():
+        tbl.add_row(*_format_task_row(tid, rep))
+    return tbl
+
+
+def _check_pair_distinctness(
+    new_item: tuple[str, Path, Path],
+    accepted_items: list[tuple[str, Path, Path]],
+    cfg: FactoryConfig,
+) -> tuple[bool, str]:
+    """Incrementally verify new_item neither satisfies nor is satisfied by any previously accepted task."""
+    if not accepted_items:
+        return True, "ok"
+
+    import tempfile
+    from factory.gates import GateContext, _run_feature_tests
+    from factory.repo import _force_rmtree, apply_patch, create_worktree, remove_worktree
+
+    new_id, new_patch, new_test = new_item
+    repo_root = Path(cfg.repo.path).resolve()
+
+    # 1. Existing accepted tests must NOT pass on base + new_patch
+    parent = Path(tempfile.mkdtemp(prefix="tessera_dist_"))
+    wt: Path | None = None
+    try:
+        wt = create_worktree(repo_root, cfg.repo.base_ref, "dist_new", parent_dir=parent)
+        apply_patch(new_patch, wt)
+        for prev_id, _, prev_test in accepted_items:
+            ctx = GateContext(
+                repo_path=repo_root,
+                base_commit=cfg.repo.base_ref,
+                patch_path=new_patch,
+                feature_test_paths=[prev_test],
+                regression_test_paths=[],
+                test_cmd=cfg.repo.test_cmd,
+                result_format=cfg.repo.result_format,
+                timeout_s=cfg.repo.timeout_s,
+                docker_image=cfg.repo.docker_image,
+            )
+            tr = _run_feature_tests(ctx, wt)
+            if tr.passed and tr.n_failed == 0:
+                return False, f"{new_id} patch unexpectedly satisfied {prev_id} feature tests"
+    finally:
+        if wt is not None:
+            try:
+                remove_worktree(repo_root, wt)
+            except Exception:
+                pass
+        _force_rmtree(parent)
+
+    # 2. new_test must NOT pass on base + prev_patch
+    for prev_id, prev_patch, _ in accepted_items:
+        parent2 = Path(tempfile.mkdtemp(prefix="tessera_dist_"))
+        wt2: Path | None = None
+        try:
+            wt2 = create_worktree(repo_root, cfg.repo.base_ref, "dist_prev", parent_dir=parent2)
+            apply_patch(prev_patch, wt2)
+            ctx2 = GateContext(
+                repo_path=repo_root,
+                base_commit=cfg.repo.base_ref,
+                patch_path=prev_patch,
+                feature_test_paths=[new_test],
+                regression_test_paths=[],
+                test_cmd=cfg.repo.test_cmd,
+                result_format=cfg.repo.result_format,
+                timeout_s=cfg.repo.timeout_s,
+                docker_image=cfg.repo.docker_image,
+            )
+            tr2 = _run_feature_tests(ctx2, wt2)
+            if tr2.passed and tr2.n_failed == 0:
+                return False, f"{new_id} tests unexpectedly passed on {prev_id} patch"
+        finally:
+            if wt2 is not None:
+                try:
+                    remove_worktree(repo_root, wt2)
+                except Exception:
+                    pass
+            _force_rmtree(parent2)
+
+    return True, "ok"
 
 
 # ── run ────────────────────────────────────────────────────────────────────
@@ -343,20 +430,28 @@ def run(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show temp worktree paths and raw LLM debug lines"),
 ) -> None:
     """Plan, generate, validate (G1–G7, N1, Harbor nop/oracle), and package N accepted tasks."""
+    import shutil
     import sys
     import time
     import traceback
     from datetime import datetime
-    from rich.table import Table
-    from factory.generator import BudgetExceededError, generate_and_validate_task
+    from factory.generator import BudgetExceededError, _persist_rejection, generate_and_validate_task
     from factory.llm import UsageLedger
     from factory.packager import update_manifest
-    from factory.planner import build_coverage_grid
+    from factory.planner import (
+        INTERACTION_AXES,
+        _find_existing_proposed_symbols,
+        iter_candidate_cells,
+        plan_task_with_llm,
+    )
     from factory.repo import build_symbol_repo_map, capture_baseline_pass_to_pass, run_tests
+    from factory.schemas import CoverageGrid, TaskPlan, ValidationReport
 
     if replay:
         os.environ["TESSERA_REPLAY"] = "1"
         console.print("[bold yellow]REPLAY MODE ENABLED (TESSERA_REPLAY=1): reading cached LLM responses only[/bold yellow]")
+    else:
+        os.environ.pop("TESSERA_REPLAY", None)
     if verbose:
         os.environ["TESSERA_VERBOSE"] = "1"
     else:
@@ -377,7 +472,8 @@ def run(
         sys.stdout = _TeeStream(orig_stdout, log_f)
         sys.stderr = _TeeStream(orig_stderr, log_f)
         try:
-            console.print(f"\n[bold]tessera run[/bold] — run_id: [cyan]{rid}[/cyan] (target accepted: {n})")
+            max_candidates = max(n, getattr(cfg.generation, "max_candidates", 12))
+            console.print(f"\n[bold]tessera run[/bold] — run_id: [cyan]{rid}[/cyan] (target accepted: {n}, max candidates: {max_candidates})")
             console.print(f"  repo: {cfg.repo.path} (base_ref: {cfg.repo.base_ref[:12]}) | log: {log_path}")
             console.print(f"  budget: max {cfg.budget.max_tokens_per_run:,} tok | max est. ${cfg.budget.max_cost_per_run:.2f} run / ${cfg.budget.max_cost_per_task:.2f} task")
 
@@ -412,25 +508,20 @@ def run(
                 p2p_cache_file.write_text(json.dumps(pass_to_pass, indent=2) + "\n", encoding="utf-8", newline="\n")
                 console.print(f"  [green]✓ Derived {len(pass_to_pass)} pass_to_pass node IDs[/green]")
 
-            # 2. Build or load repo map
+            # 2. Build repo map
             console.print("\n[bold]2. Mapping repository symbols...[/bold]")
             repo_map = build_symbol_repo_map(Path(cfg.repo.path))
             console.print(f"  [green]✓ Mapped {len(repo_map)} files[/green]")
 
-            # 3. Planning: Coverage Grid
+            # 3. Dynamic candidate generation & Section 5 constraints loop
             grid_file = run_dir / "coverage_grid.json"
+            all_cells = iter_candidate_cells(repo_map, cfg)
+            planned_history: list[TaskPlan] = []
             if grid_file.exists():
                 console.print(f"  [cyan]Resuming grid from {grid_file.name}[/cyan]")
-                from factory.schemas import CoverageGrid
-                grid = CoverageGrid.model_validate_json(grid_file.read_text(encoding="utf-8"))
-            else:
-                console.print("\n[bold]3. Generating grounded coverage grid...[/bold]")
-                plan_count = min(max(n, getattr(cfg.generation, "max_candidates", n)), n * 2 + 2) if n >= 3 else n
-                grid = build_coverage_grid(repo_map, cfg, n_tasks=plan_count, ledger=ledger)
-                grid_file.write_text(grid.model_dump_json(indent=2), encoding="utf-8", newline="\n")
+                planned_history = CoverageGrid.model_validate_json(grid_file.read_text(encoding="utf-8")).plans
 
-            # 4. Generation and validation loop
-            console.print(f"\n[bold]4. Running candidate tasks (target {n} accepted)...[/bold]")
+            console.print(f"\n[bold]3. Planning & validating candidates (target {n}, max {max_candidates})...[/bold]")
             accepted_count = 0
             rejected_count = 0
             accepted_tasks: list[str] = []
@@ -438,12 +529,74 @@ def run(
             rejected_reasons: dict[str, str] = {}
             accepted_artifacts: list[tuple[str, Path, Path]] = []
             task_reports: dict[str, dict[str, Any]] = {}
+            accepted_mod_counts: dict[str, int] = {}
+            accepted_axes: set[str] = set()
+            accepted_interactions = 0
+            min_interactions = 2 if n >= 5 else (1 if n >= 3 else 0)
+            used_cells: set[tuple[str, str, str | None]] = set()
+            prior_titles: list[str] = []
+
+            def _next_plan(candidate_num: int) -> TaskPlan | None:
+                if candidate_num <= len(planned_history):
+                    pl = planned_history[candidate_num - 1]
+                    used_cells.add((pl.module, pl.behaviour_axis, pl.interaction_partner))
+                    prior_titles.append(pl.title)
+                    return pl
+
+                slots_left = n - accepted_count
+                need_interaction_now = slots_left <= max(0, min_interactions - accepted_interactions)
+
+                for module, axis, partner in all_cells:
+                    p_path = partner.path if partner else None
+                    key = (module.path, axis, p_path)
+                    if key in used_cells:
+                        continue
+                    if accepted_mod_counts.get(module.path, 0) >= 2:
+                        continue
+                    if axis in accepted_axes and len(accepted_axes) < len(cfg.generation.behaviour_axes):
+                        continue
+                    if need_interaction_now and axis not in INTERACTION_AXES:
+                        continue
+
+                    used_cells.add(key)
+                    plan_id = f"task_{candidate_num:03d}_{Path(module.path).stem}_{axis[:12]}"
+                    console.print(
+                        f"  Planning {plan_id}: [cyan]{module.path}[/cyan] × "
+                        f"[magenta]{axis}[/magenta] (partner: {p_path or 'none'})"
+                    )
+                    pl = plan_task_with_llm(
+                        plan_id=plan_id,
+                        module=module,
+                        axis=axis,
+                        partner=partner,
+                        llm_cfg=cfg.llm,
+                        ledger=ledger,
+                        cache_dir=cfg.output.cache_dir,
+                        prior_titles=prior_titles,
+                        repo_path=cfg.repo.path,
+                    )
+                    collisions = _find_existing_proposed_symbols(
+                        Path(cfg.repo.path), module.path, pl.proposed_symbols, repo_map=repo_map
+                    )
+                    if collisions:
+                        console.print(f"  [yellow]Dropped plan {plan_id}: symbols already exist ({collisions})[/yellow]")
+                        continue
+                    prior_titles.append(pl.title)
+                    planned_history.append(pl)
+                    grid_file.write_text(CoverageGrid(plans=planned_history).model_dump_json(indent=2), encoding="utf-8", newline="\n")
+                    return pl
+                return None
 
             try:
-                for idx, plan in enumerate(grid.plans, 1):
+                for cand_num in range(1, max_candidates + 1):
                     if accepted_count >= n:
                         break
-                    console.print(f"\n[bold cyan]── Candidate {idx}/{len(grid.plans)}: {plan.plan_id} — {plan.title} ──[/bold cyan]")
+                    plan = _next_plan(cand_num)
+                    if plan is None:
+                        console.print("  [yellow]No more valid grid cells matching module/axis constraints.[/yellow]")
+                        break
+
+                    console.print(f"\n[bold cyan]── Candidate {cand_num}/{max_candidates}: {plan.plan_id} — {plan.title} ──[/bold cyan]")
                     try:
                         accepted, pkg_path, rep = generate_and_validate_task(
                             plan=plan,
@@ -453,14 +606,32 @@ def run(
                             ledger=ledger,
                             pass_to_pass=pass_to_pass,
                         )
-                        task_reports[plan.plan_id] = rep.model_dump()
                         if accepted and pkg_path is not None:
+                            test_files = list((pkg_path / "tests" / "feature").glob("test_*.py"))
+                            new_item = (plan.plan_id, pkg_path / "solution" / "reference.patch", test_files[0])
+                            dist_ok, dist_reason = _check_pair_distinctness(new_item, accepted_artifacts, cfg)
+                            if not dist_ok:
+                                rep.accepted = False
+                                rep.first_failing_gate = "Distinctness"
+                                rep.reject_reason = dist_reason
+                                _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg)
+                                shutil.rmtree(pkg_path, ignore_errors=True)
+                                task_reports[plan.plan_id] = rep.model_dump()
+                                rejected_count += 1
+                                rejected_tasks.append(plan.plan_id)
+                                rejected_reasons[plan.plan_id] = dist_reason
+                                continue
+
+                            task_reports[plan.plan_id] = rep.model_dump()
                             accepted_count += 1
                             accepted_tasks.append(plan.plan_id)
-                            test_files = list((pkg_path / "tests" / "feature").glob("test_*.py"))
-                            if test_files:
-                                accepted_artifacts.append((plan.plan_id, pkg_path / "solution" / "reference.patch", test_files[0]))
+                            accepted_artifacts.append(new_item)
+                            accepted_mod_counts[plan.module] = accepted_mod_counts.get(plan.module, 0) + 1
+                            accepted_axes.add(plan.behaviour_axis)
+                            if plan.behaviour_axis in INTERACTION_AXES:
+                                accepted_interactions += 1
                         else:
+                            task_reports[plan.plan_id] = rep.model_dump()
                             rejected_count += 1
                             rejected_tasks.append(plan.plan_id)
                             rejected_reasons[plan.plan_id] = rep.reject_reason or "unknown"
@@ -470,6 +641,12 @@ def run(
                         rejected_count += 1
                         rejected_tasks.append(plan.plan_id)
                         rejected_reasons[plan.plan_id] = f"Runtime error: {exc}"
+                        task_reports[plan.plan_id] = ValidationReport(
+                            task_id=plan.plan_id,
+                            accepted=False,
+                            first_failing_gate="Error",
+                            reject_reason=str(exc),
+                        ).model_dump()
                         console.print(f"  [red]✗ Task error ({exc}); see {log_path} for full traceback.[/red]")
                         log_f.write(f"\n[TRACEBACK {plan.plan_id}]\n{traceback.format_exc()}\n")
             except BudgetExceededError as e:
@@ -478,9 +655,35 @@ def run(
             distinctness = _check_distinctness_matrix(accepted_artifacts, cfg)
             update_manifest(cfg.output.packages_dir)
 
+            # Copy accepted Harbor packages cleanly to samples/ and save evidence tables
+            samples_root = Path(cfg.output.samples_dir)
+            samples_root.mkdir(parents=True, exist_ok=True)
+            for tid in accepted_tasks:
+                src_pkg = Path(cfg.output.packages_dir) / tid
+                dst_pkg = samples_root / tid
+                if src_pkg.exists():
+                    shutil.rmtree(dst_pkg, ignore_errors=True)
+                    shutil.copytree(src_pkg, dst_pkg)
+
+            coverage_table = [
+                {
+                    "task_id": pl.plan_id,
+                    "module": pl.module,
+                    "behaviour_axis": pl.behaviour_axis,
+                    "interaction_partner": pl.interaction_partner,
+                    "accepted": pl.plan_id in accepted_tasks,
+                    "status": "ACCEPTED" if pl.plan_id in accepted_tasks else f"REJECTED ({rejected_reasons.get(pl.plan_id, 'n/a')})",
+                }
+                for pl in planned_history
+                if pl.plan_id in task_reports
+            ]
+            ev_root = Path("evidence")
+            ev_root.mkdir(parents=True, exist_ok=True)
+            (ev_root / "coverage_table.json").write_text(json.dumps(coverage_table, indent=2) + "\n", encoding="utf-8", newline="\n")
+            (ev_root / "distinctness_matrix.json").write_text(json.dumps(distinctness, indent=2) + "\n", encoding="utf-8", newline="\n")
+
             wall_time = time.time() - start_time
             summary = ledger.summary()
-
             run_summary = {
                 "run_id": rid,
                 "replay": replay,
@@ -492,6 +695,7 @@ def run(
                 "accepted_tasks": accepted_tasks,
                 "rejected_tasks": rejected_tasks,
                 "rejected_reasons": rejected_reasons,
+                "coverage_table": coverage_table,
                 "distinctness": distinctness,
                 "wall_time_s": round(wall_time, 2),
                 "total_calls": summary["total_calls"],
@@ -503,15 +707,8 @@ def run(
             }
             (run_dir / "run_summary.json").write_text(json.dumps(run_summary, indent=2), encoding="utf-8", newline="\n")
 
-            tbl = Table(title=f"Tessera Run Summary ({rid})")
-            tbl.add_column("Task", no_wrap=True)
-            for col in ("Outcome", "Gates", "Nop", "Oracle", "Mutants (ops)", "Solver", "Cost / Time"):
-                tbl.add_column(col)
-            for tid, rep in task_reports.items():
-                tbl.add_row(*_format_task_row(tid, rep))
             console.print("\n")
-            console.print(tbl)
-
+            console.print(render_run_summary_table(task_reports, rid))
             console.print(
                 f"  Accepted: [green bold]{accepted_count}/{n}[/green bold] | "
                 f"Rejected: [red bold]{rejected_count}[/red bold] | "
@@ -521,9 +718,18 @@ def run(
                 f"Wall time: {wall_time:.1f}s"
             )
             if rejected_reasons:
+                log_f.write("\nRejection reasons:\n")
                 console.print("  Rejection reasons:")
                 for rtid, rmsg in rejected_reasons.items():
                     console.print(f"    - [yellow]{rtid}[/yellow]: {rmsg}")
+                    log_f.write(f"  - {rtid}: {rmsg}\n")
+
+            # Write detailed mutant operators & gate log to run.log
+            log_f.write("\nDetailed Gate / Mutant Operators Summary:\n")
+            for tid, rep in task_reports.items():
+                g6 = rep.get("gates", {}).get("G6", {})
+                ops = g6.get("operators") or []
+                log_f.write(f"  {tid}: accepted={rep.get('accepted')} repairs={rep.get('repairs')} ops={ops}\n")
 
             if accepted_count < n:
                 console.print(f"\n[red bold]✗ Only {accepted_count}/{n} tasks accepted. Exiting with code 1.[/red bold]")

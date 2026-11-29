@@ -170,12 +170,23 @@ def count_added_executable_lines(patch_text: str, src_prefix: str = "src/") -> i
     return count
 
 
-def evaluate_base_feature_ratio(ctx: GateContext) -> dict[str, Any]:
+def evaluate_base_feature_ratio(
+    ctx: GateContext,
+    *,
+    min_fail_ratio: float = 0.80,
+    min_fail_count: int = 5,
+) -> dict[str, Any]:
     """Run feature tests natively on unmodified base and compute failing share."""
     with _temp_worktree(ctx) as wt:
         base_result = _run_feature_tests(ctx, wt)
 
-    _print_test_result(base_result, "base", expect_fail=True)
+    _print_test_result(
+        base_result,
+        "base",
+        expect_fail=True,
+        min_fail_ratio=min_fail_ratio,
+        min_fail_count=min_fail_count,
+    )
     total = base_result.total or (base_result.n_passed + base_result.n_failed + base_result.n_errors)
     failing = base_result.n_failed + base_result.n_errors
     ratio = (failing / total) if total > 0 else 0.0
@@ -192,7 +203,12 @@ def evaluate_base_feature_ratio(ctx: GateContext) -> dict[str, Any]:
     }
 
 
-def run_g2(ctx: GateContext) -> G2Result:
+def run_g2(
+    ctx: GateContext,
+    *,
+    min_fail_ratio: float = 0.80,
+    min_fail_count: int = 1,
+) -> G2Result:
     """G2: Feature tests FAIL on base, PASS with reference patch.
 
     Reports organizer checks explicitly:
@@ -210,7 +226,13 @@ def run_g2(ctx: GateContext) -> G2Result:
     with _temp_worktree(ctx) as wt:
         base_result = _run_feature_tests(ctx, wt)
 
-    _print_test_result(base_result, "base", expect_fail=True)
+    _print_test_result(
+        base_result,
+        "base",
+        expect_fail=True,
+        min_fail_ratio=min_fail_ratio,
+        min_fail_count=min_fail_count,
+    )
     organizer.original_repo_works = True  # the base repo is intact (G1 confirmed)
 
     # Reject if base failures are import/syntax errors — not valid failures

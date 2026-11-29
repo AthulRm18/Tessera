@@ -26,6 +26,44 @@ console = Console()
 # G5 — Traceability & Interface Completeness
 # ---------------------------------------------------------------------------
 
+def check_instruction_completeness(
+    instruction_md: str,
+    test_code: str,
+    declared_symbols: list[str],
+    patch_text: str,
+) -> tuple[bool, list[str]]:
+    """Audit instruction.md completeness (no leaks, regression rule stated, asserted symbols/matches present)."""
+    issues: list[str] = []
+
+    # 1. No patch/solution leakage
+    for marker in ("<<<<<<< SEARCH", ">>>>>>> REPLACE", "diff --git"):
+        if marker in instruction_md:
+            issues.append(f"instruction.md leaks patch marker '{marker}'")
+
+    # 2. Must state existing test suite keeps passing
+    if not re.search(r"existing.*(?:test|suite)|no regression|zero regression", instruction_md, re.I):
+        issues.append("instruction.md does not state existing test suite must keep passing")
+
+    # 3. Every newly added public class/def under src/ must be mentioned in instruction.md
+    for line in patch_text.splitlines():
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        m_pub = re.match(r"^\+(?:class|def)\s+([A-Za-z][A-Za-z0-9_]*)\b", line)
+        if m_pub:
+            name = m_pub.group(1)
+            if not name.startswith("_") and name not in instruction_md:
+                issues.append(f"New public symbol '{name}' missing from instruction.md")
+
+    # 4. Exact strings asserted via pytest.raises(..., match="...") should appear in instruction.md
+    for m_str in re.finditer(r"""pytest\.raises\([^)]*match\s*=\s*r?["']([^"']+)["']""", test_code):
+        phrase = re.sub(r"\\([()\[\].+*?])", r"\1", m_str.group(1)).strip("^$ ")
+        if len(phrase) >= 6 and not any(ch in phrase for ch in (".*", "[\\", "(?")):
+            if phrase.lower() not in instruction_md.lower():
+                issues.append(f"Asserted error match {phrase!r} missing from instruction.md")
+
+    return (len(issues) == 0), issues
+
+
 def run_g5_traceability(
     requirements_md: str,
     criteria: list[AcceptanceCriterion],
@@ -33,7 +71,7 @@ def run_g5_traceability(
     test_code: str,
     patch_text: str,
 ) -> G5Result:
-    """G5: Verify every AC has tagged tests, no orphan tests, and declared symbols match code & tests."""
+    """G5: Verify every AC has tagged tests, no orphan tests, declared symbols match, and instruction.md is complete."""
     console.print("\n[bold]G5[/bold] traceability & interface contract")
 
     # 1. Extract AC tags referenced in test_code (e.g., # AC1, # AC1 & AC2, mark.ac("AC1"))
@@ -73,7 +111,12 @@ def run_g5_traceability(
         elif base_sym not in added_lines and base_sym not in test_code:
             missing_symbols.append(f"{sym} (unused in patch and tests)")
 
-    passed = (not uncovered) and (not missing_symbols) and (len(found_test_defs) > 0)
+    comp_ok, comp_issues = check_instruction_completeness(
+        requirements_md, test_code, declared_symbols, patch_text
+    )
+    missing_symbols.extend(comp_issues)
+
+    passed = (not uncovered) and (not missing_symbols) and comp_ok and (len(found_test_defs) > 0)
     if passed:
         console.print(f"  [green]✓ G5 passed[/green] ({len(ac_ids)}/{len(ac_ids)} ACs covered, {len(found_test_defs)} tests)")
     else:
@@ -568,7 +611,8 @@ def run_g7_solver(
             pfile.write_text(patch, encoding="utf-8", newline="\n")
             ok_apply, msg_apply = apply_patch(pfile, eval_wt)
             if not ok_apply:
-                feedback = f"Attempt {attempt} patch failed `git apply`:\n{msg_apply}\nCheck exact context lines and line numbers."
+                clean_msg = re.sub(r"tessera_[A-Za-z0-9_]+", "tessera_wt", msg_apply)
+                feedback = f"Attempt {attempt} patch failed `git apply`:\n{clean_msg}\nCheck exact context lines and line numbers."
                 last_grading = {"reward": 0.0, "error": f"git apply failed: {msg_apply}"}
                 console.print(f"  [yellow]G7 attempt {attempt}: patch apply failed[/yellow]")
                 continue

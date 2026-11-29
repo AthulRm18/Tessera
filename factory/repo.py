@@ -484,16 +484,29 @@ def save_profile(profile: RepoProfile, path: str | Path) -> None:
     console.print(f"  saved → [cyan]{p}[/cyan]")
 
 
-def _print_test_result(r: TestResult, label: str, *, expect_fail: bool = False) -> None:
+def _print_test_result(
+    r: TestResult,
+    label: str,
+    *,
+    expect_fail: bool = False,
+    min_fail_ratio: float = 0.80,
+    min_fail_count: int = 1,
+) -> None:
     total = r.total or (r.n_passed + r.n_failed + r.n_errors)
+    failing = r.n_failed + r.n_errors
     if expect_fail:
-        if not r.passed:
+        ratio = (failing / total) if total > 0 else 0.0
+        if not r.passed and ratio >= min_fail_ratio and failing >= min_fail_count:
             console.print(
                 f"  [green]✓ base fails as expected ({r.n_passed}/{total} pass) | {r.duration_s:.2f}s[/green]"
             )
+        elif ratio >= 0.50:
+            console.print(
+                f"  [yellow]⚠ feature likely exists upstream or tests do not exercise it ({r.n_passed}/{total} pass on base) | {r.duration_s:.2f}s[/yellow]"
+            )
         else:
             console.print(
-                f"  [red]✗ {label} unexpectedly passed ({r.n_passed}/{total} pass) | {r.duration_s:.2f}s[/red]"
+                f"  [red]✗ feature likely exists upstream or tests do not exercise it ({r.n_passed}/{total} pass on base) | {r.duration_s:.2f}s[/red]"
             )
         return
     color = "green" if r.passed else "red"

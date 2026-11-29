@@ -417,12 +417,14 @@ def generate_implementation_and_tests(
 
 
 def check_test_hygiene(test_code: str) -> tuple[bool, list[str]]:
-    """Deterministic check that feature tests avoid network, wall-clock sleeps, or raw TTY detection."""
+    """Deterministic check that feature tests avoid network, wall-clock timing, raw TTY, or unordered dependencies."""
     violations: list[str] = []
     banned_patterns = [
         (r"\b(?:urllib\.request|requests\.(?:get|post|put|delete|Session)|httpx\.|aiohttp\.|socket\.)", "network call"),
-        (r"\btime\.sleep\s*\(", "wall-clock time.sleep"),
-        (r"\.isatty\s*\(", "terminal detection (.isatty)"),
+        (r"\btime\.(?:sleep|time|monotonic)\s*\(", "wall-clock timing"),
+        (r"\bdatetime\.(?:now|utcnow|today)\s*\(", "wall-clock datetime"),
+        (r"\.isatty\s*\(|\b(?:os|shutil)\.get_terminal_size\s*\(", "terminal detection"),
+        (r"\bassert\b[^\n]*\blist\s*\(\s*set\s*\(", "unordered set-to-list assertion"),
     ]
     for pat, label in banned_patterns:
         if re.search(pat, test_code):
@@ -481,7 +483,11 @@ def run_preflight_early_checks(
     if not g1.passed:
         return False, "G1", str(g1.evidence), gates_ev
 
-    base_chk = evaluate_base_feature_ratio(ctx)
+    base_chk = evaluate_base_feature_ratio(
+        ctx,
+        min_fail_ratio=cfg.gates.base_fail_ratio_min,
+        min_fail_count=cfg.gates.fail_to_pass_min_count,
+    )
     gates_ev["Precheck_base_ratio"] = {k: v for k, v in base_chk.items() if k != "raw_output"}
     b_ratio = float(base_chk["fail_ratio"])
     b_failed = int(base_chk["n_failed"])
@@ -531,12 +537,13 @@ def repair_task(
     """Execute one repair iteration with structured gate feedback."""
     check_budget_guard(cfg, ledger)
     console.print(f"  [yellow]Executing repair #{repair_idx}[/yellow] after {failing_gate} failure...")
+    clean_error = re.sub(r"tessera_[A-Za-z0-9_]+", "tessera_wt", error_msg)
 
     prompt = (
         f"Task: {plan.title}\n"
         f"Module: {plan.module}\n"
         f"Failing Gate: {failing_gate}\n"
-        f"Gate Failure Feedback:\n{error_msg}\n\n"
+        f"Gate Failure Feedback:\n{clean_error}\n\n"
         f"Specification (`instruction.md`):\n{requirements_md}\n\n"
         f"Base Source (`{plan.module}`):\n```\n{module_code[:50000]}\n```\n\n"
         f"Previous Patch:\n```diff\n{prev_patch}\n```\n\n"
@@ -796,7 +803,11 @@ def generate_and_validate_task(
             break
 
         # 1b. Early Native Base Ratio Check (reject <0.50 immediately; 1 targeted repair if 0.50..0.80)
-        base_chk = evaluate_base_feature_ratio(ctx)
+        base_chk = evaluate_base_feature_ratio(
+        ctx,
+        min_fail_ratio=cfg.gates.base_fail_ratio_min,
+        min_fail_count=cfg.gates.fail_to_pass_min_count,
+    )
         validation_report.gates["Precheck_base_ratio"] = {
             k: v for k, v in base_chk.items() if k != "raw_output"
         }
@@ -870,7 +881,11 @@ def generate_and_validate_task(
             break
 
         # 3. G2: Native Fail-to-Pass pre-check
-        g2 = run_g2(ctx)
+        g2 = run_g2(
+            ctx,
+            min_fail_ratio=cfg.gates.base_fail_ratio_min,
+            min_fail_count=cfg.gates.fail_to_pass_min_count,
+        )
         validation_report.gates["G2"] = g2.model_dump()
         if not g2.passed:
             if repairs < max_repairs:

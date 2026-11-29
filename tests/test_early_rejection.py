@@ -135,3 +135,56 @@ def test_check_test_hygiene_flags_network_sleep_and_tty() -> None:
     ok, violations = check_test_hygiene(bad_code)
     assert not ok
     assert len(violations) == 3
+
+
+def test_summary_table_no_truncation_at_80_and_120_cols() -> None:
+    from rich.console import Console
+    from factory.cli import render_run_summary_table
+
+    reports = {
+        "task_001_types_parameter_va": {
+            "accepted": True,
+            "first_failing_gate": None,
+            "gates": {
+                "Harbor_official": {"nop": {"reward": 0.0}, "oracle": {"reward": 1.0}},
+                "G6": {"killed": 6, "mutants": 6, "operators": ["eq_to_neq"]},
+                "G7_solver": {"solved": True, "attempts": 1},
+            },
+            "run": {"task_estimated_cost_usd": 0.0664, "wall_time_s": 42.1},
+        },
+        "task_002_termui_custom_param": {
+            "accepted": False,
+            "first_failing_gate": "Precheck_base_ratio",
+            "gates": {},
+            "run": {"task_estimated_cost_usd": 0.012, "wall_time_s": 8.0},
+        },
+    }
+    for width in (80, 120):
+        con = Console(width=width, record=True)
+        con.print(render_run_summary_table(reports, "2026-11-29__test"))
+        out = con.export_text()
+        assert "…" not in out, f"Ellipsis truncation at width={width}:\n{out}"
+        assert "G1-G7" in out
+        assert "Base" in out
+        assert "$0.066" in out
+
+
+def test_instruction_completeness_audit_checks_leaks_and_matches() -> None:
+    from factory.gates_advanced import check_instruction_completeness
+
+    good_md = (
+        "# Add Foo\n\n"
+        "Exact error: `bad value given`.\n"
+        "The existing test suite must keep passing.\n"
+    )
+    bad_md = "# Add Foo\n<<<<<<< SEARCH\n"
+    tests = 'pytest.raises(ValueError, match="bad value given")\n'
+    patch = "+def public_helper():\n+    return 1\n"
+
+    ok_bad, issues_bad = check_instruction_completeness(bad_md, tests, ["public_helper"], patch)
+    assert not ok_bad
+    assert len(issues_bad) >= 3
+
+    good_md2 = good_md + "\n- `public_helper`\n"
+    ok_good, issues_good = check_instruction_completeness(good_md2, tests, ["public_helper"], patch)
+    assert ok_good, f"Unexpected completeness issues: {issues_good}"

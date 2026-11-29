@@ -191,6 +191,43 @@ def plan_task_with_llm(
     )
 
 
+INTERACTION_AXES = ("option_interaction_or_precedence", "context_or_command_chaining")
+
+
+def iter_candidate_cells(
+    repo_map: list[FileSymbols],
+    cfg: FactoryConfig,
+) -> list[tuple[FileSymbols, str, FileSymbols | None]]:
+    """Generate a deterministic ordered stream of unique (module, axis, partner) cells.
+
+    Orders non-interaction and interaction axes so that >=2 interaction cells appear early
+    while cycling cleanly across distinct modules and axes.
+    """
+    source_modules = _select_source_modules(repo_map)
+    if not source_modules:
+        source_modules = [m for m in repo_map if "test" not in m.path.lower()] or repo_map
+
+    axes = list(cfg.generation.behaviour_axes)
+    cells: list[tuple[FileSymbols, str, FileSymbols | None]] = []
+    seen: set[tuple[str, str, str | None]] = set()
+
+    # Round 1 & 2: prioritize spreading axes first (including both interaction axes), then cross-products
+    for round_idx in range(len(axes)):
+        for mod_i, module in enumerate(source_modules):
+            ax = axes[(mod_i + round_idx * 3) % len(axes)]
+            partner: FileSymbols | None = None
+            if len(source_modules) > 1 and (ax in INTERACTION_AXES or (mod_i + round_idx) % 2 == 1):
+                partner_idx = (mod_i + 1 + round_idx) % len(source_modules)
+                if source_modules[partner_idx].path != module.path:
+                    partner = source_modules[partner_idx]
+            p_path = partner.path if partner else None
+            key = (module.path, ax, p_path)
+            if key not in seen:
+                seen.add(key)
+                cells.append((module, ax, partner))
+    return cells
+
+
 def build_coverage_grid(
     repo_map: list[FileSymbols],
     cfg: FactoryConfig,
@@ -204,57 +241,29 @@ def build_coverage_grid(
     - Tasks span distinct modules and distinct axes first (max 2 tasks per module).
     """
     target_n = n_tasks or cfg.generation.n_tasks
-    source_modules = _select_source_modules(repo_map)
-    if not source_modules:
-        source_modules = [m for m in repo_map if "test" not in m.path.lower()] or repo_map
-
+    all_cells = iter_candidate_cells(repo_map, cfg)
     axes = list(cfg.generation.behaviour_axes)
-    seen_cells: set[tuple[str, str, str | None]] = set()
     module_counts: dict[str, int] = {}
     used_axes: set[str] = set()
     grid_plans: list[TaskPlan] = []
     prior_titles: list[str] = []
 
     console.print(
-        f"[bold]Building coverage grid[/bold]: targeting {target_n} tasks across "
-        f"{len(source_modules)} modules and {len(axes)} axes (max 2 per module, distinct axes)"
+        f"[bold]Building coverage grid[/bold]: targeting {target_n} tasks "
+        f"(max 2 per module, distinct axes)"
     )
 
     plan_idx = 1
-    # Round 1: distinct modules & distinct axes across sorted module list; allow round 2 (up to max 2/module)
-    for round_idx in range(2):
-        for mod_i, module in enumerate(source_modules):
+    for pass_strict_axes in (True, False):
+        for module, chosen_axis, partner in all_cells:
             if len(grid_plans) >= target_n:
                 break
             if module_counts.get(module.path, 0) >= 2:
                 continue
-
-            # Pick first unused axis for this round (wrap only if target_n > len(axes))
-            chosen_axis: str | None = None
-            for offset in range(len(axes)):
-                ax = axes[(mod_i + round_idx * 3 + offset) % len(axes)]
-                if len(used_axes) < len(axes):
-                    if ax not in used_axes:
-                        chosen_axis = ax
-                        break
-                else:
-                    chosen_axis = ax
-                    break
-            if chosen_axis is None:
+            if pass_strict_axes and chosen_axis in used_axes and len(used_axes) < len(axes):
                 continue
-
-            partner: FileSymbols | None = None
-            if len(source_modules) > 1 and (mod_i + round_idx) % 2 == 1:
-                partner_idx = (mod_i + 1) % len(source_modules)
-                if source_modules[partner_idx].path != module.path:
-                    partner = source_modules[partner_idx]
 
             partner_path = partner.path if partner else None
-            cell_key = (module.path, chosen_axis, partner_path)
-            if cell_key in seen_cells:
-                continue
-
-            seen_cells.add(cell_key)
             used_axes.add(chosen_axis)
             module_counts[module.path] = module_counts.get(module.path, 0) + 1
             plan_id = f"task_{plan_idx:03d}_{Path(module.path).stem}_{chosen_axis[:12]}"
