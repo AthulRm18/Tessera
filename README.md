@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/tessera-logo.svg" width="96" alt="Tessera logo" />
+</p>
+
 # Tessera — Automated Coding Task Factory
 
 **Innodata Frontier AI Hackathon 2026 · Track 1 (`pallets/click` `8.5.1` · Harbor `0.25.0`)**  
