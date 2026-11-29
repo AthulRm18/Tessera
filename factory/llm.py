@@ -127,22 +127,57 @@ class OpenAIProvider(BaseProvider):
         if not key:
             raise RuntimeError("OPENAI_API_KEY (or LLM_API_KEY) not set in environment")
 
-        client = OpenAI(api_key=key)
+        client = OpenAI(api_key=key, timeout=120.0)
         kwargs: dict[str, Any] = {
             "model": model,
             "messages": messages,  # type: ignore[arg-type]
-            "max_tokens": max_tokens,
+            "max_completion_tokens": max_tokens,
             "temperature": temperature,
         }
+        reasoning_effort = os.environ.get("OPENAI_REASONING_EFFORT", "").strip()
+        if reasoning_effort:
+            kwargs["reasoning_effort"] = reasoning_effort
         if expect_json:
             kwargs["response_format"] = {"type": "json_object"}
-        resp = client.chat.completions.create(**kwargs)
-        usage = resp.usage
-        return {
-            "content": resp.choices[0].message.content or "",
-            "input_tokens": usage.prompt_tokens if usage else 0,
-            "output_tokens": usage.completion_tokens if usage else 0,
-        }
+
+        for delay_s in (5.0, 12.0, 25.0, 45.0, 60.0, None):
+            try:
+                resp = client.chat.completions.create(**kwargs)
+                usage = resp.usage
+                return {
+                    "content": resp.choices[0].message.content or "",
+                    "input_tokens": usage.prompt_tokens if usage else 0,
+                    "output_tokens": usage.completion_tokens if usage else 0,
+                }
+            except Exception as exc:
+                msg = str(exc)
+                if "400" in msg or "unsupported" in msg.lower():
+                    changed = False
+                    if "temperature" in msg and "temperature" in kwargs:
+                        kwargs.pop("temperature", None)
+                        changed = True
+                    if "reasoning_effort" in msg and "reasoning_effort" in kwargs:
+                        kwargs.pop("reasoning_effort", None)
+                        changed = True
+                    if "max_completion_tokens" in msg and "max_completion_tokens" in kwargs:
+                        kwargs["max_tokens"] = kwargs.pop("max_completion_tokens")
+                        changed = True
+                    if "response_format" in msg and "response_format" in kwargs:
+                        kwargs.pop("response_format", None)
+                        changed = True
+                    if changed:
+                        continue
+                transient = (
+                    any(code in msg for code in ("429", "500", "502", "503", "504", "rate_limit", "overloaded"))
+                    or "timeout" in msg.lower()
+                    or "timed out" in msg.lower()
+                )
+                if not transient or delay_s is None:
+                    raise
+                console.print(f"[yellow]Transient OpenAI API error; retrying in {delay_s:.0f}s...[/yellow]")
+                time.sleep(delay_s)
+
+        raise RuntimeError("OpenAI request failed after retries")
 
 
 @_register
@@ -255,6 +290,13 @@ _ESTIMATED_COST_PER_1K: dict[str, dict[str, float]] = {
     "claude-sonnet-4-20250514":  {"input": 0.003,    "output": 0.015},
     "claude-opus-4-20250514":    {"input": 0.015,    "output": 0.075},
     # OpenAI (source: openai.com/pricing, Nov 2026)
+    "gpt-6.1-sol":               {"input": 0.002,    "output": 0.010},
+    "gpt-6-sol":                 {"input": 0.002,    "output": 0.010},
+    "gpt-6.1-terra":             {"input": 0.001,    "output": 0.005},
+    "gpt-6-luna":                {"input": 0.0001,   "output": 0.0005},
+    "gpt-5.4-mini":              {"input": 0.00075,  "output": 0.0045},
+    "gpt-4.1":                   {"input": 0.002,    "output": 0.008},
+    "gpt-4.1-mini":              {"input": 0.0004,   "output": 0.0016},
     "gpt-4o":                    {"input": 0.005,    "output": 0.015},
     "gpt-4o-mini":               {"input": 0.00015,  "output": 0.0006},
     # Google Gemini (estimated fallback rates based on ai.google.dev/pricing, Nov 2026)

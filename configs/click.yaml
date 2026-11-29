@@ -37,7 +37,7 @@ llm:
   provider_env: "LLM_PROVIDER"
   planner_model_env: "LLM_PLANNER_MODEL"
   model_env: "LLM_MODEL"
-  key_env: "GEMINI_API_KEY"
+  key_env: "OPENAI_API_KEY"
   max_tokens: 16384
   temperature: 0.2
 

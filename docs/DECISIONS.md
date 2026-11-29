@@ -112,3 +112,9 @@ Context: Harbor 0.25.0 `harbor run` failed with `ValueError: network_mode='no-ne
 Decision: Set `network_mode = "public"` in `task.toml` `[environment]` (matching `harbor task init`) and `environment_mode = "shared"` in `[verifier]` so `solve.sh` changes are visible to `test.sh`. Test offline safety separately via `docker run --network none`.
 Alternatives: `"no-network"` (crashes local `harbor run` with Docker driver).
 Consequences: Both `harbor run -a nop` and `harbor run -a oracle` execute cleanly in Docker, while test hermeticity is independently verified with `--network none`.
+
+### D-018 · Add OpenAI SDK (`openai`) and GPT-6 role split · 2026-11-29
+Context: Free-tier Gemini quota (`20` requests/day) blocked multi-task runs. OpenAI API access is active with GPT-6 models.
+Decision: Install official `openai` SDK (`>=3.0.0`, installed `3.60.0`), support `max_completion_tokens` and `OPENAI_REASONING_EFFORT=low` in `factory/llm.py`, and use `gpt-6-luna` (planner), `gpt-6.1-terra` (generator/repair), and `gpt-6.1-sol` (independent G7 solver).
+Alternatives: Stay on free-tier Gemini (`limit: 20/day`) or single-model generator+solver.
+Consequences: Zero daily request cap, independent G7 verification, and low estimated token cost (`~$1–$2` across 5 tasks).

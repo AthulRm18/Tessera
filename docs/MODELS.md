@@ -10,16 +10,16 @@ This document declares all LLMs, coding agents, and tools used by the Tessera pi
 
 | Role | Default Model | Provider | Temperature | Max Tokens | Purpose |
 |---|---|---|---|---|---|
-| **Planner** | `gemini-3.5-flash-lite` | Google Gemini | 0.2 | 4,096 | Cheapest adequate model; grounds coverage grid `(module × axis × partner)` in real AST symbols. |
-| **Generator** | `gemini-3.5-flash` | Google Gemini | 0.2 | 8,192 | Produces `instruction.md`, reference patches (`solve.sh`), and feature test suites. |
-| **Repair Agent** | `gemini-3.5-flash` | Google Gemini | 0.2 | 8,192 | Automated repair loop: consumes structured gate failure feedback (git apply, mutation survivors, test failures). |
-| **Independent Solver (G7)** | `gemini-3.6-flash` | Google Gemini | 0.2 | 8,192 | Stronger, distinct model for solvability verification; sees **ONLY** `instruction.md` and base repo (zero test/patch leakage). |
-| **Alternative Provider** | `claude-sonnet-4-20250514` | Anthropic | 0.2 | 8,192 | Supported via `LLM_SOLVER_PROVIDER=anthropic` / `LLM_PROVIDER=anthropic` cleanly when credentials/credits are configured. |
+| **Planner** | `gpt-6-luna` | OpenAI | 0.2 | 4,096 | Cheapest adequate model (`$0.10/1M` in, `$0.50/1M` out); grounds coverage grid `(module × axis × partner)` in real AST symbols. |
+| **Generator** | `gpt-6.1-terra` | OpenAI | 0.2 | 16,384 | Mid-tier OpenAI model (`$1.00/1M` in, `$5.00/1M` out, `reasoning_effort=low`); produces `instruction.md`, reference patches (`solve.sh`), and feature test suites. |
+| **Repair Agent** | `gpt-6.1-terra` | OpenAI | 0.2 | 16,384 | Automated repair loop: consumes structured gate failure feedback (git apply, pytest tracebacks, mutation survivors). |
+| **Independent Solver (G7)** | `gpt-6.1-sol` | OpenAI | 0.2 | 16,384 | Stronger, distinct model (`$2.00/1M` in, `$10.00/1M` out, `reasoning_effort=low`) for solvability verification; sees **ONLY** `instruction.md` and base repo (zero test/patch leakage). |
+| **Alternative Providers** | `gemini-3.5-flash` / `claude-sonnet-4-20250514` | Google Gemini / Anthropic | 0.2 | 8,192 | Supported via `LLM_PROVIDER` / `LLM_SOLVER_PROVIDER` env overrides with zero code changes. |
 
 *Note on Model Independence & Pricing Estimates:*
-- All active model IDs (`gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.6-flash`) were verified live against the Google GenAI API on 25 Nov 2026.
-- G7 solver uses a separate, more capable model (`LLM_SOLVER_MODEL=gemini-3.6-flash`, with optional `LLM_SOLVER_PROVIDER` override) and isolated prompt session from the generator (`LLM_MODEL=gemini-3.5-flash`). Provider-agnostic wiring allows switching the solver directly to Anthropic Claude via environment variables with zero code changes.
-- All token cost figures logged by `factory/llm.py` and CLI reports are explicitly labeled **estimated** using Nov 2026 public fallback rates (`ai.google.dev/pricing`).
+- OpenAI model IDs (`gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`) were verified live against the OpenAI API on 29 Nov 2026 (`openai==3.60.0`, `reasoning_effort=low`). Earlier `ip_address_type` reality-check fixture testing used Google Gemini (`gemini-3.5-flash` / `gemini-3.6-flash`).
+- G7 solver uses a separate, stronger model (`LLM_SOLVER_MODEL=gpt-6.1-sol`, distinct from `LLM_MODEL=gpt-6.1-terra`) and isolated prompt session from the generator. Provider-agnostic wiring allows switching any role via environment variables.
+- All token cost figures logged by `factory/llm.py` and CLI reports are explicitly labeled **estimated** using Nov 2026 public rates (`openai.com/pricing`, `ai.google.dev/pricing`, `anthropic.com/pricing`).
 
 ---
 
@@ -36,3 +36,4 @@ This document declares all LLMs, coding agents, and tools used by the Tessera pi
 | **PyYAML** | `>=6.0` | MIT | Configuration loader (`configs/click.yaml`). |
 | **rich** | `>=13.0.0` | MIT | Terminal rendering and run reporting. |
 | **google-genai** | `>=3.0.0` | Apache-2.0 | Official Google GenAI SDK for Gemini API integration. |
+| **openai** | `>=3.0.0` | Apache-2.0 | Official OpenAI Python SDK for GPT-6 (`luna`, `terra`, `sol`) roles. |
