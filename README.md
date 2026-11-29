@@ -3,57 +3,62 @@
 **Innodata Frontier AI Hackathon 2026 · Track 1 (`pallets/click` `8.5.1` · Harbor `0.25.0`)**  
 **Team:** Infinite Loops
 
-Tessera turns a target repository into **solvable, hermetic, behaviourally distinct** feature-development tasks packaged for [Harbor](https://harborframework.com) (`0.25.0`). Instead of trusting LLM output, Tessera enforces **cheapest-first deterministic validation**: any candidate failing early checks, regressions, mutation testing, upstream novelty, or cross-task distinctness is rejected automatically.
+Tessera reads an open-source codebase and automatically **creates, tests, and packages realistic coding tasks** for evaluating AI coding agents in [Harbor](https://harborframework.com) (`0.25.0`). Instead of trusting whatever an AI generates, Tessera runs every task through strict automated checks (from fast syntax checks up to Docker containers and a second blind AI solver) and automatically throws away any task that fails.
 
 ---
 
 ## Verified Results (`pallets/click` @ `cf19179e8e2f` — Run `2026-11-30__01-25-29`)
 
-| Metric | Result | Evidence |
-|---|---:|---|
-| **Accepted Tasks** | **5 / 5** (`12` candidates, `7` auto-rejected) | [docs/VALIDATION.md](docs/VALIDATION.md) |
-| **Harbor `0.25.0` Matrix (`nop` / `oracle`)** | **5 / 5** (`0.0` / `1.0`) | [samples/](samples/) |
-| **G6 Scoped Mutation Kill Rate** | **100.0%** (`41 / 41` mutants killed) | `9/9`, `1/1`, `11/11`, `12/12`, `8/8` |
-| **G3 Upstream Regression Protection** | **2,434 / 2,434** passing | `tests/pass_to_pass.json` |
-| **N1 Upstream Novelty (`origin/HEAD`)** | **5 / 5** novel (absent upstream) | `validation_report.json` |
-| **Cross-Task Behavioural Distinctness** | **5 × 5 diagonal** (`0` overlapping pairs) | [docs/VALIDATION.md](docs/VALIDATION.md) |
-| **G7 Blind Solver (`gpt-6.1-sol`)** | **4 / 5** solved (`1.0`), **1 / 5** `hard: solver 0.00` | Verified `solver_error` audit |
-| **Pipeline Unit Tests & Security Scan** | **65 / 65** passed · **0** secrets (`871` files + git log) | `uv run pytest tests/ -v` |
-| **Total Run Cost & Time** | **\$1.2745** est. (`523,237` tok · `3,066.5s`) | `runs/click/2026-11-30__01-25-29/` |
+| Metric | Result | What It Proves |
+|---|---|---|
+| **Accepted Tasks** | **5 / 5** (`12` tried, `7` auto-rejected) | Only tasks passing every gate ship ([docs/VALIDATION.md](docs/VALIDATION.md)) |
+| **Harbor Container Checks (`nop` / `oracle`)** | **5 / 5** (`0.0` / `1.0`) | Untouched repo fails (`0.0`); reference fix passes (`1.0`) |
+| **Mutation Testing (`G6`)** | **100.0%** (`41 / 41` broken edits caught) | Tests catch broken code, not just happy paths (`9/9`, `1/1`, `11/11`, `12/12`, `8/8`) |
+| **Existing Suite Safety (`G3`)** | **2,434 / 2,434** passing | None of the 5 tasks break existing Click features |
+| **Upstream Novelty (`N1`)** | **5 / 5** novel | Features do not already exist in Click's latest upstream branch |
+| **Cross-Task Distinctness** | **5 / 5** unique (`0` overlaps) | Each task's tests fail on every other task's solution |
+| **Blind AI Test (`G7` with `gpt-6.1-sol`)** | **4 / 5** solved (`1.0`), **1 / 5** hard (`0.00`) | Second AI tried solving from `instruction.md` alone |
+| **Pipeline Tests & Security Scan** | **65 / 65** passed · **0** secrets | Verified across `871` files + full git history |
+| **Total Run Cost & Time** | **\$1.2745** est. (`523,237` tok · `3,066.5s`) | Tracked automatically in `runs/click/2026-11-30__01-25-29/` |
 
 ---
 
-## Pipeline Architecture
+## How It Works
 
 ```mermaid
 flowchart LR
-    A["AST Repo Map\n(target_repo)"] --> B["Coverage Grid\n(Module x Axis x Partner)"]
-    B --> C["Stage 1 & 2\n(instruction.md + patch + tests)"]
-    C --> D["Prechecks & G1\n(src/ exec lines, shape, hygiene, base fail >=80%)"]
-    D --> E["G5 / G2 / G3 / G4\n(Traceability, F2P, 2434 regressions, 3x determinism)"]
-    E --> F["G6 Mutation\n(Docker --network none, >=70% kill)"]
-    F --> G["Harbor 0.25.0 + N1\n(nop=0.0, oracle=1.0, upstream check)"]
-    G --> H["G7 Blind Solver & Audit\n(gpt-6.1-sol + fairness verdict)"]
-    H --> I["5x5 Distinctness & Portfolio Quotas\n(>=3 multi-module, <=2 single-kwarg)"]
+    A["1. Scan Codebase\n(target_repo)"] --> B["2. Pick Diverse Ideas\n(Module + Feature Type)"]
+    B --> C["3. Write Spec, Fix & Tests\n(instruction.md + patch + pytest)"]
+    C --> D["4. Fast Early Checks\n(Real code? >=80% fail on base?)"]
+    D --> E["5. Core Proof Gates\n(Apply, Traceability, 2434 Tests, 3x Run)"]
+    E --> F["6. Break & Test (G6)\n(Deliberate bugs inside Docker)"]
+    F --> G["7. Harbor + Upstream (N1)\n(nop=0.0, oracle=1.0, not upstream)"]
+    G --> H["8. Blind AI Solver & Audit\n(Second AI solves from spec only)"]
+    H --> I["9. Distinctness & Variety Rules\n(0 overlaps, >=3 multi-module)"]
 ```
 
-- **Fail-fast & self-repairing:** Up to 2 targeted repairs on recoverable gate failures; immediate rejection (`0` repairs) when a feature already exists upstream (`base_fail_ratio < 0.50`) or adds zero executable `src/` lines.
-- **Anti-homogeneity quotas:** Enforces distinct behaviour axes, at most 2 tasks per `src/` module, at least 2 interaction-axis tasks, at most 2 single-kwarg tasks, and at least 3 tasks modifying `>= 2` existing features or `src/` modules.
-- **Zero repo hardcoding:** All repo settings live in [config.yaml](config.yaml) / [configs/click.yaml](configs/click.yaml).
+### What the checks mean in plain English
+- **Fast Early Reject (`Prechecks`):** Immediately drops empty patches or features that already pass most tests on the untouched repo (saving time and API cost).
+- **Harbor `nop` vs `oracle`:** Runs inside a clean Docker container — `nop` (no changes) must score **0.0**, and `oracle` (reference patch applied) must score **1.0**.
+- **Mutation Testing (`G6`):** Deliberately breaks lines in our reference fix inside Docker (`--network none`) to prove the new tests actually catch bugs.
+- **Blind AI Solver + Audit (`G7`):** A separate, stronger AI model tries to solve the task seeing *only* `instruction.md`. If it scores `< 1.0`, an audit checks whether `instruction.md` was unclear, a test checked an unstated detail, or the AI simply got it wrong (`hard`).
+- **Task Variety Rules:** Blocks 5 near-identical "add one keyword option" tasks — enforces different feature types, max 2 per file, and at least 3 tasks that span 2 or more modules/features.
+
+All repo-specific settings live only in [config.yaml](config.yaml) and [configs/click.yaml](configs/click.yaml) — no repo names or paths are hardcoded in pipeline code.
 
 ---
 
-## Generated Harbor Sample Packages ([`samples/`](samples/))
+## Generated Sample Tasks ([`samples/`](samples/))
 
-| Package | Summary | `src/` Modules Changed | Axis & Shape | G6 Mutants | `nop` / `oracle` | G7 Solver & Audit |
+| Package | What Feature It Adds | Files Changed (`src/`) | Feature Type | Mutants Caught | `nop` / `oracle` | Blind AI Result |
 |---|---|---|---|---:|:---:|---|
-| [`task_001_types_parameter_va`](samples/task_001_types_parameter_va/) | Input-only aliases for `click.Choice` values | `types.py` | `parameter_validation_rules` (`single_feature`) | `9/9` (100%) | `0.0` / `1.0` | `1.0` (2 attempts) |
-| [`task_002_termui_custom_param`](samples/task_002_termui_custom_param/) | `default_formatter` callback on `click.prompt` | `termui.py` | `custom_param_type` (`single_kwarg_validation`) | `1/1` (100%) | `0.0` / `1.0` | `1.0` (1 att after `overspecified_test` audit) |
-| [`task_006_utils_threshold_or`](samples/task_006_utils_threshold_or/) | Scoped `output_budget` for `echo` & `OutputLimitExceeded` | `utils.py`, `exceptions.py`, `__init__.py` | `threshold_or_limit` (`multi_feature_or_module`) | `11/11` (100%) | `0.0` / `1.0` | `1.0` (1 attempt) |
-| [`task_007_termui_context_or_c`](samples/task_007_termui_context_or_c/) | Scoped scripted prompt queues via `Context.with_prompt_answers` | `termui.py`, `core.py` | `context_or_command_chaining` (`multi_feature_or_module`) | `12/12` (100%) | `0.0` / `1.0` | `1.0` (1 attempt) |
-| [`task_012_types_option_inter`](samples/task_012_types_option_inter/) | Context-local `choice_availability` scope for `Choice` | `types.py`, `globals.py` | `option_interaction_or_precedence` (`multi_feature_or_module`) | `8/8` (100%) | `0.0` / `1.0` | `0.00` (2 att; `solver_error` audit verified quotes -> `hard: solver 0.00`) |
+| [`task_001_types_parameter_va`](samples/task_001_types_parameter_va/) | Input-only aliases for `click.Choice` values | `types.py` | Validation rules | `9/9` (100%) | `0.0` / `1.0` | Solved `1.0` (2 tries) |
+| [`task_002_termui_custom_param`](samples/task_002_termui_custom_param/) | Custom `default_formatter` display for `click.prompt` | `termui.py` | Custom parameter type | `1/1` (100%) | `0.0` / `1.0` | Solved `1.0` (after test audit fix) |
+| [`task_006_utils_threshold_or`](samples/task_006_utils_threshold_or/) | Scoped `output_budget` limit for `echo` & errors | `utils.py`, `exceptions.py`, `__init__.py` | Threshold / limit (multi-module) | `11/11` (100%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
+| [`task_007_termui_context_or_c`](samples/task_007_termui_context_or_c/) | Scripted FIFO prompt answers via `Context.with_prompt_answers` | `termui.py`, `core.py` | Context chaining (multi-module) | `12/12` (100%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
+| [`task_012_types_option_inter`](samples/task_012_types_option_inter/) | Context-local `choice_availability` subset scopes | `types.py`, `globals.py` | Option interaction (multi-module) | `8/8` (100%) | `0.0` / `1.0` | `0.00` (hard: verified solver error) |
 
-Each package strictly follows Harbor `0.25.x` (`schema_version = "1.4"`): `instruction.md`, `task.toml`, `environment/Dockerfile`, `solution/solve.sh` + `reference.patch`, and `tests/` (`test.sh`, `grade.py`, `fail_to_pass.json`, `pass_to_pass.json`, `tests/feature/`).
+Each folder is a complete Harbor `0.25.x` task (`schema_version = "1.4"`): `instruction.md`, `task.toml`, `environment/Dockerfile`, `solution/solve.sh` + `reference.patch`, and `tests/` (`test.sh`, `grade.py`, `fail_to_pass.json`, `pass_to_pass.json`, `tests/feature/`).
 
 ---
 
@@ -88,10 +93,10 @@ uv run tessera run -n 5
 | Command | Purpose |
 |---|---|
 | `uv run tessera doctor` | Check Docker, target image, Harbor `0.25.x`, git, Python, env vars, and disk space |
-| `uv run tessera profile` | Run baseline suite and build AST symbol map |
-| `uv run tessera run -n N` | Plan, generate, validate (`G1–G7`, `N1`, Harbor), and package `N` tasks |
-| `uv run tessera run --replay` | Offline replay from disk cache (`TESSERA_REPLAY=1`) |
-| `uv run tessera verify PATH` | Clean-room Harbor container re-validation of a package |
+| `uv run tessera profile` | Run baseline suite and map repository symbols |
+| `uv run tessera run -n N` | Generate, validate (`G1–G7`, `N1`, Harbor), and package `N` tasks |
+| `uv run tessera run --replay` | Offline replay from cached LLM responses (`TESSERA_REPLAY=1`) |
+| `uv run tessera verify PATH` | Re-verify any Harbor task package inside Docker |
 | `uv run tessera report` | Print real aggregated metrics from `runs/` |
 
 ---
@@ -100,12 +105,12 @@ uv run tessera run -n 5
 
 | Document | Contents |
 |---|---|
-| [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md) | Architecture, gate design, mutation testing, variation strategy, and results |
-| [docs/VALIDATION.md](docs/VALIDATION.md) | Batch 1 & Batch 2 metrics, per-task breakdown, rejected tasks, reproduction steps |
-| [docs/MODELS.md](docs/MODELS.md) | Declared model roles (`gpt-6.1-terra`, `gpt-6.1-sol`) and tools register |
-| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Honest engineering limits and observed failure modes |
+| [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md) | Full technical write-up: architecture, gates, mutation, variation, and results |
+| [docs/VALIDATION.md](docs/VALIDATION.md) | Batch 1 & Batch 2 numbers, rejected tasks, and reproduction steps |
+| [docs/MODELS.md](docs/MODELS.md) | Declared AI models (`gpt-6.1-terra`, `gpt-6.1-sol`) and tools used |
+| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Honest engineering limits and real failure modes seen |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log (`D-001`–`D-020`) |
-| [docs/TASK_SCHEMA.md](docs/TASK_SCHEMA.md) | Harbor `0.25.x` package layout and grading contract |
+| [docs/TASK_SCHEMA.md](docs/TASK_SCHEMA.md) | Harbor `0.25.x` package layout and grading rules |
 | [docs/DEMO.md](docs/DEMO.md) | 5-minute walkthrough script and backup plan |
 | [MANUAL_STEPS.md](MANUAL_STEPS.md) | Operational log (zero manual edits to generated task contents) |
 
