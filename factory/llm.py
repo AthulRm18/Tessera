@@ -383,6 +383,8 @@ def normalize_prompt_for_cache(text: str) -> str:
         flags=re.IGNORECASE,
     )
     s = re.sub(r"\b\d+(?:\.\d+)?ms\b", "<TIME>ms", s)
+    # Strip pytest dot-progress lines so variable wrap widths or regression dots don't shift slices
+    s = re.sub(r"(?m)^[.\sxFsE]{40,}$\n?", "", s)
     # Unordered simple string-set literals (e.g., PYTHONHASHSEED ordering in diagnostic feedback)
     def _sort_str_set(match: re.Match[str]) -> str:
         inner = match.group(1)

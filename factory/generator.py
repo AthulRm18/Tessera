@@ -186,6 +186,7 @@ Given a repository module (plus package exports & test style example) and `instr
 Produce:
 1. Search-and-replace edit blocks ONLY on `src/` files using exact verbatim lines from the supplied source.
    - NEVER modify existing test files.
+   - NEVER include marker comments like `# --- Context ... ---` or `# --- module tail ---` inside SEARCH blocks.
    - Respect lightweight module import rules (lazy-import any new stdlib modules inside functions/methods rather than at module top-level).
 2. Comprehensive pytest feature tests verifying EVERY numbered acceptance criterion.
    - Tag every test function directly with its criterion ID comment immediately above `def test_...` (e.g., `# AC1`).
@@ -891,10 +892,12 @@ def generate_and_validate_task(
 
             if bad_types and len(base_chk["failed_ids"]) == 0:
                 if allow_repairs and repairs < max_repairs:
+                    from factory.llm import normalize_prompt_for_cache
                     repairs += 1
+                    clean_raw = normalize_prompt_for_cache(str(base_chk.get('raw_output', '')))[-2000:]
                     patch_text, test_code = repair_task(
                         plan, requirements_md, "Precheck_base_ratio (Collection/Import Error)",
-                        f"Feature tests raised import/syntax errors on base:\n{str(base_chk.get('raw_output', ''))[-2000:]}",
+                        f"Feature tests raised import/syntax errors on base:\n{clean_raw}",
                         patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
                     )
                     continue

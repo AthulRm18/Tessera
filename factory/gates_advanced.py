@@ -519,6 +519,7 @@ You are given ONLY the task specification (instruction.md) and the base source f
 Implement the specification faithfully so that all acceptance criteria and existing tests pass.
 Rules:
 - Respect the repository's existing conventions, types, and import constraints (never add eager top-level stdlib imports if tests guard startup import footprint).
+- Edit ONLY existing files shown under `src/` (do NOT invent new files unless `instruction.md` explicitly requires creating one, and never include truncation/marker comments like `# ... [middle truncated] ...` in SEARCH blocks).
 - Output exact SEARCH/REPLACE edit blocks ONLY on files under `src/` using this exact format (copy SEARCH text verbatim from the base source):
 
 REASONING: Brief summary of implementation
@@ -695,8 +696,12 @@ def run_g7_solver(
                     "bash", "-c", "PYTHONPATH=/app python /tests/grade.py",
                 ]
 
+            from factory.llm import normalize_prompt_for_cache
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-            last_failure_output = (proc.stdout + ("\n" + proc.stderr if proc.stderr.strip() else "")).strip()[-6000:]
+            raw_out = (proc.stdout + ("\n" + proc.stderr if proc.stderr.strip() else "")).strip()
+            # Keep feature test output (above VERIFIER GRADING / regression dots) normalized BEFORE slicing
+            feat_part = raw_out.split("VERIFIER GRADING:")[0]
+            last_failure_output = normalize_prompt_for_cache(feat_part)[:6000]
             summary_file = grade_parent / "logs_verifier" / "grading_summary.json"
             if summary_file.exists():
                 last_grading = json.loads(summary_file.read_text(encoding="utf-8"))
@@ -789,12 +794,14 @@ def run_g7_fairness_audit(
     ledger: UsageLedger,
 ) -> dict[str, Any]:
     """Run one structured fairness audit when G7 solver reward < 1.0."""
+    from factory.llm import normalize_prompt_for_cache
+    norm_fail = normalize_prompt_for_cache(failure_output or "(unavailable)")[:4500]
     prompt = (
         f"## Failing Feature Tests ({len(failing_outcomes)})\n"
         + "\n".join(f"- {nid}" for nid in sorted(failing_outcomes))
         + f"\n\n## instruction.md\n{instruction_md}\n\n"
         + f"## Feature Test Source\n```python\n{feature_test_code}\n```\n\n"
-        + f"## Failure Output\n```\n{(failure_output or '(unavailable)')[-4500:]}\n```\n\n"
+        + f"## Failure Output\n```\n{norm_fail}\n```\n\n"
         + f"## Solver Patch\n```diff\n{(solver_patch or '(empty patch)')[:12000]}\n```\n"
     )
 

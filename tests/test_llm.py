@@ -209,3 +209,19 @@ def test_replay_determinism_all_prompt_types_across_environments() -> None:
         k_a = _cache_key("gpt-6.1-terra", [{"role": "system", "content": sys_prompt}, {"role": "user", "content": env_a}], params)
         k_b = _cache_key("gpt-6.1-terra", [{"role": "system", "content": sys_prompt}, {"role": "user", "content": env_b}], params)
         assert k_a == k_b, f"Prompt pair #{idx + 1} cache key drifted across environments"
+
+
+def test_normalize_before_slicing_prevents_duration_shift() -> None:
+    """Long pytest outputs differing in duration digit length or regression dot lines must slice identically."""
+    from factory.llm import normalize_prompt_for_cache
+
+    header = "FAIL tests/feature/test_x.py::test_a\nAssertionError: mismatch\n" + ("x" * 5000) + "\n"
+    out_fast = header + ("." * 200) + "\n=== 1 failed, 2434 passed in 4.21s ===\n"
+    out_slow = header + ("." * 200) + "\n=== 1 failed, 2434 passed in 19.28s ===\n"
+
+    sliced_fast = normalize_prompt_for_cache(out_fast)[:4500]
+    sliced_slow = normalize_prompt_for_cache(out_slow)[:4500]
+    assert sliced_fast == sliced_slow
+    assert _cache_key("gpt-6.1-terra", [{"role": "user", "content": sliced_fast}], {}) == _cache_key(
+        "gpt-6.1-terra", [{"role": "user", "content": sliced_slow}], {}
+    )
