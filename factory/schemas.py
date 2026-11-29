@@ -29,6 +29,8 @@ class TaskPlan(BaseModel):
     quoted_excerpt: str = ""
     missing_behaviour: str = ""
     proposed_symbols: list[str] = Field(default_factory=list)
+    require_multi_feature: bool = False
+    disallow_single_kwarg: bool = False
 
 
 class CoverageGrid(BaseModel):
@@ -68,6 +70,10 @@ class TaskMetadata(BaseModel):
     acceptance_criteria: list[AcceptanceCriterion] = Field(default_factory=list)
     test_map: dict[str, list[str]] = Field(default_factory=dict)
     generator: dict[str, Any] = Field(default_factory=dict)
+    actual_files_changed: list[str] = Field(default_factory=list)
+    task_shape: str = ""
+    changes_multi_feature_or_module: bool = False
+    difficulty_label: str = ""
     created_at: str = Field(default_factory=lambda: datetime.now().isoformat())
 
 
@@ -149,6 +155,13 @@ class ValidationReport(BaseModel):
     accepted: bool = False
     reject_reason: str | None = None
     first_failing_gate: str | None = None   # cheapest-first; stop here
+    difficulty_label: str = ""
+    actual_module: str = ""
+    actual_axis: str = ""
+    actual_partner: str | None = None
+    actual_files_changed: list[str] = Field(default_factory=list)
+    task_shape: str = ""
+    changes_multi_feature_or_module: bool = False
     run: dict[str, Any] = Field(default_factory=dict)
 
 

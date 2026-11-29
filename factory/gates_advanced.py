@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -531,16 +532,41 @@ new replacement source lines
 """
 
 
-def _read_untruncated_context(wt: Path, target_module: str, max_chars: int = 55000) -> str:
-    """Provide clean verbatim source context (no line numbers) for accurate search-replace edits."""
+def _read_untruncated_context(
+    wt: Path,
+    target_module: str,
+    instruction_md: str = "",
+    max_chars: int = 55000,
+) -> str:
+    """Provide clean verbatim source context (no line numbers) for accurate search-replace edits.
+
+    Includes target_module, __init__.py, plus any additional src/ modules referenced in instruction.md.
+    """
+    selected: set[str] = {target_module}
+    src_root = wt / "src"
+    if src_root.is_dir():
+        inits = sorted(p.relative_to(wt).as_posix() for p in src_root.rglob("__init__.py"))
+        selected.update(inits[:2])
+        if instruction_md:
+            inst_lower = instruction_md.lower()
+            for pyf in sorted(src_root.rglob("*.py")):
+                rel = pyf.relative_to(wt).as_posix()
+                stem = pyf.stem.lower()
+                if stem == "__init__":
+                    continue
+                if rel.lower() in inst_lower or (len(stem) >= 4 and re.search(rf"\b{re.escape(stem)}\b", inst_lower)):
+                    selected.add(rel)
+    ordered = sorted(selected)[:4]
+    per_file_cap = max_chars if len(ordered) <= 2 else max(22000, max_chars // len(ordered) + 8000)
+
     parts: list[str] = []
-    for rel in sorted({target_module, "src/click/__init__.py"}):
+    for rel in ordered:
         p = wt / rel
         if p.exists():
             text = p.read_text(encoding="utf-8", errors="replace")
-            if len(text) > max_chars:
-                head = text[: max_chars // 2]
-                tail = text[-(max_chars // 2) :]
+            if len(text) > per_file_cap:
+                head = text[: per_file_cap // 2]
+                tail = text[-(per_file_cap // 2) :]
                 text = head + "\n\n# ... [middle truncated] ...\n\n" + tail
             parts.append(f"=== FILE: {rel} ===\n{text}")
     return "\n\n".join(parts)
@@ -563,12 +589,12 @@ def run_g7_solver(
     solver_model = os.environ.get(cfg.gates.solver_model_env) or os.environ.get(cfg.llm.model_env, "mock-model")
     console.print(f"\n[bold]G7[/bold] independent solver ({solver_provider}/{solver_model}, max {cfg.gates.solver_attempts} attempts)")
 
-    # Provide ONLY base source files mentioned / target module + __init__.py (NO tests, NO reference patch!)
+    # Provide ONLY base source files implied by instruction.md (NO tests, NO reference patch!)
     parent = Path(tempfile.mkdtemp(prefix="tessera_g7_"))
     wt: Path | None = None
     try:
         wt = create_worktree(repo_path, base_commit, "g7_base", parent_dir=parent)
-        solver_source_context = _read_untruncated_context(wt, target_module)
+        solver_source_context = _read_untruncated_context(wt, target_module, instruction_md=instruction_md)
     finally:
         if wt is not None:
             try:
@@ -583,6 +609,7 @@ def run_g7_solver(
     last_grading: dict[str, Any] = {}
     attempts_log: list[dict[str, Any]] = []
     last_patch = ""
+    last_failure_output = ""
 
     for attempt in range(1, cfg.gates.solver_attempts + 1):
         attempts_used = attempt
@@ -669,6 +696,7 @@ def run_g7_solver(
                 ]
 
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            last_failure_output = (proc.stdout + ("\n" + proc.stderr if proc.stderr.strip() else "")).strip()[-6000:]
             summary_file = grade_parent / "logs_verifier" / "grading_summary.json"
             if summary_file.exists():
                 last_grading = json.loads(summary_file.read_text(encoding="utf-8"))
@@ -686,7 +714,7 @@ def run_g7_solver(
                     reg_n = last_grading.get("regression_failures_count", 0)
                     feedback = (
                         f"Attempt {attempt} graded reward={reward} "
-                        f"(existing baseline regressions failed: {reg_n}; sample: {last_grading.get('regression_failures_sample', [])}). "
+                        f"(existing baseline regressions failed: {reg_n}; sample: {sorted(last_grading.get('regression_failures_sample', []))}). "
                         f"Re-verify every acceptance criterion, exact error message template, and startup import rules in instruction.md."
                     )
                     console.print(f"  [yellow]G7 attempt {attempt}: partial/fail reward={reward}[/yellow]")
@@ -706,5 +734,220 @@ def run_g7_solver(
         solved=solved,
         attempts=attempts_used,
         notes=f"model={solver_provider}/{solver_model} | reward={last_grading.get('reward', 0.0)}",
-        evidence={"grading": last_grading, "attempts_log": attempts_log, "last_patch": last_patch},
+        evidence={
+            "grading": last_grading,
+            "attempts_log": attempts_log,
+            "last_patch": last_patch,
+            "failure_output": "" if solved else last_failure_output,
+        },
     )
+
+
+# ---------------------------------------------------------------------------
+# G7 Fairness Audit & Task Shape Classification
+# ---------------------------------------------------------------------------
+
+FAIRNESS_AUDIT_SYSTEM_PROMPT = """You are a strict coding benchmark quality auditor reviewing an independent solver failure (reward < 1.0).
+Given:
+1. `instruction.md` (the ONLY document the solver saw),
+2. the failing feature test source and pytest failure output,
+3. the solver's final patch.
+
+Classify the root cause into EXACTLY ONE verdict:
+- "instruction_gap": `instruction.md` omitted or ambiguously specified a required behaviour, edge case, error wording, or signature that the feature test asserts.
+  Return the FULL updated `amended_instruction_md` stating that behaviour unambiguously (without leaking solution code/internals or weakening tests). Leave `amended_test_code` empty.
+- "overspecified_test": the failing test asserts an unstated implementation detail (e.g., exact whitespace formatting in docstrings across line breaks, internal helper structure, or an arbitrary representation NOT specified in `instruction.md`).
+  Return the FULL updated `amended_test_code` relaxing or removing ONLY that unstated assertion while keeping all specified AC coverage intact. Leave `amended_instruction_md` empty.
+- "solver_error": `instruction.md` ALREADY specified the exact failing behaviour clearly and explicitly, and the solver violated it.
+  You MUST populate `quoted_instruction_lines` with 1 or more EXACT verbatim substrings copied character-for-character from `instruction.md` proving it was explicitly specified.
+
+Respond ONLY with valid JSON:
+{
+  "verdict": "instruction_gap" | "overspecified_test" | "solver_error",
+  "rationale": "<concise 2-4 sentence technical explanation>",
+  "quoted_instruction_lines": ["<exact verbatim substring from instruction.md>"],
+  "amended_instruction_md": "<full updated instruction.md when verdict is instruction_gap, else empty string>",
+  "amended_test_code": "<full updated test file Python source when verdict is overspecified_test, else empty string>"
+}
+"""
+
+
+def _verify_verbatim_quotes(instruction_md: str, quotes: list[str]) -> bool:
+    """Return True iff at least one non-trivial quote appears verbatim in instruction.md."""
+    norm_inst = instruction_md.replace("\r\n", "\n")
+    valid = [q.strip() for q in quotes if isinstance(q, str) and len(q.strip()) >= 8]
+    return bool(valid) and all(q in norm_inst for q in valid)
+
+
+def run_g7_fairness_audit(
+    instruction_md: str,
+    feature_test_code: str,
+    failing_outcomes: list[str],
+    failure_output: str,
+    solver_patch: str,
+    cfg: FactoryConfig,
+    ledger: UsageLedger,
+) -> dict[str, Any]:
+    """Run one structured fairness audit when G7 solver reward < 1.0."""
+    prompt = (
+        f"## Failing Feature Tests ({len(failing_outcomes)})\n"
+        + "\n".join(f"- {nid}" for nid in sorted(failing_outcomes))
+        + f"\n\n## instruction.md\n{instruction_md}\n\n"
+        + f"## Feature Test Source\n```python\n{feature_test_code}\n```\n\n"
+        + f"## Failure Output\n```\n{(failure_output or '(unavailable)')[-4500:]}\n```\n\n"
+        + f"## Solver Patch\n```diff\n{(solver_patch or '(empty patch)')[:12000]}\n```\n"
+    )
+
+    cost_before = ledger.total_cost_usd
+    tok_before = ledger.total_input_tokens + ledger.total_output_tokens
+
+    data = call_llm(
+        messages=[
+            {"role": "system", "content": FAIRNESS_AUDIT_SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        provider_env=cfg.llm.provider_env,
+        model_env=cfg.llm.model_env,
+        ledger=ledger,
+        cache_dir=cfg.output.cache_dir,
+        max_tokens=cfg.llm.max_tokens,
+        temperature=0.0,
+        expect_json=True,
+        reasoning_effort=getattr(cfg.llm, "generator_reasoning_effort", "medium"),
+    )
+
+    verdict = str(data.get("verdict", "")).strip()
+    rationale = str(data.get("rationale", "")).strip()
+    quotes = [str(q) for q in (data.get("quoted_instruction_lines") or []) if q]
+    amended_inst = str(data.get("amended_instruction_md") or "").replace("\r\n", "\n")
+    amended_test = str(data.get("amended_test_code") or "").replace("\r\n", "\n")
+    quotes_verified = _verify_verbatim_quotes(instruction_md, quotes) if verdict == "solver_error" else False
+
+    valid_test_syntax = False
+    if verdict == "overspecified_test" and amended_test.strip() and "def test_" in amended_test:
+        try:
+            ast.parse(amended_test)
+            valid_test_syntax = True
+        except SyntaxError:
+            valid_test_syntax = False
+
+    audit_model = os.environ.get(cfg.llm.model_env, "mock-model")
+    tok_used = (ledger.total_input_tokens + ledger.total_output_tokens) - tok_before
+    cost_used = round(ledger.total_cost_usd - cost_before, 6)
+
+    console.print(f"  [cyan]G7 Fairness Audit verdict:[/cyan] [bold]{verdict}[/bold] (quotes_verified={quotes_verified})")
+    return {
+        "ran": True,
+        "verdict": verdict,
+        "rationale": rationale,
+        "quoted_instruction_lines": quotes,
+        "quotes_verified": quotes_verified,
+        "amended_instruction_applied": False,
+        "amended_test_applied": False,
+        "amended_instruction_md": amended_inst if verdict == "instruction_gap" and amended_inst.strip() else "",
+        "amended_test_code": amended_test if valid_test_syntax else "",
+        "audit_model": audit_model,
+        "audit_tokens": tok_used,
+        "audit_cost_usd": cost_used,
+    }
+
+
+def extract_patch_src_files(patch_text: str) -> list[str]:
+    """Return unique src/ relative paths modified by a unified diff in order of appearance."""
+    files: list[str] = []
+    seen: set[str] = set()
+    for line in patch_text.replace("\r\n", "\n").splitlines():
+        m = re.match(r"^\+\+\+\s+b/(src/.+)$", line)
+        if not m:
+            m = re.match(r"^diff --git a/(src/\S+)\s+b/(src/\S+)$", line)
+            path = m.group(2) if m else None
+        else:
+            path = m.group(1).strip()
+        if path and path not in seen:
+            seen.add(path)
+            files.append(path)
+    return files
+
+
+def classify_task_shape(
+    patch_text: str,
+    instruction_md: str,
+    planned_module: str = "",
+    planned_axis: str = "",
+    planned_partner: str | None = None,
+) -> dict[str, Any]:
+    """Derive actual changed files, task shape, multi-feature flag, and metadata from real patch + spec."""
+    actual_files = extract_patch_src_files(patch_text)
+    if planned_module and planned_module in actual_files:
+        actual_module = planned_module
+    elif actual_files:
+        actual_module = actual_files[0]
+    else:
+        actual_module = planned_module
+
+    other_files = [f for f in actual_files if f != actual_module]
+    actual_partner: str | None = other_files[0] if other_files else (
+        planned_partner if planned_partner and planned_partner in actual_files else None
+    )
+
+    # Extract enclosing symbols modified in diff hunks & added def/class declarations
+    modified_symbols: list[str] = []
+    seen_sym: set[str] = set()
+    added_kwargs: list[str] = []
+    for line in patch_text.replace("\r\n", "\n").splitlines():
+        h_m = re.match(r"^@@[^@]+@@\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)", line)
+        if h_m and h_m.group(1) not in seen_sym:
+            seen_sym.add(h_m.group(1))
+            modified_symbols.append(h_m.group(1))
+        d_m = re.match(r"^\+\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)", line)
+        if d_m and not d_m.group(1).startswith("_") and d_m.group(1) not in seen_sym:
+            seen_sym.add(d_m.group(1))
+            modified_symbols.append(d_m.group(1))
+        kw_m = re.match(r"^\+\s{4,16}([a-z][a-z0-9_]*)\s*:\s*[^=]+=\s*[^,\n]+,?\s*$", line)
+        if kw_m and kw_m.group(1) not in ("self", "cls", "ctx", "args", "kwargs"):
+            if kw_m.group(1) not in added_kwargs:
+                added_kwargs.append(kw_m.group(1))
+
+    # Count distinct symbols declared in instruction.md ### Symbols
+    inst_syms: list[str] = []
+    sym_sec = re.search(r"###\s*Symbols\s*\n(.*?)(?=\n##|\n###|\Z)", instruction_md, re.DOTALL)
+    if sym_sec:
+        for line in sym_sec.group(1).splitlines():
+            m_sym = re.search(r"`([^`]+)`", line)
+            if m_sym:
+                inst_syms.append(m_sym.group(1).strip())
+
+    # Heuristic classification matching Section 5 rules:
+    # - single_kwarg_validation: modifies <=1 src file and centers on adding 1 keyword parameter with validation
+    # - multi_feature_or_module: changes >=2 src files OR changes >=2 existing features/symbols without just adding 1 kwarg
+    single_file = len(actual_files) <= 1
+    mentions_kwarg = bool(re.search(r"\bkeyword(?:-only)?\s+parameter\b", instruction_md, re.IGNORECASE))
+    is_single_kwarg = bool(
+        single_file and ((len(added_kwargs) == 1) or (len(added_kwargs) == 0 and mentions_kwarg and len(inst_syms) <= 1))
+    )
+
+    multi_file = len(actual_files) >= 2
+    multi_feature_single_file = (
+        len(actual_files) == 1
+        and len(modified_symbols) >= 2
+        and not is_single_kwarg
+    )
+    changes_multi_feature_or_module = bool(multi_file or multi_feature_single_file)
+
+    if is_single_kwarg and not multi_file:
+        shape = "single_kwarg_validation"
+    elif changes_multi_feature_or_module:
+        shape = "multi_feature_or_module"
+    else:
+        shape = "single_feature"
+
+    return {
+        "actual_files_changed": actual_files,
+        "actual_module": actual_module,
+        "actual_partner": actual_partner,
+        "actual_axis": planned_axis,
+        "modified_symbols": modified_symbols,
+        "added_kwargs": added_kwargs,
+        "task_shape": shape,
+        "changes_multi_feature_or_module": changes_multi_feature_or_module,
+    }

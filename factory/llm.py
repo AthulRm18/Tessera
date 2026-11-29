@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -357,8 +358,49 @@ def _estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
 # Disk cache
 # ---------------------------------------------------------------------------
 
+def normalize_prompt_for_cache(text: str) -> str:
+    """Normalize environment-specific volatile tokens before cache key hashing."""
+    s = text.replace("\r\n", "\n")
+    # Windows & POSIX temp roots + random worktree suffixes
+    s = re.sub(r"[A-Za-z]:[\\/]Users[\\/][^\\/\s\"'`]+[\\/]AppData[\\/]Local[\\/]Temp[\\/]", "<TMP>/", s)
+    s = re.sub(r"/(?:tmp|var/folders(?:/[^/\s\"'`]+){1,3})/", "<TMP>/", s)
+    s = re.sub(r"tessera_[A-Za-z0-9_]+", "tessera_wt", s)
+    s = re.sub(r"pytest-of-[A-Za-z0-9_.-]+", "pytest-of-user", s)
+    s = re.sub(r"<TMP>/[^\s\"'`]+", lambda m: m.group(0).replace("\\", "/"), s)
+    # Run IDs and timestamps (with time component so plain calendar dates in code/specs stay untouched)
+    s = re.sub(r"\b(run[_-]?id\s*[=:]\s*)[A-Za-z0-9_.-]+\b", r"\1<RUN_ID>", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b20\d{2}-\d{2}-\d{2}__\d{2}-\d{2}-\d{2}(?:_[A-Za-z0-9_.-]+)?\b", "<RUN_ID>", s)
+    s = re.sub(r"\b20\d{2}-\d{2}-\d{2}[T _]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b", "<TIMESTAMP>", s)
+    # Ephemeral ports and object addresses
+    s = re.sub(r"\b(127\.0\.0\.1|localhost|0\.0\.0\.0):\d+\b", r"\1:<PORT>", s)
+    s = re.sub(r"\b0x[0-9a-fA-F]{4,}\b", "0xADDR", s)
+    # Test durations and timings
+    s = re.sub(r"\bin\s+\d+(?:\.\d+)?s\b", "in <TIME>s", s)
+    s = re.sub(
+        r"\b((?:elapsed|duration|wall[_ ]time|took)\s*[:=]\s*)\d+(?:\.\d+)?\s*(?:s|sec|seconds)\b",
+        r"\1<TIME>s",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\b\d+(?:\.\d+)?ms\b", "<TIME>ms", s)
+    # Unordered simple string-set literals (e.g., PYTHONHASHSEED ordering in diagnostic feedback)
+    def _sort_str_set(match: re.Match[str]) -> str:
+        inner = match.group(1)
+        items = re.findall(r"'([^']+)'", inner)
+        if len(items) < 2:
+            return match.group(0)
+        return "{" + ", ".join(f"'{item}'" for item in sorted(items)) + "}"
+
+    s = re.sub(r"\{(\s*'[^'\n]+'(?:\s*,\s*'[^'\n]+')+\s*)\}", _sort_str_set, s)
+    return s
+
+
 def _cache_key(model: str, messages: list[dict[str, str]], params: dict[str, Any]) -> str:
-    payload = json.dumps({"model": model, "messages": messages, "params": params}, sort_keys=True)
+    norm_messages = [
+        {**m, "content": normalize_prompt_for_cache(m.get("content", ""))}
+        for m in messages
+    ]
+    payload = json.dumps({"model": model, "messages": norm_messages, "params": params}, sort_keys=True)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 

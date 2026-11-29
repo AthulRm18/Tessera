@@ -92,3 +92,232 @@ def test_generate_requirements_with_mock(tmp_path: Path, monkeypatch):
     assert "jwt.api_jwt.validate_header" in symbols
     assert (task_dir / "requirements.md").exists()
     assert ledger.calls == 1
+
+
+def _seed_task_dir_for_audit(tmp_path: Path) -> tuple[FactoryConfig, TaskPlan, Path, Path]:
+    repo = tmp_path / "repo"
+    (repo / "src" / "pkg").mkdir(parents=True)
+    (repo / "src" / "pkg" / "mod.py").write_text("def greet():\n    return 'hi'\n", encoding="utf-8")
+
+    cfg = FactoryConfig()
+    cfg.repo.path = str(repo)
+    cfg.repo.base_ref = "HEAD"
+    cfg.output.runs_dir = str(tmp_path / "runs")
+    cfg.output.packages_dir = str(tmp_path / "packages")
+    cfg.output.cache_dir = str(tmp_path / "cache")
+
+    plan = TaskPlan(
+        plan_id="task_audit_test",
+        module="src/pkg/mod.py",
+        behaviour_axis="parameter_validation_rules",
+        title="Strict Validation",
+        target_symbols=["greet"],
+    )
+    run_id = "2026-11-30__test"
+    tdir = Path(cfg.output.runs_dir) / run_id / plan.plan_id
+    tdir.mkdir(parents=True)
+    (tdir / "requirements.md").write_text(
+        "# Strict Validation\n\n## Acceptance Criteria\n- **AC1**: Reject negative values with ValueError('must be >= 0').\n",
+        encoding="utf-8",
+    )
+    (tdir / "requirements_meta.json").write_text(
+        json.dumps({"criteria": [{"id": "AC1", "text": "Reject negative values"}], "symbols": ["greet"]}),
+        encoding="utf-8",
+    )
+    (tdir / "reference.patch").write_text(
+        "diff --git a/src/pkg/mod.py b/src/pkg/mod.py\n--- a/src/pkg/mod.py\n+++ b/src/pkg/mod.py\n@@ -1,2 +1,4 @@\n def greet(x=0):\n+    if x < 0:\n+        raise ValueError('must be >= 0')\n     return 'hi'\n",
+        encoding="utf-8",
+    )
+    (tdir / "test_strict.py").write_text("# AC1\ndef test_neg(): assert True\n", encoding="utf-8")
+    (tdir / "test_meta.json").write_text(json.dumps({"test_filename": "test_strict.py"}), encoding="utf-8")
+    return cfg, plan, repo, tdir
+
+
+def test_fairness_audit_accepts_verified_solver_error(tmp_path: Path, monkeypatch) -> None:
+    from factory.generator import generate_and_validate_task
+    from factory.repo import TestResult
+    from factory.schemas import G5Result, G6Result, G7Result, GateResult, G2Result, G3Result, G4Result, OrganizerChecks
+
+    cfg, plan, _, _ = _seed_task_dir_for_audit(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+
+    monkeypatch.setattr("factory.gates.count_added_executable_lines", lambda *_a, **_k: 2)
+    monkeypatch.setattr("factory.generator.run_g1", lambda _ctx: GateResult(passed=True))
+    monkeypatch.setattr("factory.gates.evaluate_base_feature_ratio", lambda *_a, **_k: {"fail_ratio": 1.0, "n_failed": 5, "total": 5, "passed_ids": [], "failed_ids": ["t1", "t2", "t3", "t4", "t5"], "failure_types": []})
+    monkeypatch.setattr("factory.generator.run_g5_traceability", lambda *_a, **_k: G5Result(passed=True))
+    monkeypatch.setattr("factory.generator.run_g2", lambda *_a, **_k: G2Result(passed=True, base_failed=["f::a", "f::b", "f::c", "f::d", "f::e"], patched_passed=["f::a", "f::b", "f::c", "f::d", "f::e"], organizer_checks=OrganizerChecks(original_repo_works=True, tests_pass_with_implementation=True, tests_fail_without_feature=True)))
+    monkeypatch.setattr("factory.generator.run_g3", lambda *_a, **_k: G3Result(passed=True))
+    monkeypatch.setattr("factory.generator.run_g4", lambda *_a, **_k: G4Result(passed=True))
+    monkeypatch.setattr("factory.generator.run_g6_mutation", lambda *_a, **_k: G6Result(passed=True, mutants=4, killed=4, kill_rate=1.0))
+    monkeypatch.setattr("factory.generator._run_official_harbor_check", lambda *_a, **_k: {"passed": True, "nop": {"reward": 0.0}, "oracle": {"reward": 1.0}})
+    monkeypatch.setattr("factory.generator.run_n1_upstream_novelty", lambda *_a, **_k: GateResult(passed=True))
+    monkeypatch.setattr(
+        "factory.generator.run_g7_solver",
+        lambda *_a, **_k: G7Result(passed=False, solved=False, attempts=2, evidence={"grading": {"reward": 0.8}, "attempts_log": [{"reward": 0.8}], "last_patch": "", "failure_output": "AssertionError"}),
+    )
+    monkeypatch.setattr(
+        "factory.generator.run_g7_fairness_audit",
+        lambda **_k: {
+            "ran": True,
+            "verdict": "solver_error",
+            "rationale": "Exact ValueError message specified",
+            "quoted_instruction_lines": ["Reject negative values with ValueError('must be >= 0')."],
+            "quotes_verified": True,
+            "amended_instruction_md": "",
+            "amended_test_code": "",
+        },
+    )
+
+    accepted, pkg_path, rep = generate_and_validate_task(plan, cfg, "2026-11-30__test", TestResult(passed=True, total=1, n_passed=1), UsageLedger())
+    assert accepted is True
+    assert pkg_path is not None and pkg_path.exists()
+    assert rep.difficulty_label == "hard: solver 0.80"
+    assert rep.gates["G7_audit"]["verdict"] == "solver_error"
+
+
+def test_fairness_audit_rejects_unquoted_solver_error(tmp_path: Path, monkeypatch) -> None:
+    from factory.generator import generate_and_validate_task
+    from factory.repo import TestResult
+    from factory.schemas import G5Result, G6Result, G7Result, GateResult, G2Result, G3Result, G4Result, OrganizerChecks
+
+    cfg, plan, _, _ = _seed_task_dir_for_audit(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+
+    monkeypatch.setattr("factory.gates.count_added_executable_lines", lambda *_a, **_k: 2)
+    monkeypatch.setattr("factory.generator.run_g1", lambda _ctx: GateResult(passed=True))
+    monkeypatch.setattr("factory.gates.evaluate_base_feature_ratio", lambda *_a, **_k: {"fail_ratio": 1.0, "n_failed": 5, "total": 5, "passed_ids": [], "failed_ids": ["t1", "t2", "t3", "t4", "t5"], "failure_types": []})
+    monkeypatch.setattr("factory.generator.run_g5_traceability", lambda *_a, **_k: G5Result(passed=True))
+    monkeypatch.setattr("factory.generator.run_g2", lambda *_a, **_k: G2Result(passed=True, base_failed=["f::a", "f::b", "f::c", "f::d", "f::e"], patched_passed=["f::a", "f::b", "f::c", "f::d", "f::e"], organizer_checks=OrganizerChecks(original_repo_works=True, tests_pass_with_implementation=True, tests_fail_without_feature=True)))
+    monkeypatch.setattr("factory.generator.run_g3", lambda *_a, **_k: G3Result(passed=True))
+    monkeypatch.setattr("factory.generator.run_g4", lambda *_a, **_k: G4Result(passed=True))
+    monkeypatch.setattr("factory.generator.run_g6_mutation", lambda *_a, **_k: G6Result(passed=True, mutants=4, killed=4, kill_rate=1.0))
+    monkeypatch.setattr("factory.generator._run_official_harbor_check", lambda *_a, **_k: {"passed": True, "nop": {"reward": 0.0}, "oracle": {"reward": 1.0}})
+    monkeypatch.setattr("factory.generator.run_n1_upstream_novelty", lambda *_a, **_k: GateResult(passed=True))
+    monkeypatch.setattr(
+        "factory.generator.run_g7_solver",
+        lambda *_a, **_k: G7Result(passed=False, solved=False, attempts=2, evidence={"grading": {"reward": 0.8}, "attempts_log": [{"reward": 0.8}], "last_patch": "", "failure_output": "AssertionError"}),
+    )
+    monkeypatch.setattr(
+        "factory.generator.run_g7_fairness_audit",
+        lambda **_k: {"ran": True, "verdict": "solver_error", "quoted_instruction_lines": [], "quotes_verified": False},
+    )
+
+    accepted, pkg_path, rep = generate_and_validate_task(plan, cfg, "2026-11-30__test", TestResult(passed=True, total=1, n_passed=1), UsageLedger())
+    assert accepted is False
+    assert pkg_path is None
+    assert rep.first_failing_gate == "G7_audit"
+
+
+def test_fairness_audit_reruns_all_gates_on_instruction_gap_and_overspecified_test(tmp_path: Path, monkeypatch) -> None:
+    from factory.generator import generate_and_validate_task
+    from factory.repo import TestResult
+    from factory.schemas import G5Result, G6Result, G7Result, GateResult, G2Result, G3Result, G4Result, OrganizerChecks
+
+    for mode, expected_accept in [("instruction_gap_pass", True), ("overspecified_test_fail", False)]:
+        sub = tmp_path / mode
+        sub.mkdir()
+        cfg, plan, _, tdir = _seed_task_dir_for_audit(sub)
+        monkeypatch.chdir(sub)
+        monkeypatch.setenv("LLM_PROVIDER", "mock")
+
+        g2_calls = 0
+        g7_calls = 0
+
+        def _fake_g2(*_a, **_k):
+            nonlocal g2_calls
+            g2_calls += 1
+            return G2Result(passed=True, base_failed=["f::a", "f::b", "f::c", "f::d", "f::e"], patched_passed=["f::a", "f::b", "f::c", "f::d", "f::e"], organizer_checks=OrganizerChecks(original_repo_works=True, tests_pass_with_implementation=True, tests_fail_without_feature=True))
+
+        def _fake_g7(*_a, **_k):
+            nonlocal g7_calls
+            g7_calls += 1
+            if g7_calls == 1:
+                return G7Result(passed=False, solved=False, attempts=2, evidence={"grading": {"reward": 0.8}, "attempts_log": [{"reward": 0.8}], "last_patch": "", "failure_output": "fail"})
+            if expected_accept:
+                return G7Result(passed=True, solved=True, attempts=1, evidence={"grading": {"reward": 1.0}, "attempts_log": [{"reward": 1.0}]})
+            return G7Result(passed=False, solved=False, attempts=2, evidence={"grading": {"reward": 0.6}, "attempts_log": [{"reward": 0.6}]})
+
+        monkeypatch.setattr("factory.gates.count_added_executable_lines", lambda *_a, **_k: 2)
+        monkeypatch.setattr("factory.generator.run_g1", lambda _ctx: GateResult(passed=True))
+        monkeypatch.setattr("factory.gates.evaluate_base_feature_ratio", lambda *_a, **_k: {"fail_ratio": 1.0, "n_failed": 5, "total": 5, "passed_ids": [], "failed_ids": ["t1", "t2", "t3", "t4", "t5"], "failure_types": []})
+        monkeypatch.setattr("factory.generator.run_g5_traceability", lambda *_a, **_k: G5Result(passed=True))
+        monkeypatch.setattr("factory.generator.run_g2", _fake_g2)
+        monkeypatch.setattr("factory.generator.run_g3", lambda *_a, **_k: G3Result(passed=True))
+        monkeypatch.setattr("factory.generator.run_g4", lambda *_a, **_k: G4Result(passed=True))
+        monkeypatch.setattr("factory.generator.run_g6_mutation", lambda *_a, **_k: G6Result(passed=True, mutants=4, killed=4, kill_rate=1.0))
+        monkeypatch.setattr("factory.generator._run_official_harbor_check", lambda *_a, **_k: {"passed": True, "nop": {"reward": 0.0}, "oracle": {"reward": 1.0}})
+        monkeypatch.setattr("factory.generator.run_n1_upstream_novelty", lambda *_a, **_k: GateResult(passed=True))
+        monkeypatch.setattr("factory.generator.run_g7_solver", _fake_g7)
+        if mode == "instruction_gap_pass":
+            monkeypatch.setattr(
+                "factory.generator.run_g7_fairness_audit",
+                lambda **_k: {
+                    "ran": True,
+                    "verdict": "instruction_gap",
+                    "amended_instruction_md": "# Strict Validation\n\n## Acceptance Criteria\n- **AC1**: Exact clarified behaviour.\n",
+                    "amended_test_code": "",
+                },
+            )
+        else:
+            monkeypatch.setattr(
+                "factory.generator.run_g7_fairness_audit",
+                lambda **_k: {
+                    "ran": True,
+                    "verdict": "overspecified_test",
+                    "amended_instruction_md": "",
+                    "amended_test_code": "# AC1\ndef test_neg():\n    assert True\n",
+                },
+            )
+
+        accepted, pkg_path, rep = generate_and_validate_task(plan, cfg, "2026-11-30__test", TestResult(passed=True, total=1, n_passed=1), UsageLedger())
+        assert g2_calls == 2  # ALL gates re-run once!
+        assert g7_calls == 2  # Solver re-run once!
+        assert accepted is expected_accept
+        if expected_accept:
+            assert (pkg_path / "instruction.md").read_text(encoding="utf-8").endswith("Exact clarified behaviour.\n")
+        else:
+            assert rep.first_failing_gate == "G7_audit"
+
+
+def test_classify_task_shape_single_kwarg_vs_multi_module() -> None:
+    from factory.gates_advanced import classify_task_shape
+
+    kwarg_patch = (
+        "diff --git a/src/click/types.py b/src/click/types.py\n"
+        "--- a/src/click/types.py\n"
+        "+++ b/src/click/types.py\n"
+        "@@ -20,3 +20,5 @@ class IntRange:\n"
+        "+    step: int = 1,\n"
+        "+    if step <= 0: raise ValueError('bad')\n"
+    )
+    res1 = classify_task_shape(
+        kwarg_patch,
+        "### Symbols\n- `IntRange`\nAdd a keyword-only parameter `step`.",
+        planned_module="src/click/types.py",
+        planned_axis="parameter_validation_rules",
+    )
+    assert res1["task_shape"] == "single_kwarg_validation"
+    assert res1["changes_multi_feature_or_module"] is False
+
+    multi_patch = (
+        "diff --git a/src/click/core.py b/src/click/core.py\n"
+        "--- a/src/click/core.py\n"
+        "+++ b/src/click/core.py\n"
+        "@@ -10,2 +10,3 @@ def make_context():\n+    pass\n"
+        "diff --git a/src/click/formatting.py b/src/click/formatting.py\n"
+        "--- a/src/click/formatting.py\n"
+        "+++ b/src/click/formatting.py\n"
+        "@@ -30,2 +30,3 @@ def write_dl():\n+    pass\n"
+    )
+    res2 = classify_task_shape(
+        multi_patch,
+        "### Symbols\n- `Command`\n- `HelpFormatter`\nPropagate group aliases into help formatting.",
+        planned_module="src/click/core.py",
+        planned_axis="help_formatting_behaviour",
+    )
+    assert res2["task_shape"] == "multi_feature_or_module"
+    assert res2["changes_multi_feature_or_module"] is True
+    assert res2["actual_files_changed"] == ["src/click/core.py", "src/click/formatting.py"]
+    assert res2["actual_partner"] == "src/click/formatting.py"

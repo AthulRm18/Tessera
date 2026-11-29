@@ -28,9 +28,16 @@ from rich.console import Console
 
 from factory.config import FactoryConfig
 from factory.gates import GateContext, run_g1, run_g2, run_g3, run_g4
-from factory.gates_advanced import run_g5_traceability, run_g6_mutation, run_g7_solver, run_n1_upstream_novelty
+from factory.gates_advanced import (
+    classify_task_shape,
+    run_g5_traceability,
+    run_g6_mutation,
+    run_g7_fairness_audit,
+    run_g7_solver,
+    run_n1_upstream_novelty,
+)
 from factory.llm import UsageLedger, call_llm
-from factory.packager import package_task
+from factory.packager import guard_package_deletion, package_task
 from factory.repo import TestResult
 from factory.schemas import (
     AcceptanceCriterion,
@@ -305,13 +312,25 @@ def generate_requirements(
 
     check_budget_guard(cfg, ledger)
 
+    shape_notes = ""
+    if getattr(plan, "disallow_single_kwarg", False):
+        shape_notes += (
+            "\nShape Requirement: Do NOT design this as simply adding a single keyword parameter with validation. "
+            "Focus on behavioural interactions across existing APIs/features.\n"
+        )
+    if getattr(plan, "require_multi_feature", False):
+        shape_notes += (
+            "\nMulti-Feature Requirement: Ensure the contract spans 2 or more existing features or source modules.\n"
+        )
+
     prompt = (
         f"Task Title: {plan.title}\n"
         f"Target Module: {plan.module}\n"
-        f"Target Symbols: {', '.join(plan.target_symbols)}\n"
+        f"Target Symbols: {', '.join(sorted(plan.target_symbols))}\n"
         f"Behaviour Axis: {plan.behaviour_axis}\n"
         f"Interaction Partner: {plan.interaction_partner or 'None'}\n"
         f"Problem Summary: {plan.description}\n"
+        + shape_notes
         + (f"Quoted Current Behaviour ({plan.module}):\n```\n{plan.quoted_excerpt}\n```\n" if plan.quoted_excerpt else "")
         + (f"Missing Behaviour Statement: {plan.missing_behaviour}\n" if plan.missing_behaviour else "")
         + f"\nRelevant Base Source ({plan.module}):\n```\n{module_code[:15000]}\n```\n"
@@ -364,15 +383,26 @@ def generate_implementation_and_tests(
 
     check_budget_guard(cfg, ledger)
 
+    shape_notes = ""
+    if getattr(plan, "disallow_single_kwarg", False):
+        shape_notes += "SHAPE RULE: Do NOT implement a single keyword-parameter validator alone; implement behavioural interaction changes across existing features/APIs.\n"
+    if getattr(plan, "require_multi_feature", False):
+        shape_notes += (
+            "MULTI-MODULE/FEATURE RULE: Modify behaviour across 2 or more existing features or src/ modules "
+            "(for example both the primary module and interaction partner module) where appropriate.\n"
+        )
+
     prompt = (
         f"Task Title: {plan.title}\n"
         f"Module: {plan.module}\n"
-        f"Test Framework: {cfg.repo.result_format}\n\n"
+        f"Interaction Partner: {plan.interaction_partner or 'None'}\n"
+        f"Test Framework: {cfg.repo.result_format}\n"
+        + shape_notes + "\n"
         + (f"Quoted Current Behaviour:\n```\n{plan.quoted_excerpt}\n```\n" if plan.quoted_excerpt else "")
         + (f"Missing Behaviour:\n{plan.missing_behaviour}\n\n" if plan.missing_behaviour else "")
         + f"Specification (`instruction.md`):\n{requirements_md}\n\n"
-        f"Base Source (`{plan.module}`):\n```\n{module_code[:55000]}\n```\n\n"
-        f"Additional Repository Context:\n{extra_context[:10000]}\n"
+        f"Base Source (`{plan.module}`):\n```\n{module_code[:45000]}\n```\n\n"
+        f"Additional Repository Context:\n{extra_context[:24000]}\n"
     )
 
     data = call_llm(
@@ -659,16 +689,18 @@ def generate_and_validate_task(
     baseline: TestResult,
     ledger: UsageLedger,
     pass_to_pass: list[str] | None = None,
+    packages_dir: str | Path | None = None,
 ) -> tuple[bool, Path | None, ValidationReport]:
-    """Generate, validate (cheapest first: G1 -> G2/G3/G4 -> G5 -> G6 -> Harbor -> N1 -> G7), and package a task."""
+    """Generate, validate (cheapest first: G1 -> G2/G3/G4 -> G5 -> G6 -> Harbor -> N1 -> G7 + Audit), and package a task."""
     run_dir = Path(cfg.output.runs_dir) / run_id
     task_dir = run_dir / plan.plan_id
     task_dir.mkdir(parents=True, exist_ok=True)
+    target_packages_dir = Path(packages_dir) if packages_dir is not None else Path(cfg.output.packages_dir)
 
     report_path = task_dir / "validation_report.json"
     if report_path.exists():
         prev = ValidationReport.model_validate_json(report_path.read_text(encoding="utf-8"))
-        pkg_candidate = Path(cfg.output.packages_dir) / plan.plan_id
+        pkg_candidate = target_packages_dir / plan.plan_id
         if prev.accepted and pkg_candidate.exists():
             console.print(f"\n[cyan]Resuming {plan.plan_id}: already ACCEPTED and packaged.[/cyan]")
             return True, pkg_candidate, prev
@@ -680,10 +712,18 @@ def generate_and_validate_task(
 
     repo_root = Path(cfg.repo.path).resolve()
     from factory.repo import extract_targeted_source
-    module_code = extract_targeted_source(repo_root, plan.module, plan.target_symbols, max_chars=55000)
-    init_ctx = _read_repo_context(repo_root, "src/click/__init__.py", max_chars=5000)
-    imports_test_ctx = _read_repo_context(repo_root, "tests/test_imports.py", max_chars=2500)
-    extra_ctx = f"--- src/click/__init__.py ---\n{init_ctx}\n\n--- tests/test_imports.py ---\n{imports_test_ctx}"
+    module_code = extract_targeted_source(repo_root, plan.module, plan.target_symbols, max_chars=45000)
+    init_ctx = _read_repo_context(repo_root, "src/click/__init__.py", max_chars=4500)
+    imports_test_ctx = _read_repo_context(repo_root, "tests/test_imports.py", max_chars=2000)
+    extra_parts = [
+        f"--- src/click/__init__.py ---\n{init_ctx}",
+        f"--- tests/test_imports.py ---\n{imports_test_ctx}",
+    ]
+    if plan.interaction_partner and plan.interaction_partner != plan.module:
+        partner_code = extract_targeted_source(repo_root, plan.interaction_partner, [], max_chars=16000)
+        if partner_code:
+            extra_parts.insert(0, f"--- Partner Module: {plan.interaction_partner} ---\n{partner_code}")
+    extra_ctx = "\n\n".join(extra_parts)
 
     tok_start = ledger.total_input_tokens + ledger.total_output_tokens
     cost_start = ledger.total_cost_usd
@@ -718,7 +758,6 @@ def generate_and_validate_task(
 
     repairs = 0
     max_repairs = cfg.generation.max_repairs
-    g6_repaired_survivors = False
     docker_img = cfg.repo.docker_image
     p2p_list = pass_to_pass or []
     f2p_list: list[str] = []
@@ -728,253 +767,352 @@ def generate_and_validate_task(
         base_commit=cfg.repo.base_ref,
         repairs=0,
     )
-
-    # Phase A: Deterministic Pre-checks + G1 -> Native Base Ratio -> G5 -> G2 -> G3 -> G4 -> G6
     t_task_start = time.monotonic()
-    preflight_passed = False
-    base_ratio_repaired = False
-    g6_repaired_survivors = False
-    repairs = 0
-    max_repairs = cfg.generation.max_repairs
 
-    while True:
-        t_tok, t_cost = _task_usage()
-        check_budget_guard(cfg, ledger, t_tok, t_cost)
-
-        patch_file = task_dir / "reference.patch"
-        test_file = task_dir / test_filename
-
-        # 0. Pre-check: patch must add executable lines under src/
+    def _run_full_gates_to_n1(allow_repairs: bool) -> tuple[bool, Path | None, TaskMetadata | None, dict[str, Any]]:
+        nonlocal patch_text, test_code, repairs, f2p_list
         from factory.gates import count_added_executable_lines, evaluate_base_feature_ratio
 
-        src_prefix = "src/" if (repo_root / "src").is_dir() else ""
-        exec_lines = count_added_executable_lines(patch_text, src_prefix=src_prefix)
-        validation_report.gates["Precheck_patch"] = {
-            "passed": exec_lines > 0,
-            "added_executable_lines": exec_lines,
-            "src_prefix": src_prefix,
-        }
-        if exec_lines == 0:
-            validation_report.reject_reason = "Reference patch adds no executable lines under src/"
-            validation_report.first_failing_gate = "Precheck_patch"
-            break
+        preflight_ok = False
+        base_ratio_repaired = False
+        g6_repaired_survivors = False
+        shape_info: dict[str, Any] = {}
 
-        # 0b. Pre-check: non-hermetic test pattern check (no network, wall-clock sleep, raw tty)
-        hyg_ok, hyg_err = check_test_hygiene(test_code)
-        validation_report.gates["Precheck_hygiene"] = {"passed": hyg_ok, "violations": hyg_err}
-        if not hyg_ok:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "Precheck_hygiene",
-                    f"Remove disallowed non-hermetic patterns from feature tests: {hyg_err}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = f"Test hygiene check failed: {'; '.join(hyg_err)}"
-            validation_report.first_failing_gate = "Precheck_hygiene"
-            break
+        while True:
+            t_tok_loop, t_cost_loop = _task_usage()
+            check_budget_guard(cfg, ledger, t_tok_loop, t_cost_loop)
 
-        ctx = GateContext(
-            repo_path=repo_root,
-            base_commit=cfg.repo.base_ref,
-            patch_path=patch_file,
-            feature_test_paths=[test_file],
-            regression_test_paths=[],
-            test_cmd=cfg.repo.test_cmd,
-            result_format=cfg.repo.result_format,
-            timeout_s=cfg.repo.timeout_s,
-            determinism_runs=cfg.gates.determinism_runs,
-            setup_cmd=cfg.repo.setup_cmd,
-            docker_image=docker_img,
-        )
+            patch_file = task_dir / "reference.patch"
+            test_file = task_dir / test_filename
 
-        # 1. G1: Clean Apply
-        g1 = run_g1(ctx)
-        validation_report.gates["G1"] = g1.model_dump()
-        if not g1.passed:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "G1 (Clean Apply)",
-                    f"Patch apply/syntax error: {g1.evidence}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = f"G1 failed after {repairs} repairs: {g1.evidence}"
-            validation_report.first_failing_gate = "G1"
-            break
-
-        # 1b. Early Native Base Ratio Check (reject <0.50 immediately; 1 targeted repair if 0.50..0.80)
-        base_chk = evaluate_base_feature_ratio(
-        ctx,
-        min_fail_ratio=cfg.gates.base_fail_ratio_min,
-        min_fail_count=cfg.gates.fail_to_pass_min_count,
-    )
-        validation_report.gates["Precheck_base_ratio"] = {
-            k: v for k, v in base_chk.items() if k != "raw_output"
-        }
-        b_ratio = float(base_chk["fail_ratio"])
-        b_failed = int(base_chk["n_failed"])
-        b_total = int(base_chk["total"])
-        b_passed_ids: list[str] = list(base_chk["passed_ids"])
-        bad_types = [t for t in base_chk.get("failure_types", []) if t in ("import_error", "syntax_error")]
-
-        if bad_types and len(base_chk["failed_ids"]) == 0:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "Precheck_base_ratio (Collection/Import Error)",
-                    f"Feature tests raised import/syntax errors on base:\n{str(base_chk.get('raw_output', ''))[-2000:]}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = "Feature tests errored on base with import/syntax errors"
-            validation_report.first_failing_gate = "Precheck_base_ratio"
-            break
-
-        if b_ratio < cfg.gates.base_fail_ratio_repair_min:
-            validation_report.reject_reason = (
-                f"feature likely exists or tests do not exercise it "
-                f"(base_fail_ratio={b_ratio:.2f} < {cfg.gates.base_fail_ratio_repair_min:.2f}, "
-                f"{b_failed}/{b_total} failed)"
-            )
-            validation_report.first_failing_gate = "Precheck_base_ratio"
-            break
-
-        if b_ratio < cfg.gates.base_fail_ratio_min or b_failed < cfg.gates.fail_to_pass_min_count:
-            if not base_ratio_repaired and repairs < max_repairs:
-                repairs += 1
-                base_ratio_repaired = True
-                patch_text, test_code = repair_task(
-                    plan,
-                    requirements_md,
-                    "Precheck_base_ratio (Low Base Failure Share)",
-                    (
-                        f"Only {b_failed}/{b_total} tests failed on base (ratio={b_ratio:.2f}, "
-                        f"required >= {cfg.gates.base_fail_ratio_min:.2f} and >= {cfg.gates.fail_to_pass_min_count} failing tests). "
-                        f"Tests that already PASS on unmodified base: {b_passed_ids}. "
-                        f"Make those tests directly test new behaviour so they fail on base, or remove regression-only tests from the feature suite."
-                    ),
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = (
-                f"Insufficient base failure coverage: ratio={b_ratio:.2f} "
-                f"(min {cfg.gates.base_fail_ratio_min:.2f}), failed={b_failed} "
-                f"(min {cfg.gates.fail_to_pass_min_count})"
-            )
-            validation_report.first_failing_gate = "Precheck_base_ratio"
-            break
-
-        # 2. G5: Traceability & Interface Completeness (cheaper than running full regression suite)
-        g5 = run_g5_traceability(requirements_md, criteria, interface_symbols, test_code, patch_text)
-        validation_report.gates["G5"] = g5.model_dump()
-        if not g5.passed:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "G5 (Traceability)",
-                    f"Uncovered ACs: {g5.uncovered_criteria}; Orphan tests: {g5.orphan_tests}; Missing symbols: {g5.undeclared_symbols}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = f"G5 failed after {repairs} repairs: uncovered={g5.uncovered_criteria}"
-            validation_report.first_failing_gate = "G5"
-            break
-
-        # 3. G2: Native Fail-to-Pass pre-check
-        g2 = run_g2(
-            ctx,
-            min_fail_ratio=cfg.gates.base_fail_ratio_min,
-            min_fail_count=cfg.gates.fail_to_pass_min_count,
-        )
-        validation_report.gates["G2"] = g2.model_dump()
-        if not g2.passed:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "G2 (Fail-to-Pass)",
-                    f"{g2.evidence} | base_failed={g2.base_failed} | patched_passed={g2.patched_passed} | failure_types={g2.failure_types}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = f"G2 failed after {repairs} repairs: {g2.evidence}"
-            validation_report.first_failing_gate = "G2"
-            break
-
-        # Derive fail_to_pass.json strictly from tests failing on base & passing with patch.
-        # Tests passing on both base and patched are regression guards, NOT fail_to_pass.
-        base_failed_set = set(g2.base_failed)
-        raw_f2p = [nid for nid in g2.patched_passed if nid in base_failed_set]
-        f2p_list = []
-        for nid in raw_f2p:
-            tail = nid.split("::", 1)[-1] if "::" in nid else nid
-            f2p_list.append(f"tests/feature/{test_filename}::{tail}")
-
-        if len(f2p_list) < cfg.gates.fail_to_pass_min_count:
-            validation_report.reject_reason = (
-                f"Only {len(f2p_list)} fail_to_pass tests (minimum {cfg.gates.fail_to_pass_min_count})"
-            )
-            validation_report.first_failing_gate = "G2"
-            break
-
-        # 4. G3: No Regressions pre-check
-        g3 = run_g3(ctx, baseline)
-        validation_report.gates["G3"] = g3.model_dump()
-        if not g3.passed:
-            if repairs < max_repairs:
-                repairs += 1
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "G3 (No Regressions)",
-                    f"Baseline regressions detected: {g3.evidence}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            validation_report.reject_reason = f"G3 failed after {repairs} repairs: {g3.evidence}"
-            validation_report.first_failing_gate = "G3"
-            break
-
-        # 5. G4: Determinism (3 runs)
-        g4 = run_g4(ctx, runs=cfg.gates.determinism_runs)
-        validation_report.gates["G4"] = g4.model_dump()
-        if not g4.passed:
-            validation_report.reject_reason = f"G4 failed: flaky tests {g4.flaky_tests}"
-            validation_report.first_failing_gate = "G4"
-            break
-
-        # 6. G6: Scoped Container Mutation (added src/ lines only)
-        g6 = run_g6_mutation(
-            repo_path=repo_root,
-            base_commit=cfg.repo.base_ref,
-            patch_path=patch_file,
-            feature_test_path=test_file,
-            docker_image=docker_img,
-            kill_threshold=cfg.gates.mutation_kill_threshold,
-        )
-        validation_report.gates["G6"] = g6.model_dump()
-        needs_g6_repair = (not g6.passed) or (len(g6.survivors) > 0 and not g6_repaired_survivors)
-        if needs_g6_repair:
-            if repairs < max_repairs:
-                repairs += 1
-                g6_repaired_survivors = True
-                patch_text, test_code = repair_task(
-                    plan, requirements_md, "G6 (Mutation Survivors)",
-                    f"Kill rate={g6.kill_rate:.1%} (threshold={cfg.gates.mutation_kill_threshold:.0%}). Surviving mutants to kill with stronger tests: {g6.survivors[:6]}",
-                    patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
-                )
-                continue
-            if not g6.passed:
-                validation_report.reject_reason = f"G6 kill rate {g6.kill_rate:.1%} < {cfg.gates.mutation_kill_threshold:.0%}"
-                validation_report.first_failing_gate = "G6"
+            src_prefix = "src/" if (repo_root / "src").is_dir() else ""
+            exec_lines = count_added_executable_lines(patch_text, src_prefix=src_prefix)
+            validation_report.gates["Precheck_patch"] = {
+                "passed": exec_lines > 0,
+                "added_executable_lines": exec_lines,
+                "src_prefix": src_prefix,
+            }
+            if exec_lines == 0:
+                validation_report.reject_reason = "Reference patch adds no executable lines under src/"
+                validation_report.first_failing_gate = "Precheck_patch"
                 break
 
-        preflight_passed = True
-        break
+            shape_info = classify_task_shape(
+                patch_text=patch_text,
+                instruction_md=requirements_md,
+                planned_module=plan.module,
+                planned_axis=plan.behaviour_axis,
+                planned_partner=plan.interaction_partner,
+            )
+            shape_errs: list[str] = []
+            if plan.disallow_single_kwarg and shape_info["task_shape"] == "single_kwarg_validation":
+                shape_errs.append("task matches disallowed 'single_kwarg_validation' shape")
+            if plan.require_multi_feature and not shape_info["changes_multi_feature_or_module"]:
+                shape_errs.append("task must change behaviour across >=2 existing features or src/ modules")
+            validation_report.gates["Precheck_shape"] = {
+                "passed": len(shape_errs) == 0,
+                **shape_info,
+                "violations": shape_errs,
+            }
+            if shape_errs:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "Precheck_shape",
+                        f"Task shape constraint violated: {'; '.join(sorted(shape_errs))}. "
+                        f"Modify >=2 existing features or src/ modules ({plan.module} and {plan.interaction_partner or 'another module'}) "
+                        f"rather than only adding one keyword-parameter validator.",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"Task shape constraint failed: {'; '.join(shape_errs)}"
+                validation_report.first_failing_gate = "Precheck_shape"
+                break
 
-    validation_report.repairs = repairs
+            hyg_ok, hyg_err = check_test_hygiene(test_code)
+            validation_report.gates["Precheck_hygiene"] = {"passed": hyg_ok, "violations": hyg_err}
+            if not hyg_ok:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "Precheck_hygiene",
+                        f"Remove disallowed non-hermetic patterns from feature tests: {sorted(hyg_err)}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"Test hygiene check failed: {'; '.join(hyg_err)}"
+                validation_report.first_failing_gate = "Precheck_hygiene"
+                break
 
-    if not preflight_passed:
+            ctx = GateContext(
+                repo_path=repo_root,
+                base_commit=cfg.repo.base_ref,
+                patch_path=patch_file,
+                feature_test_paths=[test_file],
+                regression_test_paths=[],
+                test_cmd=cfg.repo.test_cmd,
+                result_format=cfg.repo.result_format,
+                timeout_s=cfg.repo.timeout_s,
+                determinism_runs=cfg.gates.determinism_runs,
+                setup_cmd=cfg.repo.setup_cmd,
+                docker_image=docker_img,
+            )
+
+            # 1. G1: Clean Apply
+            g1 = run_g1(ctx)
+            validation_report.gates["G1"] = g1.model_dump()
+            if not g1.passed:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "G1 (Clean Apply)",
+                        f"Patch apply/syntax error: {g1.evidence}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"G1 failed after {repairs} repairs: {g1.evidence}"
+                validation_report.first_failing_gate = "G1"
+                break
+
+            # 1b. Early Native Base Ratio Check
+            base_chk = evaluate_base_feature_ratio(
+                ctx,
+                min_fail_ratio=cfg.gates.base_fail_ratio_min,
+                min_fail_count=cfg.gates.fail_to_pass_min_count,
+            )
+            validation_report.gates["Precheck_base_ratio"] = {
+                k: v for k, v in base_chk.items() if k != "raw_output"
+            }
+            b_ratio = float(base_chk["fail_ratio"])
+            b_failed = int(base_chk["n_failed"])
+            b_total = int(base_chk["total"])
+            b_passed_ids: list[str] = list(base_chk["passed_ids"])
+            bad_types = [t for t in base_chk.get("failure_types", []) if t in ("import_error", "syntax_error")]
+
+            if bad_types and len(base_chk["failed_ids"]) == 0:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "Precheck_base_ratio (Collection/Import Error)",
+                        f"Feature tests raised import/syntax errors on base:\n{str(base_chk.get('raw_output', ''))[-2000:]}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = "Feature tests errored on base with import/syntax errors"
+                validation_report.first_failing_gate = "Precheck_base_ratio"
+                break
+
+            if b_ratio < cfg.gates.base_fail_ratio_repair_min:
+                validation_report.reject_reason = (
+                    f"feature likely exists or tests do not exercise it "
+                    f"(base_fail_ratio={b_ratio:.2f} < {cfg.gates.base_fail_ratio_repair_min:.2f}, "
+                    f"{b_failed}/{b_total} failed)"
+                )
+                validation_report.first_failing_gate = "Precheck_base_ratio"
+                break
+
+            if b_ratio < cfg.gates.base_fail_ratio_min or b_failed < cfg.gates.fail_to_pass_min_count:
+                if allow_repairs and not base_ratio_repaired and repairs < max_repairs:
+                    repairs += 1
+                    base_ratio_repaired = True
+                    patch_text, test_code = repair_task(
+                        plan,
+                        requirements_md,
+                        "Precheck_base_ratio (Low Base Failure Share)",
+                        (
+                            f"Only {b_failed}/{b_total} tests failed on base (ratio={b_ratio:.2f}, "
+                            f"required >= {cfg.gates.base_fail_ratio_min:.2f} and >= {cfg.gates.fail_to_pass_min_count} failing tests). "
+                            f"Tests that already PASS on unmodified base: {sorted(b_passed_ids)}. "
+                            f"Make those tests directly test new behaviour so they fail on base, or remove regression-only tests from the feature suite."
+                        ),
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = (
+                    f"Insufficient base failure coverage: ratio={b_ratio:.2f} "
+                    f"(min {cfg.gates.base_fail_ratio_min:.2f}), failed={b_failed} "
+                    f"(min {cfg.gates.fail_to_pass_min_count})"
+                )
+                validation_report.first_failing_gate = "Precheck_base_ratio"
+                break
+
+            # 2. G5: Traceability & Interface Completeness
+            g5 = run_g5_traceability(requirements_md, criteria, interface_symbols, test_code, patch_text)
+            validation_report.gates["G5"] = g5.model_dump()
+            if not g5.passed:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "G5 (Traceability)",
+                        f"Uncovered ACs: {sorted(g5.uncovered_criteria)}; Orphan tests: {sorted(g5.orphan_tests)}; Missing symbols: {sorted(g5.undeclared_symbols)}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"G5 failed after {repairs} repairs: uncovered={g5.uncovered_criteria}"
+                validation_report.first_failing_gate = "G5"
+                break
+
+            # 3. G2: Native Fail-to-Pass pre-check
+            g2 = run_g2(
+                ctx,
+                min_fail_ratio=cfg.gates.base_fail_ratio_min,
+                min_fail_count=cfg.gates.fail_to_pass_min_count,
+            )
+            validation_report.gates["G2"] = g2.model_dump()
+            if not g2.passed:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "G2 (Fail-to-Pass)",
+                        f"{g2.evidence} | base_failed={sorted(g2.base_failed)} | patched_passed={sorted(g2.patched_passed)} | failure_types={sorted(g2.failure_types)}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"G2 failed after {repairs} repairs: {g2.evidence}"
+                validation_report.first_failing_gate = "G2"
+                break
+
+            base_failed_set = set(g2.base_failed)
+            raw_f2p = [nid for nid in g2.patched_passed if nid in base_failed_set]
+            f2p_list = []
+            for nid in raw_f2p:
+                tail = nid.split("::", 1)[-1] if "::" in nid else nid
+                f2p_list.append(f"tests/feature/{test_filename}::{tail}")
+
+            if len(f2p_list) < cfg.gates.fail_to_pass_min_count:
+                validation_report.reject_reason = (
+                    f"Only {len(f2p_list)} fail_to_pass tests (minimum {cfg.gates.fail_to_pass_min_count})"
+                )
+                validation_report.first_failing_gate = "G2"
+                break
+
+            # 4. G3: No Regressions pre-check
+            g3 = run_g3(ctx, baseline)
+            validation_report.gates["G3"] = g3.model_dump()
+            if not g3.passed:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "G3 (No Regressions)",
+                        f"Baseline regressions detected: {g3.evidence}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"G3 failed after {repairs} repairs: {g3.evidence}"
+                validation_report.first_failing_gate = "G3"
+                break
+
+            # 5. G4: Determinism (3 runs)
+            g4 = run_g4(ctx, runs=cfg.gates.determinism_runs)
+            validation_report.gates["G4"] = g4.model_dump()
+            if not g4.passed:
+                validation_report.reject_reason = f"G4 failed: flaky tests {g4.flaky_tests}"
+                validation_report.first_failing_gate = "G4"
+                break
+
+            # 6. G6: Scoped Container Mutation (added src/ lines only)
+            g6 = run_g6_mutation(
+                repo_path=repo_root,
+                base_commit=cfg.repo.base_ref,
+                patch_path=patch_file,
+                feature_test_path=test_file,
+                docker_image=docker_img,
+                kill_threshold=cfg.gates.mutation_kill_threshold,
+            )
+            validation_report.gates["G6"] = g6.model_dump()
+            needs_g6_repair = (not g6.passed) or (len(g6.survivors) > 0 and not g6_repaired_survivors)
+            if needs_g6_repair:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    g6_repaired_survivors = True
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "G6 (Mutation Survivors)",
+                        f"Kill rate={g6.kill_rate:.1%} (threshold={cfg.gates.mutation_kill_threshold:.0%}). Surviving mutants to kill with stronger tests: {sorted(g6.survivors)[:6]}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                if not g6.passed:
+                    validation_report.reject_reason = f"G6 kill rate {g6.kill_rate:.1%} < {cfg.gates.mutation_kill_threshold:.0%}"
+                    validation_report.first_failing_gate = "G6"
+                    break
+
+            preflight_ok = True
+            break
+
+        validation_report.repairs = repairs
+        validation_report.actual_module = str(shape_info.get("actual_module") or plan.module)
+        validation_report.actual_axis = str(shape_info.get("actual_axis") or plan.behaviour_axis)
+        validation_report.actual_partner = shape_info.get("actual_partner")
+        validation_report.actual_files_changed = list(shape_info.get("actual_files_changed") or [])
+        validation_report.task_shape = str(shape_info.get("task_shape") or "")
+        validation_report.changes_multi_feature_or_module = bool(shape_info.get("changes_multi_feature_or_module", False))
+
+        if not preflight_ok:
+            return False, None, None, shape_info
+
+        # Phase B: Package in clean Harbor 0.25.x format + Official nop/oracle Harbor runs
+        metadata = TaskMetadata(
+            task_id=plan.plan_id,
+            title=plan.title,
+            module=validation_report.actual_module,
+            behaviour_axis=validation_report.actual_axis,
+            interaction_partner=validation_report.actual_partner,
+            behaviour_signature=plan.description[:140],
+            acceptance_criteria=criteria,
+            interface=interface_symbols,
+            base_commit=cfg.repo.base_ref,
+            base_tag="8.5.1",
+            actual_files_changed=validation_report.actual_files_changed,
+            task_shape=validation_report.task_shape,
+            changes_multi_feature_or_module=validation_report.changes_multi_feature_or_module,
+        )
+
+        pkg_path = package_task(
+            task_id=plan.plan_id,
+            output_dir=target_packages_dir,
+            requirements_md=requirements_md,
+            patch_path=task_dir / "reference.patch",
+            feature_test_paths=[task_dir / test_filename],
+            metadata=metadata,
+            validation_report=validation_report,
+            test_cmd=cfg.repo.test_cmd,
+            timeout_sec=float(max(cfg.repo.timeout_s, 300)),
+            repository_url="https://github.com/pallets/click",
+            license_name="BSD-3-Clause",
+            fail_to_pass=f2p_list,
+            pass_to_pass=p2p_list,
+            run_id=run_id,
+        )
+
+        harbor_res = _run_official_harbor_check(pkg_path, run_dir, plan.plan_id, cfg.repo.timeout_s)
+        validation_report.gates["Harbor_official"] = harbor_res
+        if not harbor_res["passed"]:
+            validation_report.reject_reason = f"Official Harbor check failed: {harbor_res['reason']}"
+            validation_report.first_failing_gate = "Harbor_official"
+            guard_package_deletion(pkg_path, run_id)
+            shutil.rmtree(pkg_path, ignore_errors=True)
+            return False, None, None, shape_info
+
+        # Phase C: N1 Upstream-Novelty Check
+        n1 = run_n1_upstream_novelty(
+            repo_path=repo_root,
+            patch_text=patch_text,
+            feature_test_path=task_dir / test_filename,
+            timeout_s=cfg.repo.timeout_s,
+            docker_image=docker_img,
+        )
+        validation_report.gates["N1_upstream_novelty"] = n1.model_dump()
+        if not n1.passed:
+            validation_report.reject_reason = f"N1 upstream-novelty failed: {n1.evidence}"
+            validation_report.first_failing_gate = "N1_upstream_novelty"
+            guard_package_deletion(pkg_path, run_id)
+            shutil.rmtree(pkg_path, ignore_errors=True)
+            return False, None, None, shape_info
+
+        return True, pkg_path, metadata, shape_info
+
+    gates_ok, pkg_path, metadata, shape_info = _run_full_gates_to_n1(allow_repairs=True)
+    if not gates_ok or pkg_path is None or metadata is None:
         t_tok, t_cost = _task_usage()
         validation_report.run = {
             "run_id": run_id,
@@ -985,83 +1123,14 @@ def generate_and_validate_task(
         _persist_rejection(task_dir, plan, validation_report, cfg)
         return False, None, validation_report
 
-    # Phase B: Package in clean Harbor 0.25.x format + Official nop/oracle Harbor runs
-    metadata = TaskMetadata(
-        task_id=plan.plan_id,
-        title=plan.title,
-        module=plan.module,
-        behaviour_axis=plan.behaviour_axis,
-        interaction_partner=plan.interaction_partner,
-        behaviour_signature=plan.description[:140],
-        acceptance_criteria=criteria,
-        interface=interface_symbols,
-        base_commit=cfg.repo.base_ref,
-        base_tag="8.5.1",
-    )
-
-    pkg_path = package_task(
-        task_id=plan.plan_id,
-        output_dir=cfg.output.packages_dir,
-        requirements_md=requirements_md,
-        patch_path=task_dir / "reference.patch",
-        feature_test_paths=[task_dir / test_filename],
-        metadata=metadata,
-        validation_report=validation_report,
-        test_cmd=cfg.repo.test_cmd,
-        timeout_sec=float(max(cfg.repo.timeout_s, 300)),
-        repository_url="https://github.com/pallets/click",
-        license_name="BSD-3-Clause",
-        fail_to_pass=f2p_list,
-        pass_to_pass=p2p_list,
-    )
-
-    harbor_res = _run_official_harbor_check(pkg_path, run_dir, plan.plan_id, cfg.repo.timeout_s)
-    validation_report.gates["Harbor_official"] = harbor_res
-    if not harbor_res["passed"]:
-        t_tok, t_cost = _task_usage()
-        validation_report.run = {
-            "run_id": run_id,
-            "task_tokens": t_tok,
-            "task_estimated_cost_usd": round(t_cost, 6),
-            "wall_time_s": round(time.monotonic() - t_task_start, 2),
-        }
-        validation_report.reject_reason = f"Official Harbor check failed: {harbor_res['reason']}"
-        validation_report.first_failing_gate = "Harbor_official"
-        shutil.rmtree(pkg_path, ignore_errors=True)
-        _persist_rejection(task_dir, plan, validation_report, cfg)
-        return False, None, validation_report
-
-    # Phase C: N1 Upstream-Novelty Check
-    n1 = run_n1_upstream_novelty(
-        repo_path=repo_root,
-        patch_text=patch_text,
-        feature_test_path=task_dir / test_filename,
-        timeout_s=cfg.repo.timeout_s,
-        docker_image=docker_img,
-    )
-    validation_report.gates["N1_upstream_novelty"] = n1.model_dump()
-    if not n1.passed:
-        t_tok, t_cost = _task_usage()
-        validation_report.run = {
-            "run_id": run_id,
-            "task_tokens": t_tok,
-            "task_estimated_cost_usd": round(t_cost, 6),
-            "wall_time_s": round(time.monotonic() - t_task_start, 2),
-        }
-        validation_report.reject_reason = f"N1 upstream-novelty failed: {n1.evidence}"
-        validation_report.first_failing_gate = "N1_upstream_novelty"
-        shutil.rmtree(pkg_path, ignore_errors=True)
-        _persist_rejection(task_dir, plan, validation_report, cfg)
-        return False, None, validation_report
-
-    # Phase D: G7 Independent Solver — difficulty signal (NOT a rejection gate)
+    # Phase D: G7 Independent Solver + Fairness Audit when reward < 1.0
     t_tok, t_cost = _task_usage()
     check_budget_guard(cfg, ledger, t_tok, t_cost)
     g7 = run_g7_solver(
         repo_path=repo_root,
         base_commit=cfg.repo.base_ref,
         instruction_md=requirements_md,
-        target_module=plan.module,
+        target_module=validation_report.actual_module or plan.module,
         feature_test_path=task_dir / test_filename,
         fail_to_pass=f2p_list,
         pass_to_pass=p2p_list,
@@ -1070,10 +1139,169 @@ def generate_and_validate_task(
         docker_image=docker_img,
     )
     validation_report.gates["G7_solver"] = g7.model_dump()
+
     if not g7.passed:
-        console.print(
-            f"  [yellow]Difficulty signal:[/yellow] G7 solver partial/unsolved ({g7.notes}; recorded, not rejected)"
+        t_tok, t_cost = _task_usage()
+        check_budget_guard(cfg, ledger, t_tok, t_cost)
+        g7_ev = g7.evidence or {}
+        outcomes = (g7_ev.get("grading") or {}).get("feature_outcomes") or {}
+        failing_nodes = [nid for nid, out in outcomes.items() if out != "passed"]
+        audit = run_g7_fairness_audit(
+            instruction_md=requirements_md,
+            feature_test_code=test_code,
+            failing_outcomes=failing_nodes,
+            failure_output=str(g7_ev.get("failure_output") or ""),
+            solver_patch=str(g7_ev.get("last_patch") or ""),
+            cfg=cfg,
+            ledger=ledger,
         )
+        verdict = audit.get("verdict", "")
+
+        if verdict == "instruction_gap" and audit.get("amended_instruction_md"):
+            console.print("  [cyan]Applying fairness audit instruction.md amendment & re-running ALL gates + G7 once...[/cyan]")
+            requirements_md = str(audit["amended_instruction_md"])
+            (task_dir / "requirements.md").write_text(requirements_md, encoding="utf-8", newline="\n")
+            _, criteria, interface_symbols = _parse_requirements_response(requirements_md, plan)
+            with open(task_dir / "requirements_meta.json", "w", encoding="utf-8", newline="\n") as f:
+                json.dump({"criteria": [c.model_dump() for c in criteria], "symbols": interface_symbols}, f, indent=2)
+            audit["amended_instruction_applied"] = True
+            validation_report.gates["G7_audit"] = audit
+
+            re_ok, pkg_path, metadata, shape_info = _run_full_gates_to_n1(allow_repairs=False)
+            if not re_ok or pkg_path is None or metadata is None:
+                t_tok, t_cost = _task_usage()
+                validation_report.run = {
+                    "run_id": run_id,
+                    "task_tokens": t_tok,
+                    "task_estimated_cost_usd": round(t_cost, 6),
+                    "wall_time_s": round(time.monotonic() - t_task_start, 2),
+                }
+                _persist_rejection(task_dir, plan, validation_report, cfg)
+                return False, None, validation_report
+
+            t_tok, t_cost = _task_usage()
+            check_budget_guard(cfg, ledger, t_tok, t_cost)
+            g7_rerun = run_g7_solver(
+                repo_path=repo_root,
+                base_commit=cfg.repo.base_ref,
+                instruction_md=requirements_md,
+                target_module=validation_report.actual_module or plan.module,
+                feature_test_path=task_dir / test_filename,
+                fail_to_pass=f2p_list,
+                pass_to_pass=p2p_list,
+                cfg=cfg,
+                ledger=ledger,
+                docker_image=docker_img,
+            )
+            validation_report.gates["G7_solver_post_audit"] = g7_rerun.model_dump()
+            validation_report.gates["G7_solver"] = g7_rerun.model_dump()
+            audit["post_audit_solver_reward"] = float((g7_rerun.evidence or {}).get("grading", {}).get("reward", 0.0))
+            validation_report.gates["G7_audit"] = audit
+            if not g7_rerun.passed:
+                validation_report.reject_reason = (
+                    f"G7 fairness audit ({verdict}) rerun failed to reach reward=1.0 "
+                    f"(got {audit['post_audit_solver_reward']})"
+                )
+                validation_report.first_failing_gate = "G7_audit"
+                guard_package_deletion(pkg_path, run_id)
+                shutil.rmtree(pkg_path, ignore_errors=True)
+                t_tok, t_cost = _task_usage()
+                validation_report.run = {
+                    "run_id": run_id,
+                    "task_tokens": t_tok,
+                    "task_estimated_cost_usd": round(t_cost, 6),
+                    "wall_time_s": round(time.monotonic() - t_task_start, 2),
+                }
+                _persist_rejection(task_dir, plan, validation_report, cfg)
+                return False, None, validation_report
+
+        elif verdict == "overspecified_test" and audit.get("amended_test_code"):
+            console.print("  [cyan]Applying fairness audit test relaxation & re-running ALL gates + G7 once...[/cyan]")
+            test_code = str(audit["amended_test_code"])
+            (task_dir / test_filename).write_text(test_code, encoding="utf-8", newline="\n")
+            audit["amended_test_applied"] = True
+            validation_report.gates["G7_audit"] = audit
+
+            re_ok, pkg_path, metadata, shape_info = _run_full_gates_to_n1(allow_repairs=False)
+            if not re_ok or pkg_path is None or metadata is None:
+                t_tok, t_cost = _task_usage()
+                validation_report.run = {
+                    "run_id": run_id,
+                    "task_tokens": t_tok,
+                    "task_estimated_cost_usd": round(t_cost, 6),
+                    "wall_time_s": round(time.monotonic() - t_task_start, 2),
+                }
+                _persist_rejection(task_dir, plan, validation_report, cfg)
+                return False, None, validation_report
+
+            t_tok, t_cost = _task_usage()
+            check_budget_guard(cfg, ledger, t_tok, t_cost)
+            g7_rerun = run_g7_solver(
+                repo_path=repo_root,
+                base_commit=cfg.repo.base_ref,
+                instruction_md=requirements_md,
+                target_module=validation_report.actual_module or plan.module,
+                feature_test_path=task_dir / test_filename,
+                fail_to_pass=f2p_list,
+                pass_to_pass=p2p_list,
+                cfg=cfg,
+                ledger=ledger,
+                docker_image=docker_img,
+            )
+            validation_report.gates["G7_solver_post_audit"] = g7_rerun.model_dump()
+            validation_report.gates["G7_solver"] = g7_rerun.model_dump()
+            audit["post_audit_solver_reward"] = float((g7_rerun.evidence or {}).get("grading", {}).get("reward", 0.0))
+            validation_report.gates["G7_audit"] = audit
+            if not g7_rerun.passed:
+                validation_report.reject_reason = (
+                    f"G7 fairness audit ({verdict}) rerun failed to reach reward=1.0 "
+                    f"(got {audit['post_audit_solver_reward']})"
+                )
+                validation_report.first_failing_gate = "G7_audit"
+                guard_package_deletion(pkg_path, run_id)
+                shutil.rmtree(pkg_path, ignore_errors=True)
+                t_tok, t_cost = _task_usage()
+                validation_report.run = {
+                    "run_id": run_id,
+                    "task_tokens": t_tok,
+                    "task_estimated_cost_usd": round(t_cost, 6),
+                    "wall_time_s": round(time.monotonic() - t_task_start, 2),
+                }
+                _persist_rejection(task_dir, plan, validation_report, cfg)
+                return False, None, validation_report
+
+        elif verdict == "solver_error" and audit.get("quotes_verified"):
+            rewards = [
+                float(a.get("reward", 0.0))
+                for a in (g7_ev.get("attempts_log") or [])
+                if isinstance(a, dict)
+            ] + [float((g7_ev.get("grading") or {}).get("reward", 0.0))]
+            best_r = max(rewards)
+            validation_report.difficulty_label = f"hard: solver {best_r:.2f}"
+            metadata.difficulty_label = validation_report.difficulty_label
+            validation_report.gates["G7_audit"] = audit
+            console.print(
+                f"  [yellow bold]Fairness Audit:[/yellow bold] solver_error verified with verbatim instruction quotes -> "
+                f"accepting labeled '{validation_report.difficulty_label}'"
+            )
+        else:
+            validation_report.gates["G7_audit"] = audit
+            validation_report.reject_reason = (
+                f"G7 solver failed and fairness audit could not accept "
+                f"(verdict={verdict}, quotes_verified={audit.get('quotes_verified')})"
+            )
+            validation_report.first_failing_gate = "G7_audit"
+            guard_package_deletion(pkg_path, run_id)
+            shutil.rmtree(pkg_path, ignore_errors=True)
+            t_tok, t_cost = _task_usage()
+            validation_report.run = {
+                "run_id": run_id,
+                "task_tokens": t_tok,
+                "task_estimated_cost_usd": round(t_cost, 6),
+                "wall_time_s": round(time.monotonic() - t_task_start, 2),
+            }
+            _persist_rejection(task_dir, plan, validation_report, cfg)
+            return False, None, validation_report
 
     # Accepted! Update evidence files outside package
     validation_report.accepted = True
@@ -1096,9 +1324,10 @@ def generate_and_validate_task(
         metadata.model_dump_json(indent=2), encoding="utf-8", newline="\n"
     )
 
+    label_suffix = f" [{validation_report.difficulty_label}]" if validation_report.difficulty_label else ""
     console.print(
-        f"  [green bold]✓ Task {plan.plan_id} ACCEPTED[/green bold] "
-        f"(est. ${t_cost:.4f}, {wall_task:.1f}s)"
+        f"  [green bold]✓ Task {plan.plan_id} ACCEPTED{label_suffix}[/green bold] "
+        f"(shape={validation_report.task_shape}, files={len(validation_report.actual_files_changed)}, est. ${t_cost:.4f}, {wall_task:.1f}s)"
     )
     return True, pkg_path, validation_report
 

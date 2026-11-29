@@ -148,3 +148,64 @@ def test_ledger_written_to_disk(tmp_path: Path, tmp_cache: Path) -> None:
     assert ledger_path.exists()
     data = json.loads(ledger_path.read_text())
     assert data["total_calls"] == 1
+
+
+def test_replay_determinism_all_prompt_types_across_environments() -> None:
+    """Every Tessera prompt type must hash identically across Windows/Linux, times, temp dirs, ports, run IDs, and set orders."""
+    from factory.gates_advanced import FAIRNESS_AUDIT_SYSTEM_PROMPT, SOLVER_SYSTEM_PROMPT
+    from factory.generator import REPAIR_SYSTEM_PROMPT, REQUIREMENTS_SYSTEM_PROMPT, IMPLEMENTATION_SYSTEM_PROMPT
+    from factory.planner import PLAN_SYSTEM_PROMPT
+
+    params = {"max_tokens": 4096, "temperature": 0.2, "reasoning_effort": "medium"}
+
+    prompt_pairs = [
+        # 1. Planner prompt
+        (
+            PLAN_SYSTEM_PROMPT,
+            "Module: src/click/core.py\nrun_id=2026-11-29__10-00-00\nTimestamp: 2026-11-29T10:00:00Z\nTarget Symbols: def invoke",
+            "Module: src/click/core.py\r\nrun_id=2026-11-30__23-59-59\r\nTimestamp: 2026-11-30 23:59:59+05:30\r\nTarget Symbols: def invoke",
+        ),
+        # 2. Requirements prompt
+        (
+            REQUIREMENTS_SYSTEM_PROMPT,
+            "Task Title: Chain check\nrun_id: 2026-11-29__10-00-00\nSymbol source:\ndef foo(): pass\n",
+            "Task Title: Chain check\r\nrun_id: 2026-12-01__01-02-03\r\nSymbol source:\r\ndef foo(): pass\r\n",
+        ),
+        # 3. Implementation prompt
+        (
+            IMPLEMENTATION_SYSTEM_PROMPT,
+            "Module: src/click/core.py\nBase:\ndef foo(): pass\nRef: runs/click/2026-11-29__10-00-00\n",
+            "Module: src/click/core.py\r\nBase:\r\ndef foo(): pass\r\nRef: runs/click/2026-12-01__12-34-56\r\n",
+        ),
+        # 4. Repair prompt
+        (
+            REPAIR_SYSTEM_PROMPT,
+            (
+                "Failing Gate: G2\nC:\\Users\\alice\\AppData\\Local\\Temp\\tessera_9f8a2\\test_x.py\n"
+                "pytest-of-alice | failed in 1.84s (duration: 1840ms) at <obj 0x7ff91a2b3000>\n"
+                "Server http://127.0.0.1:49152 | Tests: {'test_b', 'test_a', 'test_c'}"
+            ),
+            (
+                "Failing Gate: G2\r\n/tmp/tessera_z10p9/test_x.py\r\n"
+                "pytest-of-root | failed in 12.09s (duration: 92ms) at <obj 0x104c8f000>\r\n"
+                "Server http://127.0.0.1:55101 | Tests: {'test_c', 'test_a', 'test_b'}"
+            ),
+        ),
+        # 5. G7 Solver prompt
+        (
+            SOLVER_SYSTEM_PROMPT,
+            "Spec\nAttempt 1 elapsed=3.14s on http://localhost:41001\nregressions: {'r2', 'r1'}\n",
+            "Spec\r\nAttempt 1 elapsed=9.87s on http://localhost:52999\r\nregressions: {'r1', 'r2'}\r\n",
+        ),
+        # 6. G7 Fairness Audit prompt
+        (
+            FAIRNESS_AUDIT_SYSTEM_PROMPT,
+            "Failure Output:\n=== 1 failed in 0.42s ===\n/var/folders/aa/bb/cc/tessera_xyz/test_a.py object at 0xdeadbeef",
+            "Failure Output:\r\n=== 1 failed in 4.19s ===\r\nC:\\Users\\bob\\AppData\\Local\\Temp\\tessera_qrs\\test_a.py object at 0x12345678",
+        ),
+    ]
+
+    for idx, (sys_prompt, env_a, env_b) in enumerate(prompt_pairs):
+        k_a = _cache_key("gpt-6.1-terra", [{"role": "system", "content": sys_prompt}, {"role": "user", "content": env_a}], params)
+        k_b = _cache_key("gpt-6.1-terra", [{"role": "system", "content": sys_prompt}, {"role": "user", "content": env_b}], params)
+        assert k_a == k_b, f"Prompt pair #{idx + 1} cache key drifted across environments"

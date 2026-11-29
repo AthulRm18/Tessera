@@ -119,14 +119,16 @@ def plan_task_with_llm(
     cache_dir: Path | str | None = None,
     prior_titles: list[str] | None = None,
     repo_path: Path | str = "target_repo",
+    require_multi_feature: bool = False,
+    disallow_single_kwarg: bool = False,
 ) -> TaskPlan:
     """Ground a (module, axis, partner) grid cell into a concrete TaskPlan using LLM."""
     existing_symbols = [
-        f"class {c}" for c in module.classes if not c.startswith("_")
+        f"class {c}" for c in sorted(module.classes) if not c.startswith("_")
     ] + [
-        f"def {fn}" for fn in module.functions if not fn.startswith("_")
+        f"def {fn}" for fn in sorted(module.functions) if not fn.startswith("_")
     ] + [
-        f"export {e}" for e in module.exports if not e.startswith("_")
+        f"export {e}" for e in sorted(module.exports) if not e.startswith("_")
     ]
 
     partner_path = partner.path if partner else None
@@ -134,19 +136,36 @@ def plan_task_with_llm(
     if prior_titles:
         avoid_str = f"Avoid overlapping with already planned tasks: {', '.join(prior_titles)}\n"
 
+    shape_guidance = ""
+    if disallow_single_kwarg:
+        shape_guidance += (
+            "- SHAPE CONSTRAINT: Do NOT propose 'add one keyword parameter with validation'. "
+            "Instead change runtime interaction, precedence, formatting, state transition, or chaining behaviour on existing APIs/features.\n"
+        )
+    if require_multi_feature:
+        shape_guidance += (
+            "- MULTI-FEATURE / MULTI-MODULE REQUIREMENT: The task MUST change behaviour across 2 or more "
+            "existing features or source modules (e.g. integrating both Module and Interaction Partner Module under src/).\n"
+        )
+
     repo_root = Path(repo_path)
     outline = ""
+    partner_outline = ""
     if (repo_root / module.path).exists():
         from factory.repo import extract_module_outline
         outline = extract_module_outline(repo_root, module.path, max_chars=2600)
+        if partner_path and (repo_root / partner_path).exists():
+            partner_outline = extract_module_outline(repo_root, partner_path, max_chars=1800)
 
     prompt = (
         f"Module: {module.path}\n"
         f"Existing Public Symbols & Signatures (DO NOT re-propose behaviour/params already present!):\n"
         f"{outline or ', '.join(existing_symbols[:18])}\n\n"
-        f"Targeted Behaviour Axis: {axis}\n"
+        + (f"Interaction Partner Outline ({partner_path}):\n{partner_outline}\n\n" if partner_outline else "")
+        + f"Targeted Behaviour Axis: {axis}\n"
         f"Interaction Partner Module: {partner_path or 'None (isolated within module)'}\n"
-        f"{avoid_str}\n"
+        f"{avoid_str}"
+        f"{shape_guidance}\n"
         "Return a JSON object with:\n"
         '{\n'
         '  "title": "<short descriptive NEW feature title>",\n'
@@ -191,6 +210,8 @@ def plan_task_with_llm(
         quoted_excerpt=quoted_excerpt,
         missing_behaviour=missing_behaviour,
         proposed_symbols=proposed_symbols,
+        require_multi_feature=require_multi_feature,
+        disallow_single_kwarg=disallow_single_kwarg,
     )
 
 

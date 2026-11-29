@@ -294,6 +294,82 @@ fi
 """
 
 
+def _read_owners(root_dir: Path) -> dict[str, str]:
+    owners_path = root_dir / ".tessera_run_owners.json"
+    if not owners_path.exists():
+        return {}
+    try:
+        data = json.loads(owners_path.read_text(encoding="utf-8"))
+        return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_owner(root_dir: Path, task_id: str, run_id: str) -> None:
+    if not run_id:
+        return
+    root_dir.mkdir(parents=True, exist_ok=True)
+    owners = _read_owners(root_dir)
+    owners[task_id] = run_id
+    (root_dir / ".tessera_run_owners.json").write_text(
+        json.dumps(owners, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
+def _existing_package_owner(pkg_dir: Path, evidence_dir: str | Path = "evidence") -> str:
+    owners = _read_owners(pkg_dir.parent)
+    owner = owners.get(pkg_dir.name, "")
+    if owner:
+        return owner
+    vr_path = Path(evidence_dir) / pkg_dir.name / "validation_report.json"
+    if vr_path.exists():
+        try:
+            vr_data = json.loads(vr_path.read_text(encoding="utf-8"))
+            rid = str((vr_data.get("run") or {}).get("run_id") or "")
+            if rid:
+                return rid
+        except Exception:
+            pass
+    return ""
+
+
+def guard_package_write(
+    output_dir: str | Path,
+    task_id: str,
+    run_id: str,
+    evidence_dir: str | Path = "evidence",
+) -> None:
+    """Refuse to overwrite an existing package belonging to a different run_id."""
+    if not run_id:
+        return
+    pkg_dir = Path(output_dir) / task_id
+    if not pkg_dir.exists():
+        return
+    owner = _existing_package_owner(pkg_dir, evidence_dir=evidence_dir)
+    if owner and owner != run_id:
+        raise RuntimeError(
+            f"Refusing to overwrite package '{task_id}' in {output_dir}: "
+            f"owned by run '{owner}', current run is '{run_id}'."
+        )
+
+
+def guard_package_deletion(
+    pkg_dir: str | Path,
+    run_id: str,
+    evidence_dir: str | Path = "evidence",
+) -> None:
+    """Refuse to delete an existing package belonging to a different run_id."""
+    target = Path(pkg_dir)
+    if not run_id or not target.exists():
+        return
+    owner = _existing_package_owner(target, evidence_dir=evidence_dir)
+    if owner and owner != run_id:
+        raise RuntimeError(
+            f"Refusing to delete package '{target.name}' at {target}: "
+            f"owned by run '{owner}', current run is '{run_id}'."
+        )
+
+
 def package_task(
     task_id: str,
     output_dir: str | Path,
@@ -311,13 +387,17 @@ def package_task(
     fail_to_pass: list[str] | None = None,
     pass_to_pass: list[str] | None = None,
     evidence_dir: str | Path = "evidence",
+    run_id: str = "",
 ) -> Path:
     """Package an accepted task into a standard Harbor 0.25.x task directory.
 
     Returns the path to the packaged directory.
     """
+    effective_run_id = run_id or str((validation_report.run or {}).get("run_id") or "")
+    guard_package_write(output_dir, task_id, effective_run_id, evidence_dir=evidence_dir)
     pkg_dir = Path(output_dir) / task_id
     pkg_dir.mkdir(parents=True, exist_ok=True)
+    _write_owner(Path(output_dir), task_id, effective_run_id)
 
     # 1. instruction.md (ONLY file exposed to evaluated agent) - LF normalized
     with open(pkg_dir / "instruction.md", "w", encoding="utf-8", newline="\n") as f:

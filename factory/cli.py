@@ -285,11 +285,15 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
     gates = rep.get("gates", {})
     if rep.get("accepted"):
         g7_solved = bool(gates.get("G7_solver", {}).get("solved", False))
-        gates_str = "[green]G1-G7 ✓[/green]" if g7_solved else "[green]G1-N1 ✓[/green]"
+        d_label = str(rep.get("difficulty_label") or "")
+        gates_str = "[green]G1-G7 ✓[/green]" if g7_solved else (
+            "[yellow]G1-G7h✓[/yellow]" if d_label.startswith("hard") else "[green]G1-N1 ✓[/green]"
+        )
     else:
         fail_g = rep.get("first_failing_gate", "?")
         short_fail = {
             "Precheck_patch": "Patch✗",
+            "Precheck_shape": "Shape✗",
             "Precheck_hygiene": "Hyg✗",
             "Precheck_base_ratio": "Base✗",
             "G1": "G1✗",
@@ -301,6 +305,8 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
             "Harbor_official": "G1-G6✓ H✗",
             "N1_upstream_novelty": "G1-H✓ N1✗",
             "G7_solver": "G1-N1✓ G7✗",
+            "G7_audit": "G1-N1✓ Aud✗",
+            "PortfolioQuota": "Quota✗",
             "Distinctness": "Dist✗",
         }.get(str(fail_g), f"{fail_g}✗")
         gates_str = f"[red]{short_fail}[/red]"
@@ -313,16 +319,18 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
     mut_str = f"{g6.get('killed', 0)}/{g6.get('mutants', 0)}" if g6 else "-"
 
     g7 = gates.get("G7_solver", {})
+    audit = gates.get("G7_audit", {})
     if g7:
         att = g7.get("attempts", 0)
         if g7.get("solved"):
-            g7_str = f"1.0({att})"
+            g7_str = f"1.0({att})*" if audit.get("ran") else f"1.0({att})"
         else:
             best_r = max(
                 [float(a.get("reward", 0.0)) for a in (g7.get("evidence") or {}).get("attempts_log", []) if isinstance(a, dict)]
-                + [0.0]
+                + [float((g7.get("evidence") or {}).get("grading", {}).get("reward", 0.0))]
             )
-            g7_str = f"{best_r:.2f}({att})"
+            d_label = str(rep.get("difficulty_label") or "")
+            g7_str = f"h:{best_r:.2f}" if d_label.startswith("hard") else f"{best_r:.2f}({att})"
     else:
         g7_str = "-"
 
@@ -449,7 +457,13 @@ def run(
     from datetime import datetime
     from factory.generator import BudgetExceededError, _persist_rejection, generate_and_validate_task
     from factory.llm import UsageLedger
-    from factory.packager import update_manifest
+    from factory.packager import (
+        _read_owners,
+        _write_owner,
+        guard_package_deletion,
+        guard_package_write,
+        update_manifest,
+    )
     from factory.planner import (
         INTERACTION_AXES,
         _find_existing_proposed_symbols,
@@ -544,9 +558,28 @@ def run(
             accepted_mod_counts: dict[str, int] = {}
             accepted_axes: set[str] = set()
             accepted_interactions = 0
+            accepted_single_kwarg = 0
+            accepted_multi_feature = 0
+            max_single_kwarg = 2
             min_interactions = 2 if n >= 5 else (1 if n >= 3 else 0)
+            min_multi_feature = 3 if n >= 5 else max(0, n - 2)
             used_cells: set[tuple[str, str, str | None]] = set()
             prior_titles: list[str] = []
+
+            target_packages_dir = Path(cfg.output.packages_dir)
+            target_samples_dir = Path(cfg.output.samples_dir)
+            existing_owners = _read_owners(target_packages_dir)
+            has_foreign_packages = target_packages_dir.exists() and any(
+                d.is_dir() and (d / "task.toml").exists() and existing_owners.get(d.name, "") != rid
+                for d in target_packages_dir.iterdir()
+                if not d.name.startswith("_")
+            )
+            if replay and has_foreign_packages:
+                target_packages_dir = target_packages_dir / "_replays" / rid
+                target_samples_dir = target_samples_dir / "_replays" / rid
+                console.print(
+                    f"  [yellow]Replay guard:[/yellow] preserving existing packages; writing replay outputs to {target_packages_dir}"
+                )
 
             def _next_plan(candidate_num: int) -> TaskPlan | None:
                 if candidate_num <= len(planned_history):
@@ -557,6 +590,8 @@ def run(
 
                 slots_left = n - accepted_count
                 need_interaction_now = slots_left <= max(0, min_interactions - accepted_interactions)
+                need_multi_feature_now = slots_left <= max(0, min_multi_feature - accepted_multi_feature)
+                disallow_kwarg = (accepted_single_kwarg >= max_single_kwarg) or need_multi_feature_now
 
                 for module, axis, partner in all_cells:
                     p_path = partner.path if partner else None
@@ -568,6 +603,8 @@ def run(
                     if axis in accepted_axes and len(accepted_axes) < len(cfg.generation.behaviour_axes):
                         continue
                     if need_interaction_now and axis not in INTERACTION_AXES:
+                        continue
+                    if need_multi_feature_now and partner is None and len(all_cells) > candidate_num:
                         continue
 
                     used_cells.add(key)
@@ -586,6 +623,8 @@ def run(
                         cache_dir=cfg.output.cache_dir,
                         prior_titles=prior_titles,
                         repo_path=cfg.repo.path,
+                        require_multi_feature=need_multi_feature_now,
+                        disallow_single_kwarg=disallow_kwarg,
                     )
                     collisions = _find_existing_proposed_symbols(
                         Path(cfg.repo.path), module.path, pl.proposed_symbols, repo_map=repo_map
@@ -617,6 +656,7 @@ def run(
                             baseline=baseline,
                             ledger=ledger,
                             pass_to_pass=pass_to_pass,
+                            packages_dir=target_packages_dir,
                         )
                         if accepted and pkg_path is not None:
                             test_files = list((pkg_path / "tests" / "feature").glob("test_*.py"))
@@ -627,6 +667,7 @@ def run(
                                 rep.first_failing_gate = "Distinctness"
                                 rep.reject_reason = dist_reason
                                 _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg)
+                                guard_package_deletion(pkg_path, rid)
                                 shutil.rmtree(pkg_path, ignore_errors=True)
                                 task_reports[plan.plan_id] = rep.model_dump()
                                 rejected_count += 1
@@ -634,14 +675,55 @@ def run(
                                 rejected_reasons[plan.plan_id] = dist_reason
                                 continue
 
+                            # Enforce portfolio diversity quotas based on ACTUAL changed src/ files & shape
+                            act_mod = rep.actual_module or plan.module
+                            act_axis = rep.actual_axis or plan.behaviour_axis
+                            is_kw = rep.task_shape == "single_kwarg_validation"
+                            is_multi = bool(rep.changes_multi_feature_or_module)
+                            slots_left_after = n - (accepted_count + 1)
+                            needed_multi_after = max(0, min_multi_feature - (accepted_multi_feature + (1 if is_multi else 0)))
+                            needed_inter_after = max(0, min_interactions - (accepted_interactions + (1 if act_axis in INTERACTION_AXES else 0)))
+
+                            quota_err = ""
+                            if accepted_mod_counts.get(act_mod, 0) >= 2:
+                                quota_err = f"Actual module '{act_mod}' already reached max 2 tasks"
+                            elif is_kw and accepted_single_kwarg >= max_single_kwarg:
+                                quota_err = f"Single-kwarg validation quota ({max_single_kwarg}) already filled"
+                            elif slots_left_after < needed_multi_after:
+                                quota_err = (
+                                    f"Insufficient remaining slots ({slots_left_after}) to reach "
+                                    f"min {min_multi_feature} multi-feature/module tasks"
+                                )
+                            elif slots_left_after < needed_inter_after:
+                                quota_err = (
+                                    f"Insufficient remaining slots ({slots_left_after}) to reach "
+                                    f"min {min_interactions} interaction-axis tasks"
+                                )
+                            if quota_err:
+                                rep.accepted = False
+                                rep.first_failing_gate = "PortfolioQuota"
+                                rep.reject_reason = quota_err
+                                _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg)
+                                guard_package_deletion(pkg_path, rid)
+                                shutil.rmtree(pkg_path, ignore_errors=True)
+                                task_reports[plan.plan_id] = rep.model_dump()
+                                rejected_count += 1
+                                rejected_tasks.append(plan.plan_id)
+                                rejected_reasons[plan.plan_id] = quota_err
+                                continue
+
                             task_reports[plan.plan_id] = rep.model_dump()
                             accepted_count += 1
                             accepted_tasks.append(plan.plan_id)
                             accepted_artifacts.append(new_item)
-                            accepted_mod_counts[plan.module] = accepted_mod_counts.get(plan.module, 0) + 1
-                            accepted_axes.add(plan.behaviour_axis)
-                            if plan.behaviour_axis in INTERACTION_AXES:
+                            accepted_mod_counts[act_mod] = accepted_mod_counts.get(act_mod, 0) + 1
+                            accepted_axes.add(act_axis)
+                            if act_axis in INTERACTION_AXES:
                                 accepted_interactions += 1
+                            if is_kw:
+                                accepted_single_kwarg += 1
+                            if is_multi:
+                                accepted_multi_feature += 1
                         else:
                             task_reports[plan.plan_id] = rep.model_dump()
                             rejected_count += 1
@@ -665,30 +747,42 @@ def run(
                 console.print(f"\n[red bold]⚠ Budget Limit Reached:[/red bold] {e} (hint: raise budget in config.yaml)")
 
             distinctness = _check_distinctness_matrix(accepted_artifacts, cfg)
-            update_manifest(cfg.output.packages_dir)
+            update_manifest(target_packages_dir)
 
-            # Copy accepted Harbor packages cleanly to samples/ and save evidence tables
-            samples_root = Path(cfg.output.samples_dir)
-            samples_root.mkdir(parents=True, exist_ok=True)
+            # Copy accepted Harbor packages cleanly to samples/ (with cross-run overwrite guard)
+            target_samples_dir.mkdir(parents=True, exist_ok=True)
             for tid in accepted_tasks:
-                src_pkg = Path(cfg.output.packages_dir) / tid
-                dst_pkg = samples_root / tid
+                src_pkg = target_packages_dir / tid
+                dst_pkg = target_samples_dir / tid
                 if src_pkg.exists():
-                    shutil.rmtree(dst_pkg, ignore_errors=True)
+                    guard_package_write(target_samples_dir, tid, rid)
+                    if dst_pkg.exists():
+                        shutil.rmtree(dst_pkg, ignore_errors=True)
                     shutil.copytree(src_pkg, dst_pkg)
+                    _write_owner(target_samples_dir, tid, rid)
 
-            coverage_table = [
-                {
+            coverage_table = []
+            for pl in planned_history:
+                if pl.plan_id not in task_reports:
+                    continue
+                t_rep = task_reports[pl.plan_id]
+                act_mod = t_rep.get("actual_module") or pl.module
+                act_axis = t_rep.get("actual_axis") or pl.behaviour_axis
+                act_partner = t_rep.get("actual_partner") if t_rep.get("actual_files_changed") else pl.interaction_partner
+                audit_v = (t_rep.get("gates", {}).get("G7_audit") or {}).get("verdict", "")
+                coverage_table.append({
                     "task_id": pl.plan_id,
-                    "module": pl.module,
-                    "behaviour_axis": pl.behaviour_axis,
-                    "interaction_partner": pl.interaction_partner,
+                    "module": act_mod,
+                    "behaviour_axis": act_axis,
+                    "interaction_partner": act_partner,
+                    "actual_files_changed": t_rep.get("actual_files_changed") or [],
+                    "task_shape": t_rep.get("task_shape") or "",
+                    "changes_multi_feature_or_module": bool(t_rep.get("changes_multi_feature_or_module", False)),
+                    "difficulty_label": t_rep.get("difficulty_label") or "",
+                    "audit_verdict": audit_v,
                     "accepted": pl.plan_id in accepted_tasks,
                     "status": "ACCEPTED" if pl.plan_id in accepted_tasks else f"REJECTED ({rejected_reasons.get(pl.plan_id, 'n/a')})",
-                }
-                for pl in planned_history
-                if pl.plan_id in task_reports
-            ]
+                })
             ev_root = Path("evidence")
             ev_root.mkdir(parents=True, exist_ok=True)
             (ev_root / "coverage_table.json").write_text(json.dumps(coverage_table, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -709,6 +803,8 @@ def run(
                 "rejected_reasons": rejected_reasons,
                 "coverage_table": coverage_table,
                 "distinctness": distinctness,
+                "packages_dir": str(target_packages_dir),
+                "samples_dir": str(target_samples_dir),
                 "wall_time_s": round(wall_time, 2),
                 "total_calls": summary["total_calls"],
                 "cache_hits": summary["cache_hits"],
@@ -741,7 +837,12 @@ def run(
             for tid, rep in task_reports.items():
                 g6 = rep.get("gates", {}).get("G6", {})
                 ops = g6.get("operators") or []
-                log_f.write(f"  {tid}: accepted={rep.get('accepted')} repairs={rep.get('repairs')} ops={ops}\n")
+                audit = rep.get("gates", {}).get("G7_audit", {})
+                log_f.write(
+                    f"  {tid}: accepted={rep.get('accepted')} repairs={rep.get('repairs')} "
+                    f"shape={rep.get('task_shape')} files={rep.get('actual_files_changed')} "
+                    f"label={rep.get('difficulty_label') or '-'} audit={audit.get('verdict') or '-'} ops={ops}\n"
+                )
 
             if accepted_count < n:
                 console.print(f"\n[red bold]✗ Only {accepted_count}/{n} tasks accepted. Exiting with code 1.[/red bold]")
