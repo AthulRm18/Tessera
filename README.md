@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="./assets/tessera-logo.svg" width="96" alt="Tessera logo" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/tessera-logo-dark.svg">
+    <img src="./assets/tessera-logo.svg" width="280" alt="Tessera" />
+  </picture>
 </p>
 
 # Tessera — Automated Coding Task Factory
