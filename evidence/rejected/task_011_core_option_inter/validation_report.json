@@ -1,0 +1,28 @@
+{
+  "task_id": "task_011_core_option_inter",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "gates": {
+    "Precheck_patch": {
+      "passed": false,
+      "added_executable_lines": 0,
+      "src_prefix": "src/"
+    }
+  },
+  "repairs": 0,
+  "accepted": false,
+  "reject_reason": "Reference patch adds no executable lines under src/",
+  "first_failing_gate": "Precheck_patch",
+  "difficulty_label": "",
+  "actual_module": "src/click/core.py",
+  "actual_axis": "option_interaction_or_precedence",
+  "actual_partner": null,
+  "actual_files_changed": [],
+  "task_shape": "",
+  "changes_multi_feature_or_module": false,
+  "run": {
+    "run_id": "2026-11-30__01-25-29",
+    "task_tokens": 26474,
+    "task_estimated_cost_usd": 0.059158,
+    "wall_time_s": 0.0
+  }
+}

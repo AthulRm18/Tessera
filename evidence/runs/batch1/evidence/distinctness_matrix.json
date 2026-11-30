@@ -1,0 +1,41 @@
+{
+  "checked": true,
+  "distinct": true,
+  "matrix": {
+    "task_001_types_parameter_va": {
+      "task_001_types_parameter_va": true,
+      "task_002_termui_custom_param": false,
+      "task_003_decorators_option_inter": false,
+      "task_004_core_help_formatt": false,
+      "task_005_shell_completion_context_or_c": false
+    },
+    "task_002_termui_custom_param": {
+      "task_001_types_parameter_va": false,
+      "task_002_termui_custom_param": true,
+      "task_003_decorators_option_inter": false,
+      "task_004_core_help_formatt": false,
+      "task_005_shell_completion_context_or_c": false
+    },
+    "task_003_decorators_option_inter": {
+      "task_001_types_parameter_va": false,
+      "task_002_termui_custom_param": false,
+      "task_003_decorators_option_inter": true,
+      "task_004_core_help_formatt": false,
+      "task_005_shell_completion_context_or_c": false
+    },
+    "task_004_core_help_formatt": {
+      "task_001_types_parameter_va": false,
+      "task_002_termui_custom_param": false,
+      "task_003_decorators_option_inter": false,
+      "task_004_core_help_formatt": true,
+      "task_005_shell_completion_context_or_c": false
+    },
+    "task_005_shell_completion_context_or_c": {
+      "task_001_types_parameter_va": false,
+      "task_002_termui_custom_param": false,
+      "task_003_decorators_option_inter": false,
+      "task_004_core_help_formatt": false,
+      "task_005_shell_completion_context_or_c": true
+    }
+  }
+}

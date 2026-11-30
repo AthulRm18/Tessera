@@ -1,0 +1,130 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..bf1e2b2 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1047,7 +1047,11 @@ def _is_file_like(value: t.Any) -> te.TypeIs[t.IO[t.Any]]:
+     return hasattr(value, "read") or hasattr(value, "write")
+ 
+ 
+-class PathInfoDict(ParamTypeInfoDict):
++class _PathInfoDictOptional(t.TypedDict, total=False):
++    allowed_suffixes: tuple[str, ...]
++
++
++class PathInfoDict(ParamTypeInfoDict, _PathInfoDictOptional):
+     exists: bool
+     file_okay: bool
+     dir_okay: bool
+@@ -1056,7 +1060,10 @@ class PathInfoDict(ParamTypeInfoDict):
+     allow_dash: bool
+ 
+ 
+-class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
++class Path(
++    ParamType[_PathT_co, str | bytes | os.PathLike[str] | os.PathLike[bytes]],
++    t.Generic[_PathT_co],
++):
+     """The ``Path`` type is similar to the :class:`File` type, but
+     returns the filename instead of an open file. Various checks can be
+     enabled to validate the type of file and permissions.
+@@ -1078,6 +1085,8 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     :param path_type: Convert the incoming path value to this type. If
+         ``None``, keep Python's default, which is ``str``. Useful to
+         convert to :class:`pathlib.Path`.
++    :param allowed_suffixes: If provided, require the complete path to
++        end with one of these case-sensitive suffixes.
+ 
+     .. versionchanged:: 8.5.1
+         Reveal the actual type of the value as converted from raw input.
+@@ -1102,6 +1111,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     executable: bool
+     resolve_path: bool
+     allow_dash: bool
++    allowed_suffixes: tuple[str, ...] | None
+     name: str
+ 
+     def __init__(
+@@ -1115,7 +1125,20 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        *,
++        allowed_suffixes: tuple[str, ...] | None = None,
+     ) -> None:
++        if allowed_suffixes is not None:
++            if not isinstance(allowed_suffixes, tuple) or any(
++                not isinstance(suffix, str) for suffix in allowed_suffixes
++            ):
++                raise TypeError("allowed_suffixes must be a tuple of strings or None")
++            if not allowed_suffixes or any(not suffix for suffix in allowed_suffixes):
++                raise ValueError(
++                    "allowed_suffixes must contain at least one non-empty string"
++                )
++
++        self.allowed_suffixes = allowed_suffixes
+         self.exists = exists
+         self.file_okay = file_okay
+         self.dir_okay = dir_okay
+@@ -1134,7 +1157,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+             self.name = _("path")
+ 
+     def to_info_dict(self) -> PathInfoDict:
+-        return {
++        info: PathInfoDict = {
+             "exists": self.exists,
+             "file_okay": self.file_okay,
+             "dir_okay": self.dir_okay,
+@@ -1143,8 +1166,13 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+             "allow_dash": self.allow_dash,
+             **super().to_info_dict(),
+         }
++        if self.allowed_suffixes is not None:
++            info["allowed_suffixes"] = self.allowed_suffixes
++        return info
+ 
+-    def coerce_path_result(self, value: str | os.PathLike[str]) -> _PathT_co:
++    def coerce_path_result(
++        self, value: str | bytes | os.PathLike[str] | os.PathLike[bytes]
++    ) -> _PathT_co:
+         path_type: type[t.Any] | None = self.type
+         rv: t.Any = value
+ 
+@@ -1158,9 +1186,20 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+ 
+         return t.cast("_PathT_co", rv)
+ 
++    def _check_suffix(
++        self,
++        value: str | bytes | os.PathLike[str] | os.PathLike[bytes],
++        param: Parameter | None,
++        ctx: Context | None,
++    ) -> None:
++        if self.allowed_suffixes is not None and not os.fsdecode(value).endswith(
++            self.allowed_suffixes
++        ):
++            self.fail("Path has an invalid suffix.", param, ctx)
++
+     def convert(
+         self,
+-        value: str | os.PathLike[str],
++        value: str | bytes | os.PathLike[str] | os.PathLike[bytes],
+         param: Parameter | None,
+         ctx: Context | None,
+     ) -> _PathT_co:
+@@ -1177,6 +1216,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                 st = os.stat(rv)
+             except OSError:
+                 if not self.exists:
++                    self._check_suffix(rv, param, ctx)
+                     return self.coerce_path_result(rv)
+                 self.fail(
+                     _("{name} {filename!r} does not exist.").format(
+@@ -1230,6 +1270,8 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+                     ctx,
+                 )
+ 
++            self._check_suffix(rv, param, ctx)
++
+         return self.coerce_path_result(rv)
+ 
+     def shell_complete(

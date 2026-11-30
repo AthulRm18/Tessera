@@ -36,7 +36,7 @@ AST Repo Map ─▶ Coverage Grid (Module × Axis × Partner)
           N1 Upstream Novelty (Click default branch)
                              │
                              ▼
-     G7 Independent Blind Solver + Fairness Audit (`G7_audit`)
+     G7 Independent Blind Solver + Inconclusive Guard / `G7_audit`
                              │
                              ▼
        5×5 Cross-Task Behavioural Distinctness Matrix
@@ -46,7 +46,8 @@ AST Repo Map ─▶ Coverage Grid (Module × Axis × Partner)
 
 ## 2. Pipeline Architecture & Config Isolation
 
-- **Zero hardcoded repo knowledge:** All repository specifics (`./target_repo`, base commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, test command, timeout `120s`, Docker image `tessera-click-hardened:cf19179`, behaviour axes, gate thresholds, budget limits) live exclusively in `config.yaml` / `configs/click.yaml`.
+- **Config-driven target with Track 1 defaults:** Target repo and thresholds come from `config.yaml` (`./target_repo`, base commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, test command, timeout `120s`, Docker image `tessera-click-hardened:cf19179`, behaviour axes, gate thresholds, budget limits); Click-specific prompts (`factory/planner.py`, `factory/generator.py`) and the Dockerfile template (`factory/packager.py`) are defaults for Track 1.
+- **Portable Harbor discovery (`factory/verify.py`, `factory/generator.py`):** Invokes `harbor` from `PATH` or optional `TESSERA_HARBOR_CMD` (e.g., `wsl harbor`), with a WSL2 fallback on Windows and no user-specific paths or fixed distro flags.
 - **Single LLM gateway (`factory/llm.py`):** Every LLM call goes through `call_llm(...)` with environment-variable model routing (`LLM_MODEL`, `LLM_SOLVER_MODEL`), SHA-256 disk caching (normalizing volatile durations, temp worktree paths, timestamps, ports, hex addresses, run IDs, and unordered sets), exponential backoff on `429`/timeouts, and token/cost accounting via `UsageLedger`.
 - **Isolated execution:** Every git test and patch evaluation runs inside a disposable git worktree created at `base_ref`, with container execution (`docker run --network none`) for pytest suites and Harbor runs.
 
@@ -75,7 +76,7 @@ Gates execute **cheapest-first, fail-fast**:
    - Rejects empty/`src/`-zero-executable-line diffs before invoking Docker.
    - Enforces portfolio shape requirements early.
    - Bans non-hermetic test patterns (`requests`/`socket`, `time.sleep`, `isatty`, `list(set(...))`).
-   - Runs feature tests natively/containerized on unmodified base (`>= 80%` must fail and `>= 5` `fail_to_pass` tests required; `< 50%` fails immediately with no repair to avoid wasting tokens on already-existing Click features).
+   - Runs feature tests natively/containerized on unmodified base (`>= 0.80` fail ratio and `>= 5` `fail_to_pass` tests required; `< 0.50` fails immediately with no repair to avoid wasting tokens on already-existing Click features).
 2. **G1 (Clean Apply & Syntax):** `git apply --check` + `py_compile`.
 3. **G5 (Traceability & Completeness Audit):** Every acceptance criterion (`AC1..ACn`) maps to tagged tests, zero orphan tests, all asserted error substrings/signatures appear in `instruction.md`, and zero solution leaks (`reference.patch` internals) appear in `instruction.md`.
 4. **G2 (Fail-to-Pass):** Organizer checks `(a)` baseline works, `(b)` feature tests pass on patched repo, `(c)` feature tests fail cleanly on base (assertion/attribute failures, never collection-time syntax/import errors). Only tests failing on base and passing on patched enter `fail_to_pass.json`.
@@ -86,35 +87,44 @@ Gates execute **cheapest-first, fail-fast**:
 9. **N1 (Upstream Novelty):** Fetches Click's live upstream default branch (`origin/HEAD`), verifies new symbols do not exist upstream, and confirms feature tests fail against upstream without the patch.
 10. **G7 Independent Solver & Fairness Audit (`G7_audit`):**
     - A separate stronger solver model (`gpt-6.1-sol`) receives **only** `instruction.md` and relevant base `src/` files (zero tests, zero patch) with a 2-attempt budget.
-    - When `reward < 1.0`, one structured Fairness Audit runs with verdict `(a) instruction_gap` (amends `instruction.md`, re-runs **all** gates + G7 once), `(b) overspecified_test` (relaxes unstated assertion, re-runs **all** gates + G7 once), or `(c) solver_error` (requires verbatim quotes from `instruction.md`, verified programmatically, accepting the task as `hard: solver 0.xx`).
-    - In Batch 2, `task_002` triggered `(b) overspecified_test` (test required literal phrase wording not mandated by AC8) and reached `1.0` after re-running all gates + solver; `task_012` triggered `(c) solver_error` (`gpt-6.1-sol` failed SEARCH/REPLACE synthesis twice against `instruction.md`) and passed verification with `oracle = 1.0` and `G6 = 8/8` (`100%`).
+    - **Inconclusive guard (post-Batch-2 pipeline fix):** A G7 result with an empty patch, a patch apply or `FIND`-block error, empty `failure_output`, or empty `attempts_log` is classified `inconclusive` (never `solver_error` or `hard`). `G7_audit` does not run; the pipeline retries the solver once and then rejects (or marks `solver inconclusive` per `solver_inconclusive_action`).
+    - When concrete test execution fails (`reward < 1.0`, non-inconclusive), `G7_audit` (`gpt-6.1-terra`) classifies `(a) instruction_gap` (amends `instruction.md`, re-runs **all** gates + G7 once), `(b) overspecified_test` (relaxes unstated assertion, re-runs **all** gates + G7 once), or `(c) solver_error` (requires verbatim quotes from `instruction.md`, verified programmatically, accepting the task as `hard: solver 0.xx`).
+    - **Batch 2 history & surgical edit (`task_012`):** In Batch 2, `task_002` triggered `(b) overspecified_test` and reached `1.0` after re-running all gates + solver. `task_012_types_option_inter` failed both G7 edit-synthesis attempts (`FIND block not matched verbatim`, empty patch, empty `attempts_log`, empty `failure_output`). Because Batch 2 predated the `inconclusive` pipeline fix, historical `validation_report.json` recorded `solver_error` / `hard: solver 0.00`. Post-run fairness audit also caught two tests asserting private helpers (`_effective_choices`, `_choice_availability_var`); **one surgical test edit after the fairness audit (`task_012`), logged in [MANUAL_STEPS.md](../MANUAL_STEPS.md)**, removed those private assertions while keeping all public checks. `task_012` is labeled **`solver inconclusive (patch application error; no tests were run against a solver patch)`** in [task.toml](../samples/task_012_types_option_inter/task.toml).
 
 ---
 
-## 5. Declared Models & Reused Open-Source Components
+## 5. Declared Models, Assistants & Reused Open-Source Components
 
-Full model pins are in `docs/MODELS.md` (`gpt-6.1-terra` for planner/generator/repair/audit; `gpt-6.1-sol` for blind G7 solving).
+Full declarations are in [docs/MODELS.md](MODELS.md) (`gpt-6.1-terra` for planner/generator/repair/`G7_audit`; `gpt-6.1-sol` for blind G7 solving; Antigravity IDE assistant `<USER TO CONFIRM>`; Claude `claude.ai` chat for planning/prompt drafting/review outside the pipeline).
 
 | Component | Version / Pin | License | Use in Tessera |
 |---|---|---|---|
-| **Harbor Framework** (`harbor`) | `0.25.0` | Apache-2.0 | Standardized task schema & `nop`/`oracle` Docker verifier |
+| **Harbor Framework (`harbor`)** | `0.25.0` | Apache-2.0 | Standardized task schema & `nop`/`oracle` Docker verifier |
 | **pallets/click** | `8.5.1` (`cf19179e8e2f`) | BSD-3-Clause | Target open-source repository for generated tasks |
-| **Python** | `3.11+` (`3.13` Win / `3.12` WSL2) | PSF | Runtime and AST inspection |
-| **Typer** | `>=0.9.0` (`0.29.2`) | MIT | CLI entry points (`tessera` / `tess`) |
-| **Pydantic** | `>=2.0.0` (`2.14.4`) | MIT | Typed configuration, schemas, and validation reports |
-| **Rich** | `>=13.0.0` (`15.0.0`) | MIT | Terminal progress and compact summary tables |
-| **PyYAML** | `>=6.0` (`6.0.4`) | MIT | Repo-agnostic `config.yaml` / `configs/click.yaml` loading |
+| **flit_core** | `3.12.0` | BSD-3-Clause | Pinned build backend inside task Dockerfiles (`pip install --no-build-isolation --no-deps -e .`) |
+| **uv** | CLI | Apache-2.0 / MIT | Locked environment and test execution (`uv sync --frozen --extra dev`) |
+| **git** | System | GPL-2.0 | Isolated worktrees, diff synthesis, upstream `N1` checks |
+| **Docker Engine & WSL2** | Docker `29.x`+ | Apache-2.0 | Hermetic container builds & cross-platform `--network none` verification |
+| **Python** | `>=3.11` | PSF | Runtime and AST inspection |
+| **Typer** | `>=0.9.0` | MIT | CLI entry points (`tessera` / `tess`) |
+| **Pydantic** | `>=2.0.0` | MIT | Typed configuration, schemas, and validation reports |
+| **Rich** | `>=13.0.0` | MIT | Terminal progress and compact summary tables |
+| **PyYAML** | `>=6.0` | MIT | `config.yaml` / `configs/click.yaml` loading |
 | **pytest** | `>=7.0.0` (`9.2.0` host / `9.0.2` img) | MIT | Unit tests and containerized feature/regression grading |
 | **openai** | `>=3.0.0` (`3.60.0`) | Apache-2.0 | OpenAI API SDK for GPT-6 models |
-| **google-genai** | `>=3.0.0` (`3.6.1`) | Apache-2.0 | Google GenAI SDK |
-| **Docker Engine & WSL2 Ubuntu** | Docker `29.x` | Apache-2.0 | Hermetic container builds & cross-platform verification |
+| **google-genai** | `>=1.0.0` | Apache-2.0 | Google GenAI SDK |
 
 ---
 
 ## 6. Summary Results & Honest Limitations
 
-- **Active Submission Batch (`2026-11-30__01-25-29`):** `12` candidates planned -> `5` accepted, `7` rejected (`41.7%` acceptance rate); `41/41` (`100.0%`) mutants killed across accepted tasks; `5/5` Harbor `nop=0.0` and `oracle=1.0`; `5/5` cross-task distinct (`distinct=True`); `4/5` G7 solved `1.0` + `1/5` verified `hard: solver 0.00`; total estimated LLM cost `$1.2745` (`523,237` tokens, `3066.51s`).
-- **Known limits (also in `docs/LIMITATIONS.md`):**
-  - Generator and G7 solver use distinct model IDs (`gpt-6.1-terra` vs `gpt-6.1-sol`) from the same vendor (`openai`).
-  - `task_002` yielded only 1 valid line mutant (`1/1`) in G6 because its patch addition was a single guard branch in `src/click/termui.py`.
-  - Cross-platform `--replay` cache normalization before raw `pytest` tail slicing was patched in `21835fe` *after* Batch 2 ran (verified by unit test `test_normalize_before_slicing_prevents_duration_shift`), so Batch 2's pre-fix cache hits `task_001` on WSL2 and misses at `task_002`'s audit slice (`2786cd969102` vs `5fef03768d83`).
+- **Active Submission Batch (`2026-11-30__01-25-29`):** `12` candidates planned -> `5` accepted, `7` rejected (`41.7%` acceptance rate).
+- **Post-audit mutation kill rate (`G6`):** **`39/41` (`95.12%` overall; `95.00%` mean across tasks: `9/9`, `1/1`, `11/11`, `12/12`, `6/8`)** (historical pre-audit Batch 2 `validation_report.json` recorded `41/41` = `100.0%` prior to the `task_012` surgical edit).
+- **Container & Novelty:** `5/5` Harbor `nop=0.0` and `oracle=1.0` (verified post-edit on all 5 samples); `5/5` upstream `N1` novel; `5/5` cross-task distinct (`distinct=True`).
+- **Blind Solver (`G7`):** `4/5` solved `1.0` (`task_001`, `task_002`, `task_006`, `task_007`); `1/5` (`task_012`) **`solver inconclusive (patch application error; no tests were run against a solver patch)`**.
+- **Tokens & Cost (`run_summary.json`):** `56` LLM calls (`1` cache hit), `523,237` tokens (`373,012` input + `150,225` output), estimated cost **`$1.2745`** (`$0.6917` across accepted tasks + planning/rejections), wall time `3,066.51s`.
+- **Known limits (full details in [docs/LIMITATIONS.md](LIMITATIONS.md)):**
+  - Generator, `G7_audit` (`gpt-6.1-terra`), and `G7_solver` (`gpt-6.1-sol`) share vendor `openai`.
+  - `task_002` has only `1` mutant (`1/1`) in `G6` due to its single guard branch addition.
+  - On `task_012`, after removing assertions on private symbols, 2 of 8 mutants survive, both on the no-active-scope fallback path (`M02_return_val_none`, `M03_return_val_none`); mutation rate `75%`, above the `70%` threshold.
+  - Offline replay of the first accepted task (`task_001_types_parameter_va`, `Cache hits: 6/6`) passes against `runs/cache_batch2` recorded at commit `3b45a54` (with `IMPLEMENTATION_SYSTEM_PROMPT` and `SOLVER_SYSTEM_PROMPT` restored to `3b45a54`); the pytest normalization-before-slicing fix (`21835fe`) is kept and unit-tested (`tests/test_llm.py`); a full 5-task offline replay was not re-proven.

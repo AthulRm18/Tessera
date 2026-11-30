@@ -75,9 +75,11 @@ def generate_task_toml(
     repository: str = "https://github.com/pallets/click",
     base_commit: str = "",
     license_name: str = "BSD-3-Clause",
+    difficulty_label: str = "",
 ) -> str:
     """Generate task.toml content matching Harbor 0.25.x schema_version 1.4."""
     desc = (description or title).replace('"', '\\"').replace("\n", " ").strip()
+    label = difficulty_label.replace('"', '\\"').replace("\n", " ").strip()
     task_name = task_id if "/" in task_id else f"tessera/{task_id}"
     lines = [
         f'schema_version = "{HARBOR_SCHEMA_VERSION}"',
@@ -96,6 +98,10 @@ def generate_task_toml(
         f'repository = "{repository}"',
         f'base_commit = "{base_commit}"',
         f'license = "{license_name}"',
+    ]
+    if label:
+        lines.append(f'difficulty_label = "{label}"')
+    lines.extend([
         "",
         "[verifier]",
         f"timeout_sec = {timeout_sec}",
@@ -107,11 +113,40 @@ def generate_task_toml(
         "[environment]",
         'network_mode = "public"',
         "build_timeout_sec = 600.0",
-    ]
+    ])
     if docker_image:
         lines.append(f'docker_image = "{docker_image}"')
 
     return "\n".join(lines) + "\n"
+
+
+def update_task_toml_difficulty_label(pkg_dir: str | Path, difficulty_label: str) -> None:
+    """Insert or update difficulty_label in an existing task.toml [metadata] table."""
+    toml_path = Path(pkg_dir) / "task.toml"
+    if not toml_path.exists() or not difficulty_label.strip():
+        return
+    clean = difficulty_label.replace('"', '\\"').replace("\n", " ").strip()
+    lines = toml_path.read_text(encoding="utf-8").splitlines()
+    out: list[str] = []
+    updated = False
+    in_metadata = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if in_metadata and not updated:
+                out.append(f'difficulty_label = "{clean}"')
+                updated = True
+            in_metadata = stripped == "[metadata]"
+            out.append(line)
+            continue
+        if in_metadata and stripped.startswith("difficulty_label"):
+            out.append(f'difficulty_label = "{clean}"')
+            updated = True
+            continue
+        out.append(line)
+    if in_metadata and not updated:
+        out.append(f'difficulty_label = "{clean}"')
+    toml_path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
 
 
 def generate_grade_py() -> str:
@@ -413,6 +448,7 @@ def package_task(
         repository=repository_url,
         base_commit=metadata.base_commit,
         license_name=license_name,
+        difficulty_label=metadata.difficulty_label,
     )
     with open(pkg_dir / "task.toml", "w", encoding="utf-8", newline="\n") as f:
         f.write(toml_content.replace("\r\n", "\n"))

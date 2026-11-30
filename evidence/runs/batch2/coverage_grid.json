@@ -1,0 +1,227 @@
+{
+  "plans": [
+    {
+      "plan_id": "task_001_types_parameter_va",
+      "module": "src/click/types.py",
+      "behaviour_axis": "parameter_validation_rules",
+      "interaction_partner": null,
+      "title": "Aliases for choice values",
+      "description": "Add an optional aliases keyword to Choice, mapping alternate string tokens to members of choices. Conversion accepts aliases using the same case sensitivity and context token normalization as canonical choices, and returns the canonical choice object. Reject aliases targeting values outside choices at construction. If normalization makes a token match different canonical choices, conversion fails with a parameter error. Help and shell completion continue to show canonical choices only.",
+      "target_symbols": [
+        "Choice"
+      ],
+      "quoted_excerpt": "    def __init__(self, choices, case_sensitive)",
+      "missing_behaviour": "Choice does not support alternate input tokens that convert to canonical choice objects.",
+      "proposed_symbols": [
+        "aliases"
+      ],
+      "require_multi_feature": false,
+      "disallow_single_kwarg": false
+    },
+    {
+      "plan_id": "task_002_termui_custom_param",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "custom_param_type",
+      "interaction_partner": "src/click/decorators.py",
+      "title": "Custom display formatting for prompt defaults",
+      "description": "Add an optional default_formatter keyword to prompt. When a default is displayed, call default_formatter with the resolved default value and use its returned string only for the displayed default. Returning an empty string displays an empty default; exceptions propagate. The original default remains unchanged for conversion and for the value returned when the user enters an empty response. The formatter is not called when show_default is false or no default is available. Omitting it preserves existing behavior. This lets commands using custom parameter types present readable defaults without changing their conversion rules.",
+      "target_symbols": [
+        "prompt"
+      ],
+      "quoted_excerpt": "    \"\"\"Prompts a user for input.  This is a convenience function that can",
+      "missing_behaviour": "Prompt does not support a separate callable for formatting a default's display without changing the default value used for conversion.",
+      "proposed_symbols": [
+        "default_formatter"
+      ],
+      "require_multi_feature": false,
+      "disallow_single_kwarg": false
+    },
+    {
+      "plan_id": "task_003_decorators_option_inter",
+      "module": "src/click/decorators.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/core.py",
+      "title": "Mutually exclusive option groups",
+      "description": "Add a mutually_exclusive_options decorator that declares groups of option parameter names on a command callback. After parameter processing but before callback invocation, reject an invocation if two or more members of a group came from the command line or environment, using a usage error that names the conflicting parameters. Values from defaults, default maps, and prompts do not count as explicit selections. Support multiple groups and reject unknown names or names referring to arguments when constructing the command. Eager help and version options retain their existing early-exit behavior. Implement declaration handling in decorators.py and source-aware enforcement in core.py.",
+      "target_symbols": [
+        "option",
+        "command"
+      ],
+      "quoted_excerpt": "    if cls is None:\n        cls = Option",
+      "missing_behaviour": "Commands cannot currently declare option groups whose explicit command-line and environment values are mutually exclusive.",
+      "proposed_symbols": [
+        "mutually_exclusive_options"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_004_core_help_formatt",
+      "module": "src/click/core.py",
+      "behaviour_axis": "help_formatting_behaviour",
+      "interaction_partner": "src/click/shell_completion.py",
+      "title": "Opt-in completion providers in command help",
+      "description": "When ctx.meta['show_completion_providers'] is true, Command.get_help appends a 'Shell completion' section listing all currently registered shell completion provider names in sorted order. When no providers are registered, the section says 'No completion providers registered.' Provider registration and replacement through shell_completion.add_completion_class must be reflected in subsequent help rendering. When the metadata key is absent or false, help remains unchanged.",
+      "target_symbols": [
+        "Command.get_help",
+        "Context.meta"
+      ],
+      "quoted_excerpt": "        formatter = ctx.make_formatter()\n        self.format_help(ctx, formatter)\n        return formatter.getvalue().rstrip(\"\\n\")",
+      "missing_behaviour": "Command help cannot currently display the registered shell completion providers.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_005_shell_completion_context_or_c",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/utils.py",
+      "title": "Context-aware completion response",
+      "description": "Add a `complete_context` instruction to `shell_complete` for consumers that need structured completion data. It uses the selected shell's existing argument parsing and completion logic, then emits one JSON object through `click.utils.echo`. The object contains `commands`, an ordered list of command names already resolved in the current chain, and `items`, an ordered list of objects with `value`, `type`, `help`, and `display` fields. Preserve each item's insertion value; for `file` and `dir` items, derive `display` with `click.utils.format_filename(value, shorten=False)`, and otherwise use the value as the display. An unresolved or empty chain produces an empty `commands` list. Existing completion instructions and shell-specific output remain unchanged.",
+      "target_symbols": [
+        "shell_complete",
+        "ShellComplete.get_completions",
+        "ShellComplete.complete"
+      ],
+      "quoted_excerpt": "        args, incomplete = self.get_completion_args()\n        completions = self.get_completions(args, incomplete)",
+      "missing_behaviour": "Completion does not currently provide a structured response containing both the resolved command chain and filesystem-safe display values alongside insertion values.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_006_utils_threshold_or",
+      "module": "src/click/utils.py",
+      "behaviour_axis": "threshold_or_limit",
+      "interaction_partner": "src/click/exceptions.py",
+      "title": "Scoped output budgets for CLI rendering",
+      "description": "Add a context manager that sets a cumulative output budget for echo calls within its scope. Count the length of each final payload after color handling and newline insertion: Unicode code points for text and bytes for binary output. If a call would exceed any active budget, write none of that call's payload, leave all budgets unchanged, and raise OutputLimitExceeded, a ClickException subclass. Successful writes count against every active nested budget. ClickException.show must render diagnostics without consuming or enforcing active budgets, so the limit error itself can always be reported. Budgets are local to the current execution context and are restored when their scopes exit.",
+      "target_symbols": [
+        "echo"
+      ],
+      "quoted_excerpt": "    \"\"\"Print a message and newline to stdout or a file. This should be",
+      "missing_behaviour": "Echo currently has no scoped cumulative output limit integrated with Click exception reporting.",
+      "proposed_symbols": [
+        "limit_output",
+        "OutputLimitExceeded"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_007_termui_context_or_c",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/core.py",
+      "title": "Scoped scripted answers for prompts",
+      "description": "Add Context.with_prompt_answers(answers), a context manager that supplies FIFO answer sequences keyed by the exact prompt text. Both prompt and confirm consume scripted answers before reading from the terminal, using their existing conversion, validation, confirmation, and abort behavior. Invalid answers consume an entry and retry with the next one. Child contexts inherit the active answer scope; nested scopes take precedence and restore the outer scope on exit. If no scripted answer is available, input falls back to the terminal. Scripted answers are not echoed, including for hidden prompts.",
+      "target_symbols": [
+        "prompt",
+        "confirm"
+      ],
+      "quoted_excerpt": "    \"\"\"Prompts for confirmation (yes/no question).",
+      "missing_behaviour": "Prompts and confirmations cannot currently consume scoped scripted answers shared across a command context and its children.",
+      "proposed_symbols": [
+        "Context.with_prompt_answers"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_008_globals_option_inter",
+      "module": "src/click/globals.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/types.py",
+      "title": "Ambient context fallback for choice matching",
+      "description": "When Choice.convert or Choice.shell_complete is called with ctx=None, use the current Click context for choice normalization if one is active. An explicitly supplied context always takes precedence. If no context is active, preserve existing behavior. Nested pushed contexts must use the innermost context, and popping it must restore the previous context's normalization behavior.",
+      "target_symbols": [
+        "get_current_context",
+        "push_context",
+        "pop_context"
+      ],
+      "quoted_excerpt": "    \"\"\"Pushes a new context to the current stack.\"\"\"",
+      "missing_behaviour": "Choice conversion and completion do not currently fall back to the active context when their ctx argument is None.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_009_shell_completion_option_inter",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/globals.py",
+      "title": "Suppress Already Used Single-Use Options in Completion",
+      "description": "When completing an option name, omit options already explicitly supplied on the command line for the command that owns them. Resolve option aliases to the same parameter, but continue suggesting repeatable options, including multiple-value and count options. Values supplied by defaults, environment variables, or prompts must not suppress an option. Apply this rule across shell completion and Click's command/context parameter-source handling, including nested commands; completing an option's value must remain unchanged.",
+      "target_symbols": [
+        "ShellComplete.get_completions",
+        "ShellComplete.complete"
+      ],
+      "quoted_excerpt": "        args, incomplete = self.get_completion_args()\n        completions = self.get_completions(args, incomplete)\n        return \"\\n\".join(self.format_completion(item) for item in completions)",
+      "missing_behaviour": "Completion does not currently suppress single-use options based on whether they were explicitly supplied in the owning command context.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_010_exceptions_option_inter",
+      "module": "src/click/exceptions.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/decorators.py",
+      "title": "Merge Multiple Option Values Across Sources",
+      "description": "Add an opt-in merge_sources keyword to option declarations for multiple=True options. Instead of selecting only the highest-priority source, collect values from the command line, environment variable, and default, in that order, preserving each source's internal order. Convert each value using the existing option type; if conversion fails, include the failing source name in the BadParameter message. Report the highest-priority contributing source through the existing parameter-source API. With merge_sources omitted, retain existing precedence and error formatting. Tests should cover combined sources, absent sources, conversion failures from each source, and unchanged default behavior.",
+      "target_symbols": [
+        "BadParameter"
+      ],
+      "quoted_excerpt": "class BadParameter(UsageError):",
+      "missing_behaviour": "Multiple-value options cannot currently combine values from several parameter sources while identifying the source of a conversion failure.",
+      "proposed_symbols": [
+        "merge_sources"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_011_core_option_inter",
+      "module": "src/click/core.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/types.py",
+      "title": "Inherit Parsed Option Values with Source Tracking",
+      "description": "Add Context.inherit_parameter(target, source, /) for use after parsing, including from a command callback. If the target's parameter source is DEFAULT and the source's parameter source is not DEFAULT, convert the source's parsed value using the target option's type and replace the target value in ctx.params. This includes validating values against Choice options in src/click/types.py. Mark the target's source as DERIVED. Otherwise, leave the target unchanged. Support only declared, single-value options; reject unknown names and unsupported parameter shapes with ValueError. Conversion failures leave both the target value and its source unchanged. Do not rerun parameter callbacks.",
+      "target_symbols": [
+        "Context",
+        "Context.get_parameter_source",
+        "Context.set_parameter_source"
+      ],
+      "quoted_excerpt": "        return self._parameter_source.get(name)",
+      "missing_behaviour": "A context cannot currently inherit a parsed option value into another option while converting it with the target type and recording that it was derived.",
+      "proposed_symbols": [
+        "Context.inherit_parameter",
+        "ParameterSource.DERIVED"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    },
+    {
+      "plan_id": "task_012_types_option_inter",
+      "module": "src/click/types.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/globals.py",
+      "title": "Scoped Choice Availability",
+      "description": "Add a choice_availability context manager in click.globals that temporarily restricts a specific Choice instance to a subset of its original choices. While the scope is active, Choice conversion, metavar generation, and shell completion must all use the restricted set. Nested scopes for the same instance intersect their allowed sets; exiting a scope restores the previous set, including when an exception is raised. Scopes are isolated across concurrent execution contexts and do not affect other Choice instances. Reject scope entries that name values outside the original choices.",
+      "target_symbols": [
+        "Choice",
+        "Choice.convert",
+        "Choice.shell_complete"
+      ],
+      "quoted_excerpt": "    \"\"\"The choice type allows a value to be checked against a fixed set",
+      "missing_behaviour": "Choice values cannot currently be temporarily restricted by an execution-context scope that consistently affects conversion, metavar generation, and completion.",
+      "proposed_symbols": [
+        "choice_availability"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true
+    }
+  ],
+  "created_at": "2026-11-30T02:08:16.832271"
+}

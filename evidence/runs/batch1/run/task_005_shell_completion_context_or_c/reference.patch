@@ -1,0 +1,109 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..f136d52 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -298,6 +298,9 @@ class ShellComplete:
+     be provided by subclasses.
+     """
+ 
++    unique_chain_commands: t.ClassVar[bool] = False
++    """Omit previously invoked commands from chained group suggestions."""
++
+     cli: Command
+     ctx_args: cabc.MutableMapping[str, t.Any]
+     prog_name: str
+@@ -360,9 +363,74 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
++        chain_commands: dict[Context, set[str]] | None = (
++            {} if self.unique_chain_commands else None
++        )
++        ctx = _resolve_context(
++            self.cli, self.ctx_args, self.prog_name, args, chain_commands
++        )
+         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++
++        if (
++            chain_commands is None
++            or not isinstance(obj, Command)
++            or _start_of_option(ctx, incomplete)
++        ):
++            return obj.shell_complete(ctx, incomplete)
++
++        if isinstance(obj, Group) and obj.chain:
++            invoked = chain_commands.get(ctx, set())
++            return [
++                item
++                for item in obj.shell_complete(ctx, incomplete)
++                if item.value not in invoked
++            ]
++
++        parent = ctx.parent
++
++        if (
++            parent is None
++            or not isinstance(parent.command, Group)
++            or not parent.command.chain
++            or parent not in chain_commands
++        ):
++            return obj.shell_complete(ctx, incomplete)
++
++        # Command.shell_complete obtains chained suggestions from its parent.
++        # Filter the parent's command names rather than the child's final
++        # results, which may include custom, non-command completions.
++        import copy
++
++        group = parent.command
++        proxy = copy.copy(group)
++        invoked = chain_commands[parent]
++
++        def list_commands(group_ctx: Context) -> list[str]:
++            return [
++                name for name in group.list_commands(group_ctx) if name not in invoked
++            ]
++
++        def complete_group(
++            group_ctx: Context, value: str
++        ) -> list[CompletionItem[str]]:
++            parent.command = group
++            try:
++                items = group.shell_complete(group_ctx, value)
++            finally:
++                parent.command = proxy
++
++            if _start_of_option(group_ctx, value):
++                return items
++
++            return [item for item in items if item.value not in invoked]
++
++        proxy.list_commands = list_commands  # type: ignore[method-assign]
++        proxy.shell_complete = complete_group  # type: ignore[method-assign]
++        parent.command = proxy
++        try:
++            return obj.shell_complete(ctx, incomplete)
++        finally:
++            parent.command = group
+ 
+     def format_completion(self, item: CompletionItem[str]) -> str:
+         """Format a completion item into the form recognized by the
+@@ -693,6 +761,7 @@ def _resolve_context(
+     ctx_args: cabc.MutableMapping[str, t.Any],
+     prog_name: str,
+     args: list[str],
++    chain_commands: dict[Context, set[str]] | None = None,
+ ) -> Context:
+     """Produce the context hierarchy starting with the command and
+     traversing the complete arguments. This only follows the commands,
+@@ -730,6 +799,9 @@ def _resolve_context(
+                         if cmd is None:
+                             return ctx
+ 
++                        if chain_commands is not None and name is not None:
++                            chain_commands.setdefault(ctx, set()).add(name)
++
+                         with cmd.make_context(
+                             name,
+                             args,

@@ -1,0 +1,108 @@
+{
+  "run_id": "2026-11-30__00-24-41",
+  "replay": false,
+  "repo": "./target_repo",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "n_targeted": 5,
+  "accepted": 5,
+  "rejected": 0,
+  "accepted_tasks": [
+    "task_001_types_parameter_va",
+    "task_002_termui_custom_param",
+    "task_003_decorators_option_inter",
+    "task_004_core_help_formatt",
+    "task_005_shell_completion_context_or_c"
+  ],
+  "rejected_tasks": [],
+  "rejected_reasons": {},
+  "coverage_table": [
+    {
+      "task_id": "task_001_types_parameter_va",
+      "module": "src/click/types.py",
+      "behaviour_axis": "parameter_validation_rules",
+      "interaction_partner": null,
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_002_termui_custom_param",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "custom_param_type",
+      "interaction_partner": "src/click/decorators.py",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_003_decorators_option_inter",
+      "module": "src/click/decorators.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/core.py",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_004_core_help_formatt",
+      "module": "src/click/core.py",
+      "behaviour_axis": "help_formatting_behaviour",
+      "interaction_partner": "src/click/shell_completion.py",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_005_shell_completion_context_or_c",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/utils.py",
+      "accepted": true,
+      "status": "ACCEPTED"
+    }
+  ],
+  "distinctness": {
+    "checked": true,
+    "distinct": true,
+    "matrix": {
+      "task_001_types_parameter_va": {
+        "task_001_types_parameter_va": true,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": false,
+        "task_004_core_help_formatt": false,
+        "task_005_shell_completion_context_or_c": false
+      },
+      "task_002_termui_custom_param": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": true,
+        "task_003_decorators_option_inter": false,
+        "task_004_core_help_formatt": false,
+        "task_005_shell_completion_context_or_c": false
+      },
+      "task_003_decorators_option_inter": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": true,
+        "task_004_core_help_formatt": false,
+        "task_005_shell_completion_context_or_c": false
+      },
+      "task_004_core_help_formatt": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": false,
+        "task_004_core_help_formatt": true,
+        "task_005_shell_completion_context_or_c": false
+      },
+      "task_005_shell_completion_context_or_c": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": false,
+        "task_004_core_help_formatt": false,
+        "task_005_shell_completion_context_or_c": true
+      }
+    }
+  },
+  "wall_time_s": 1609.79,
+  "total_calls": 30,
+  "cache_hits": 17,
+  "total_input_tokens": 226903,
+  "total_output_tokens": 83699,
+  "total_tokens": 310602,
+  "estimated_cost_usd": 0.431423
+}

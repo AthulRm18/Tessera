@@ -1,0 +1,10 @@
+[
+  "tests/feature/test_unique_chain_completion.py::test_default_policy_and_inheritance",
+  "tests/feature/test_unique_chain_completion.py::test_multiple_invocations_prefixes_order_and_metadata",
+  "tests/feature/test_unique_chain_completion.py::test_parsing_distinguishes_values_from_invocations",
+  "tests/feature/test_unique_chain_completion.py::test_group_contexts_and_non_chained_groups",
+  "tests/feature/test_unique_chain_completion.py::test_parameter_and_custom_completions_are_not_filtered",
+  "tests/feature/test_unique_chain_completion.py::test_normalized_names_aliases_and_option_syntax",
+  "tests/feature/test_unique_chain_completion.py::test_no_invocation_callbacks_and_completion_errors_propagate",
+  "tests/feature/test_unique_chain_completion.py::test_enabled_completion_does_not_change_normal_chain_execution"
+]

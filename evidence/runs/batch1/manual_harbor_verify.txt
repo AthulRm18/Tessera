@@ -1,0 +1,10 @@
+﻿C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_001_types_parameter_va_nop\2026-11-29__19-39-28\task_001_types_parameter_va__X9VLdUQ\verifier\reward.txt = 0.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_001_types_parameter_va_oracle\2026-11-29__19-40-12\task_001_types_parameter_va__uMy3ExG\verifier\reward.txt = 1.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_002_termui_custom_param_nop\2026-11-29__19-40-58\task_002_termui_custom_param__g9jej5n\verifier\reward.txt = 0.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_002_termui_custom_param_oracle\2026-11-29__19-41-49\task_002_termui_custom_param__HQvJnC4\verifier\reward.txt = 1.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_003_decorators_option_inter_nop\2026-11-29__19-42-36\task_003_decorators_option_inter__MxXTkxH\verifier\reward.txt = 0.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_003_decorators_option_inter_oracle\2026-11-29__19-43-27\task_003_decorators_option_inter__Fr4C5fM\verifier\reward.txt = 1.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_004_core_help_formatt_nop\2026-11-29__19-44-21\task_004_core_help_formatt__Ufu62dZ\verifier\reward.txt = 0.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_004_core_help_formatt_oracle\2026-11-29__19-45-08\task_004_core_help_formatt__aadCfbo\verifier\reward.txt = 1.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_005_shell_completion_context_or_c_nop\2026-11-29__19-45-59\task_005_shell_completion_contex__67YNj2d\verifier\reward.txt = 0.0
+C:\Users\ATHUL\Downloads\Tessera\jobs\batch1_manual_verify\task_005_shell_completion_context_or_c_oracle\2026-11-29__19-46-50\task_005_shell_completion_contex__D9KMPby\verifier\reward.txt = 1.0

@@ -1,0 +1,57 @@
+{
+  "task_id": "task_002_termui_custom_param",
+  "title": "Custom display formatting for prompt defaults",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/termui.py",
+  "behaviour_axis": "custom_param_type",
+  "interaction_partner": null,
+  "behaviour_signature": "Add an optional default_formatter keyword to prompt. When a default is displayed, call default_formatter with the resolved default value and",
+  "interface": [
+    "click.termui.prompt",
+    "click.prompt"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`prompt` accepts a keyword-only `default_formatter` argument. Omitting it preserves existing behavior."
+    },
+    {
+      "id": "AC2",
+      "text": "When `show_default` is `True` and `default` is not `None`, `prompt` calls the formatter once with the original default object before reading input. Its returned string replaces the normal default preview. An empty returned string displays an empty preview."
+    },
+    {
+      "id": "AC3",
+      "text": "The formatter is not called when `show_default` is false, when `default` is `None`, or when `show_default` is a string. A string `show_default` retains its existing precedence and display behavior."
+    },
+    {
+      "id": "AC4",
+      "text": "Formatting does not replace or modify the default used by `prompt`. An empty response supplies the original default to the existing conversion path; the return value remains the conversion result. Non-empty input follows the existing conversion path."
+    },
+    {
+      "id": "AC5",
+      "text": "Exceptions raised by the formatter propagate unchanged, before input is read. They are not treated as input conversion errors."
+    },
+    {
+      "id": "AC6",
+      "text": "Retries and confirmation prompts retain their existing behavior and do not cause additional formatter calls."
+    },
+    {
+      "id": "AC7",
+      "text": "Cover the behavior with tests, including a decorated command using a custom parameter type, a non-string default, an empty formatted string, suppressed previews, formatter exceptions, and conversion of an empty response."
+    },
+    {
+      "id": "AC8",
+      "text": "Document the new parameter and its display-only behavior."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "actual_files_changed": [
+    "src/click/termui.py"
+  ],
+  "task_shape": "single_kwarg_validation",
+  "changes_multi_feature_or_module": false,
+  "difficulty_label": "",
+  "created_at": "2026-11-30T01:37:42.469261"
+}

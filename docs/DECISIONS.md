@@ -130,3 +130,9 @@ Context: Unconstrained runs skewed toward "add one keyword parameter with valida
 Decision: Classify shapes from actual `reference.patch` `src/` files and hunks; enforce `<= 2` single-kwarg tasks and `>= 3` multi-feature/module tasks across the accepted 5; add cross-run package overwrite/delete guards; normalize durations, temp paths, ports, timestamps, and unordered sets before hashing or slicing prompts.
 Alternatives: Manual filtering after generation.
 Consequences: Fully automated portfolio diversity (`task_006`, `task_007`, `task_012` span 2–3 `src/` modules each) and zero risk of clobbering prior runs.
+
+### D-021 · Inconclusive G7 guard, portable Harbor resolution, curated evidence & judge UX · 2026-11-30
+Context: Post-run audit found (1) two assertions on private `_effective_choices` / `_choice_availability_var` internals in `task_012` (masked because `G7_solver` failed edit synthesis twice and was marked `hard: solver 0.00` by `G7_audit`), (2) hardcoded local `harbor` path / `wsl -d Ubuntu`, and (3) fresh clones lacked local `runs/` cache for `tessera report` and `$0` `--replay`.
+Decision: Remove those private assertions in `task_012` (`6/8` = `75%` mutation kill rate, logged in `MANUAL_STEPS.md`); add `classify_g7_inconclusive` (retry once, skip audit, never label `solver_error` or `hard`); resolve `harbor` from `PATH` or `TESSERA_HARBOR_CMD`; commit curated `evidence/` plus the 6 non-secret `task_001` replay cache files (`41.5 KB`); make `tessera doctor`, `tessera verify samples/`, and `tessera report` work cleanly out-of-the-box at `$0`.
+Alternatives: Leave `evidence/` and `--replay` cache untracked, or weaken `task_012` / overfit new tests to chase `M02`/`M03` fallback mutants.
+Consequences: Any judge can run `doctor`, `pytest`, `verify samples/`, `report`, and `tessera run -n 1 --replay` on a clean clone at `$0` with zero `.env` setup.

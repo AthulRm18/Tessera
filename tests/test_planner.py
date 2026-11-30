@@ -18,7 +18,7 @@ def test_select_source_modules_filters_tests():
     assert sources[0].path == "jwt/api_jwt.py"
 
 
-def test_build_coverage_grid_uniqueness_and_count(monkeypatch):
+def test_build_coverage_grid_uniqueness_and_count(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     monkeypatch.setenv("LLM_MOCK_RESPONSE", '{"title": "Test Title", "description": "Test Desc", "target_symbols": ["encode"]}')
 
@@ -27,6 +27,7 @@ def test_build_coverage_grid_uniqueness_and_count(monkeypatch):
         FileSymbols(path="jwt/api_jws.py", classes=["PyJWS"], functions=["sign"]),
     ]
     cfg = FactoryConfig()
+    cfg.output.cache_dir = str(tmp_path / "cache")
     grid = build_coverage_grid(symbols, cfg, n_tasks=4)
 
     assert len(grid.plans) == 4

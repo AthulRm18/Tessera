@@ -1,0 +1,18 @@
+{
+  "reward": 0.0,
+  "fail_to_pass_passed": 0,
+  "fail_to_pass_total": 8,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_unique_chain_completion.py::test_default_policy_and_inheritance": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_multiple_invocations_prefixes_order_and_metadata": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_parsing_distinguishes_values_from_invocations": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_group_contexts_and_non_chained_groups": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_parameter_and_custom_completions_are_not_filtered": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_normalized_names_aliases_and_option_syntax": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_no_invocation_callbacks_and_completion_errors_propagate": "failed",
+    "tests/feature/test_unique_chain_completion.py::test_enabled_completion_does_not_change_normal_chain_execution": "failed"
+  }
+}

@@ -1,7 +1,7 @@
 # config.yaml — Default active repo configuration (synced to configs/click.yaml)
 #
-# ALL repo-specific details live here. Pipeline code never hardcodes repo names,
-# paths, languages, or assumptions. Swapping repos = edit this file + rerun.
+# Target repo and thresholds come from config; click-specific prompts and a
+# Dockerfile template are defaults for Track 1.
 # Official Starter: pallets/click (tag 8.5.1, BSD-3-Clause)
 
 repo:

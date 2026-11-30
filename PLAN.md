@@ -42,17 +42,17 @@
 
 ### Milestone 3 — Gates G5–G7, Upstream Novelty & 5 Accepted Tasks
 - [x] G5 Traceability check (every AC tested; interface symbols & error strings verified)
-- [x] G6 Scoped mutation check on patch lines (100% kill rate across all 5 Batch 2 tasks)
-- [x] G7 Independent solver + G7 Fairness Audit (`instruction_gap` / `overspecified_test` / `solver_error`)
+- [x] G6 Scoped mutation check on patch lines (`39/41` = `95.1%` overall / `95.0%` mean post-audit; `41/41` pre-edit)
+- [x] G7 Independent solver + G7 Fairness Audit + post-Batch-2 `inconclusive` guard
 - [x] Upstream-novelty gate (`N1`): run tests against Click default branch without patch
 - [x] Behavioural distinctness matrix: verified 5×5 cross-test non-overlap (`diagonal = True`)
 - [x] Generated 12 candidates yielding 5 fully validated accepted tasks (`2026-11-30__01-25-29`)
 
 ### Milestone 4 — Packaging, Evidence & Clean-Room Verify
 - [x] Generate Harbor 0.25.x packages with `fail_to_pass.json` and `pass_to_pass.json`
-- [x] Official container verification: `nop` 0.0, `oracle` 1.0 on all 5 packages (`tessera verify` + manual Harbor runs)
-- [x] Gather evidence logs, mutation reports, ledger summaries into `runs/` and `evidence/`
-- [x] Clean-clone WSL2 Ubuntu verification & unit tests (`65 passed`)
+- [x] Official container verification: `nop` 0.0, `oracle` 1.0 on all 5 packages (`tessera verify samples/`)
+- [x] Gather curated evidence (`244` files including `evidence/runs/`, `harbor/`, `rejected/`, `demo_cache_task001/`)
+- [x] Clean-clone WSL2 Ubuntu verification & unit tests (`71 passed`)
 
 ### Milestone 5 — Documentation, Video, Deck & Submission
 - [x] Technical explanation (`docs/TECHNICAL_EXPLANATION.md`) and validation report (`docs/VALIDATION.md`)

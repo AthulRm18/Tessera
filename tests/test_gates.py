@@ -205,3 +205,20 @@ class TestG4:
         assert result.passed, f"G4 should pass for deterministic tests; evidence: {result.evidence}"
         assert result.flaky_tests == [], "No flaky tests expected"
         assert result.runs == 3
+
+
+def test_docker_pytest_disables_bytecode_and_cacheprovider(monkeypatch, tmp_path: Path) -> None:
+    import subprocess
+    from factory.gates import _run_docker_pytest
+
+    seen_cmd: list[str] = []
+
+    def _fake_run(cmd, **_kwargs):
+        seen_cmd.extend(cmd)
+        return type("P", (), {"returncode": 0, "stdout": "1 passed in 0.1s", "stderr": ""})()
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    rc, _, _ = _run_docker_pytest(tmp_path, "tessera-click-hardened:cf19179", "pytest -q", 30)
+    assert rc == 0
+    assert "PYTHONDONTWRITEBYTECODE=1" in seen_cmd
+    assert "PYTEST_ADDOPTS=-p no:cacheprovider" in seen_cmd

@@ -1,45 +1,50 @@
-# DEMO.md — 5-minute live demo
+# DEMO.md — 5-minute walkthrough
 
-Judging weight: 15% impact and communication, plus the demo must "generate and validate a package live". Rehearse this twice. Keep terminal font large.
+Judging weight: 15% impact and communication. Rehearse this twice and keep terminal font large.
 
 ## Pre-demo checklist
-- [ ] Fresh terminal, venv active, `.env` loaded, network checked
-- [ ] `factory profile` already run; baseline green
-- [ ] Warm LLM cache for the demo plan (`factory demo --replay` works as backup)
-- [ ] Sample packages and report open in a second window
-- [ ] Battery, charger, screen sharing tested
+- [ ] Fresh terminal, `target_repo` checked out at `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, `OPENAI_API_KEY` empty for `$0` replay/verify steps (or `.env` loaded only if running live)
+- [ ] `uv run tessera doctor` passes (Docker image `tessera-click-hardened:cf19179`, Harbor `0.25.0`, git, Python `3.11+`)
+- [ ] Sample packages (`samples/task_*`) and [MANUAL_STEPS.md](../MANUAL_STEPS.md) ready to show
 
 ## Script
+
 **0:00 – 0:30 · The problem.**
-"AI labs need coding tasks that are solvable and reliably testable. Generating a description is easy. Proving the task is valid is the hard part. We built a pipeline that generates tasks and only accepts those that pass automated proof."
+"AI labs need coding tasks that are solvable and reliably testable. Generating code with an AI is easy; proving the task is novel, deterministic, regression-safe, and passes in a clean container is the hard part. Tessera pairs an LLM proposal loop with deterministic proof gates."
 
-**0:30 – 1:00 · Show the repo and the pipeline diagram** (one slide or `ARCHITECTURE.md` diagram). Name the gates in one sentence.
+**0:30 – 1:15 · Architecture & gates.**
+Show [docs/ARCHITECTURE.md](ARCHITECTURE.md). Highlight:
+- `target_repo` stays clean; every evaluation runs in isolated `git worktree`s + `--network none` Docker.
+- Cheapest-first order: `Precheck_*` -> `G1` -> `G5` -> `G2` -> `G3` (`2,434` baseline tests) -> `G4` -> `G6` scoped container mutation -> `Harbor_official` (`nop=0.0`, `oracle=1.0`) -> `N1` upstream novelty -> `G7_solver` + inconclusive guard / `G7_audit` -> `5×5` distinctness matrix.
 
-**1:00 – 3:30 · Live run.** `factory demo`
-Narrate each stage as it prints:
-- plan: which module and behaviour axis was chosen and why it differs from earlier tasks
-- generate: requirements, reference patch, tests
-- G2: tests fail on base, pass with reference
-- G3/G4: no regressions, deterministic
-- G6: mutation result, say the kill rate out loud
-- G7: independent solver result
-If a task is rejected live, say why. That demonstrates the gates are real.
+**1:15 – 3:00 · Offline replay of a real earlier run (`$0`).**
+State explicitly on camera: **"This is an offline replay of the first accepted task (`task_001_types_parameter_va`) from a real earlier run (`2026-11-30__01-25-29` at commit `3b45a54`) using the committed cache under `evidence/demo_cache_task001/` into a fresh output directory with an empty `OPENAI_API_KEY` (`Cache hits: 6/6`); we do not rely on a full 5-task replay."**
 
-**3:30 – 4:15 · Show evidence.** Open the package folder and `validation_report.json`. Show the distinctness matrix and the `factory report` numbers (real totals: planned, accepted, mean kill rate, solver pass rate).
+```bash
+OPENAI_API_KEY="" uv run tessera run -n 1 --replay -o jobs/demo_replay
+```
 
-**4:15 – 4:45 · Clean-room verify.** `factory verify packages/<id>` on a fresh checkout.
+Narrate the printed stages as they run:
+- Baseline verification (`2,434` Click tests green) + AST repo map
+- `task_001_types_parameter_va`: `Prechecks` -> `G1` -> `G5` -> `G2` -> `G3` -> `G4` -> `G6` (`9/9` = `100%`) -> `Harbor_official` (`nop=0.0`, `oracle=1.0`) -> `N1` -> `G7_solver` (`1.0`, 2 attempts)
+- Outputs written cleanly into `jobs/demo_replay/` without touching `samples/` or `packages/`.
 
-**4:45 – 5:00 · Impact and honesty.** "Solver pass rates give a difficulty signal for evaluating coding AIs. Limits: equivalent mutants and shared LLM blind spots. All in `LIMITATIONS.md`."
+**3:00 – 4:15 · Real Batch 2 evidence & rejections.**
+Run or display [docs/VALIDATION.md](VALIDATION.md) / `runs/click/2026-11-30__01-25-29/run_summary.json`:
+- `12` candidates planned -> `5` accepted, `7` auto-rejected (`41.7%` acceptance rate), showing the gates filter real bad candidates (`Precheck_patch`, `Precheck_base_ratio`, `Precheck_shape`, `G2`).
+- Recomputed Batch 2 metrics: `5/5` Harbor `nop=0.0` / `oracle=1.0`, `39/41` (`95.1%` overall / `95.0%` mean) mutants caught post-audit (`9/9`, `1/1`, `11/11`, `12/12`, `6/8`), `5/5` distinct (`0` overlaps), `4/5` G7 solved `1.0` + `1/5` (`task_012`) `solver inconclusive (patch application error; no tests were run against a solver patch)`, total estimated cost `$1.2745` (`523,237` tokens).
 
-## Backup plan
-1. Network fails: `factory demo --replay` (state clearly it is a replay of a real earlier run).
-2. Live run stalls past 3 minutes: stop, show the last real run's package and report.
-3. Never fake output.
+**4:15 – 4:45 · Clean-room Harbor verification.**
+```bash
+uv run tessera verify samples/task_001_types_parameter_va
+```
+Show `nop` reward `0.0` and `oracle` reward `1.0` from `jobs/verify_task_001_types_parameter_va_*/**/reward.txt`.
 
-## Likely questions (prepare answers from real data)
-- How do you know tests aren't trivially passing? (G2 failure types, mutation kill rate)
-- How are tasks different from each other? (behavioural matrix, coverage)
-- Does it work beyond this repo? (config-only repo specifics; fixture repo result)
-- What did you fix manually? (`MANUAL_STEPS.md`)
-- What does it cost per task? (usage ledger)
-- What would you do next? (`LIMITATIONS.md` future work)
+**4:45 – 5:00 · Honesty & limits.**
+Point directly to [MANUAL_STEPS.md](../MANUAL_STEPS.md) (one surgical test edit on `task_012` after the fairness audit, leaving 2 fallback-path survivors `6/8 = 75%` and solver status inconclusive) and [docs/LIMITATIONS.md](LIMITATIONS.md) (shared OpenAI vendor, `task_002` `1/1` mutant, offline replay scoped to `task_001`).
+
+## Likely judge questions
+- How do you know tests aren't trivially passing? (`G2` failure-type checks + `G6` container mutation `39/41`)
+- How do you prove 5 tasks aren't duplicates? (`5×5` cross-patch distinctness matrix + `>= 3` multi-module/feature quota)
+- What happens if a solver crashes before pytest runs? (Post-Batch-2 `classify_g7_inconclusive` retries once and skips audit; never marks `solver_error` or `hard`)
+- What did you change manually? ([MANUAL_STEPS.md](../MANUAL_STEPS.md))

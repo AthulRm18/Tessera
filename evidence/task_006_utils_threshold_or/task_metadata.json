@@ -1,0 +1,69 @@
+{
+  "task_id": "task_006_utils_threshold_or",
+  "title": "Scoped output budgets for CLI rendering",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/utils.py",
+  "behaviour_axis": "threshold_or_limit",
+  "interaction_partner": "src/click/__init__.py",
+  "behaviour_signature": "Add a context manager that sets a cumulative output budget for echo calls within its scope. Count the length of each final payload after col",
+  "interface": [
+    "click.utils.echo",
+    "click.echo",
+    "click.utils.output_budget",
+    "click.output_budget",
+    "click.exceptions.OutputLimitExceeded",
+    "click.OutputLimitExceeded",
+    "click.exceptions.ClickException.show",
+    "click.ClickException.show"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "A budget scope starts with its specified allowance and is removed on normal or exceptional exit. Leaving an inner scope preserves the enclosing scope’s remaining allowance."
+    },
+    {
+      "id": "AC2",
+      "text": "Each `echo` call counts its final payload after existing message conversion, newline insertion, and applicable ANSI color handling. Count Unicode code points for text and bytes for binary payloads, regardless of the destination’s encoding."
+    },
+    {
+      "id": "AC3",
+      "text": "A successful call counts against every active budget, including when it writes to an explicit file, stdout, or stderr. A payload exactly equal to the remaining allowance is permitted. An empty payload consumes nothing."
+    },
+    {
+      "id": "AC4",
+      "text": "If a payload would exceed any active budget, the call raises `OutputLimitExceeded` without writing or flushing that call’s payload and without changing any active allowance. A later call that fits can still succeed."
+    },
+    {
+      "id": "AC5",
+      "text": "Existing `echo` behavior is retained outside budget scopes. If no default stream is available and `echo` returns without output, no budget is consumed. If conversion, writing, or flushing raises another exception, all allowances remain unchanged; already performed stream side effects need not be reversed."
+    },
+    {
+      "id": "AC6",
+      "text": "The base `ClickException.show` implementation neither enforces nor consumes active budgets. It retains its existing diagnostic formatting, stream selection, and error behavior. This includes reporting `OutputLimitExceeded` while a budget is exhausted."
+    },
+    {
+      "id": "AC7",
+      "text": "Budgets are local to the execution context. A copied context, including a newly created asynchronous task’s context, starts with the active budgets and remaining allowances of its source at the time of copying; subsequent consumption and scope changes in either context do not affect the other. A new thread without explicit context propagation starts without active budgets."
+    },
+    {
+      "id": "AC8",
+      "text": "Add tests covering nested limits, exact boundaries, rejected calls followed by successful calls, text and binary payloads, newline and color handling, multiple destinations, exception diagnostics, scope restoration, and execution-context isolation."
+    },
+    {
+      "id": "AC9",
+      "text": "The entire existing repository test suite must continue to pass without regression."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "actual_files_changed": [
+    "src/click/__init__.py",
+    "src/click/exceptions.py",
+    "src/click/utils.py"
+  ],
+  "task_shape": "multi_feature_or_module",
+  "changes_multi_feature_or_module": true,
+  "difficulty_label": "",
+  "created_at": "2026-11-30T01:51:05.809214"
+}

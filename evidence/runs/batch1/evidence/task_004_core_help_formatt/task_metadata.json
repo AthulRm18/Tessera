@@ -1,0 +1,48 @@
+{
+  "task_id": "task_004_core_help_formatt",
+  "title": "Group options in command help",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/core.py",
+  "behaviour_axis": "help_formatting_behaviour",
+  "interaction_partner": "src/click/shell_completion.py",
+  "behaviour_signature": "Add a help_option_groups keyword to Command. It accepts an ordered mapping of section headings to lists of option parameter names. When set,",
+  "interface": [
+    "Command.__init__",
+    "Command.format_options",
+    "Command.format_help"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "When `help_option_groups` is `None`, command help formatting remains unchanged."
+    },
+    {
+      "id": "AC2",
+      "text": "When it is set, help renders nonempty named sections in mapping order. Within each section, options appear in the order of their parameter names in the corresponding list."
+    },
+    {
+      "id": "AC3",
+      "text": "After the named sections, help renders a default Options section for unlisted visible options, in their normal order. This includes the generated help option when it is present and unlisted. Omit any section that has no help rows."
+    },
+    {
+      "id": "AC4",
+      "text": "Listed hidden options remain hidden. They count as known names for validation but do not produce help rows."
+    },
+    {
+      "id": "AC5",
+      "text": "During help generation, reject an unknown option parameter name or a name listed more than once with the `ValueError` specified below. Validation includes names assigned to otherwise empty or hidden-only sections."
+    },
+    {
+      "id": "AC6",
+      "text": "Grouping does not change usage, help text, epilog, non-option help records, command listings, parsing, or shell completion, except for the specified placement of option help rows. Existing help-generation method overrides retain their normal dispatch behavior."
+    },
+    {
+      "id": "AC7",
+      "text": "The entire existing repository test suite continues to pass without regression. Do not introduce eager top-level standard-library imports that violate existing startup import constraints."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "created_at": "2026-11-30T00:38:54.920024"
+}

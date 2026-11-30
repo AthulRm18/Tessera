@@ -6,10 +6,10 @@ Aim to submit by **5 Dec 2026**; hard deadline is **6 Dec 2026**.
 ---
 
 ## 1. Implementation & Repeatability
-- [x] Pipeline runs end-to-end on `pallets/click` via `tessera run -n 5` (`run_id: 2026-11-30__01-25-29`, exit code 0, `runs/click/2026-11-30__01-25-29/run.log`)
-- [x] Clean repository: no hard-coded paths or repo names in core code (repo details strictly in `config.yaml` / `configs/click.yaml`)
-- [x] Automated pipeline reliability demonstrated (`5/5` Batch 2 tasks generated and accepted with zero manual edits to task files)
-- [x] Fresh-machine clone and README quickstart verified on clean WSL2 Linux (`uv sync --frozen --extra dev` -> `65 passed`, plus `tessera verify` on restored packages)
+- [x] Pipeline runs end-to-end on `pallets/click` via `tessera run -n 5` (`run_id: 2026-11-30__01-25-29`, exit code 0, `evidence/runs/batch2/run.log`)
+- [x] Portable runtime configuration: target repo and thresholds come from `config.yaml` / `configs/click.yaml`; Click-specific prompts and Dockerfile template are Track 1 defaults; `harbor` resolves from `PATH` or `TESSERA_HARBOR_CMD`
+- [x] Automated pipeline reliability demonstrated (`5/5` Batch 2 tasks generated and accepted; one surgical test edit after the fairness audit (`task_012`), logged in `MANUAL_STEPS.md`)
+- [x] Fresh-machine clone and README quickstart verified on clean WSL2 Linux (`uv sync --frozen --extra dev` + `tessera doctor` + offline `pytest` + `tessera verify samples/` + `tessera report`)
 
 ---
 
@@ -19,9 +19,9 @@ Aim to submit by **5 Dec 2026**; hard deadline is **6 Dec 2026**.
 - [x] Every task package contains clean Harbor 0.25.x layout (`instruction.md`, `solution/solve.sh`, `solution/reference.patch`, `tests/test.sh`, `tests/grade.py`, `tests/fail_to_pass.json`, `tests/pass_to_pass.json`, `tests/feature/test_*.py`, `environment/Dockerfile` pinned to `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, `task.toml` `schema_version = "1.4"`)
 - [x] Hermetic tests: zero external network calls or real credentials required at test time (`Precheck_hygiene` + `--network none` Docker grading)
 - [x] Gates G1–G7 + `G7_audit` evidence saved in `evidence/<task_id>/validation_report.json` for each package
-- [x] Mutation testing (`G6`) kill rates reported for all accepted tasks (`100.0%` mean: `9/9`, `1/1`, `11/11`, `12/12`, `8/8`)
-- [x] All failure cases and rejected tasks documented honestly in `runs/click/2026-11-30__01-25-29/run_summary.json`, `evidence/rejected/`, and `docs/VALIDATION.md`
-- [ ] `MANUAL_STEPS.md` is empty / zero manual edits required *(honest note: zero manual edits to generated tasks; operational directory archive/restore steps for Batch 1 and Batch 2 are logged transparently in `MANUAL_STEPS.md`)*
+- [x] Mutation testing (`G6`) kill rates reported for all accepted tasks (`39/41` = `95.12%` overall / `95.00%` mean post-audit: `9/9`, `1/1`, `11/11`, `12/12`, `6/8`; historical pre-edit `task_012` was `8/8` = `100%`)
+- [x] All failure cases and rejected tasks documented honestly in `evidence/runs/batch2/run_summary.json`, `evidence/rejected/`, and `docs/VALIDATION.md`
+- [ ] `MANUAL_STEPS.md` is empty / zero manual edits required *(honest note: one surgical test edit after the fairness audit (`task_012`), logged in `MANUAL_STEPS.md`, alongside Batch 1/Batch 2 archive/restore operational entries)*
 
 ---
 

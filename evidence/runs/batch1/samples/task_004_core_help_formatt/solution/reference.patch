@@ -1,0 +1,109 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..166c82e 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3801,6 +3801,104 @@ class Argument(Parameter):
+         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
+ 
+ 
++def _install_help_option_groups() -> None:
++    original_init = Command.__init__
++    original_format_options = Command.format_options
++
++    def __init__(
++        self: Command,
++        name: str | None,
++        context_settings: cabc.MutableMapping[str, t.Any] | None = None,
++        callback: cabc.Callable[..., t.Any] | None = None,
++        params: list[Parameter] | None = None,
++        help: str | None = None,
++        epilog: str | None = None,
++        short_help: str | None = None,
++        options_metavar: str | None = "[OPTIONS]",
++        add_help_option: bool = True,
++        no_args_is_help: bool = False,
++        hidden: bool = False,
++        deprecated: bool | str = False,
++        *,
++        help_option_groups: cabc.Mapping[str, list[str]] | None = None,
++    ) -> None:
++        original_init(
++            self,
++            name,
++            context_settings,
++            callback,
++            params,
++            help,
++            epilog,
++            short_help,
++            options_metavar,
++            add_help_option,
++            no_args_is_help,
++            hidden,
++            deprecated,
++        )
++        self.help_option_groups = help_option_groups
++
++    def format_options(
++        self: Command, ctx: Context, formatter: HelpFormatter
++    ) -> None:
++        groups = self.help_option_groups
++
++        if groups is None:
++            original_format_options(self, ctx, formatter)
++            return
++
++        params = self.get_params(ctx)
++        known_names = {param.name for param in params if isinstance(param, Option)}
++        assigned: dict[str, str] = {}
++
++        for heading, names in groups.items():
++            for name in names:
++                if name in assigned:
++                    raise ValueError(
++                        f"Option parameter name listed more than once: {name!r}"
++                    )
++
++                if name not in known_names:
++                    raise ValueError(f"Unknown option parameter name: {name!r}")
++
++                assigned[name] = heading
++
++        rows_by_name: dict[str, list[tuple[str, str]]] = {
++            name: [] for name in assigned
++        }
++        remaining: list[tuple[str, str]] = []
++
++        for param in params:
++            record = param.get_help_record(ctx)
++
++            if record is None:
++                continue
++
++            if isinstance(param, Option) and param.name in assigned:
++                rows_by_name[param.name].append(record)
++            else:
++                remaining.append(record)
++
++        for heading, names in groups.items():
++            rows = [row for name in names for row in rows_by_name[name]]
++
++            if rows:
++                with formatter.section(heading):
++                    formatter.write_dl(rows)
++
++        if remaining:
++            with formatter.section(_("Options")):
++                formatter.write_dl(remaining)
++
++    Command.__init__ = __init__  # type: ignore[method-assign]
++    Command.format_options = format_options  # type: ignore[method-assign]
++
++
++_install_help_option_groups()
++del _install_help_option_groups
++
++
+ def __getattr__(name: str) -> object:
+     import warnings
+ 

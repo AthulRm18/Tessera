@@ -1,0 +1,844 @@
+
+tessera run — run_id: 2026-11-30__01-25-29 (target accepted: 5, max candidates:
+12)
+  repo: ./target_repo (base_ref: cf19179e8e2f) | log: 
+runs\click\2026-11-30__01-25-29\run.log
+  budget: max 1,000,000 tok | max est. $3.00 run / $0.45 task
+
+1. Verifying baseline tests & pass_to_pass nodes...
+  ✓ Baseline passed: 2434 tests (15.7s)
+  ✓ Derived 2434 pass_to_pass node IDs
+
+2. Mapping repository symbols...
+  ✓ Mapped 179 files
+
+3. Planning & validating candidates (target 5, max 12)...
+  Planning task_001_types_parameter_va: src/click/types.py × 
+parameter_validation_rules (partner: none)
+
+── Candidate 1/12: task_001_types_parameter_va — Aliases for choice values ──
+
+Generating Task: task_001_types_parameter_va (Aliases for choice values)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 2.01s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=['Choice.__init__ (unused in patch
+and tests)']
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 1.92s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 12 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/14 pass) | 2.63s
+  ✓ patched (expect PASS): 14 passed, 0 failed, 0 errors, 0 skipped | 1.52s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 18.95s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 14 passed, 0 failed
+  run 2/3: 14 passed, 0 failed
+  run 3/3: 14 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 9/9 (100%, ops: eq_to_neq, is_not_none_flip, neq_to_eq, 
+not_in_flip, raise_remove, return_val_none, self_fail_remove)
+  ✓ Packaged Harbor task: packages\click\task_001_types_parameter_va (evidence:
+evidence\task_001_types_parameter_va)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: edit synthesis failed (FIND block not matched verbatim in 
+src/click/types.py: '    def __init__(\n     )
+  ✓ G7 solved on attempt 2 (reward=1.0)
+  ✓ Task task_001_types_parameter_va ACCEPTED (shape=single_feature, files=1, 
+est. $0.1454, 261.1s)
+  Planning task_002_termui_custom_param: src/click/termui.py × 
+custom_param_type (partner: src/click/decorators.py)
+
+── Candidate 2/12: task_002_termui_custom_param — Custom display formatting for
+prompt defaults ──
+
+Generating Task: task_002_termui_custom_param (Custom display formatting for 
+prompt defaults)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/18 pass) | 2.07s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 10 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/18 pass) | 1.91s
+  ✓ patched (expect PASS): 18 passed, 0 failed, 0 errors, 0 skipped | 1.57s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 19.94s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 18 passed, 0 failed
+  run 2/3: 18 passed, 0 failed
+  run 3/3: 18 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 1/1 (100%, ops: is_not_none_flip)
+  ✓ Packaged Harbor task: packages\click\task_002_termui_custom_param 
+(evidence: evidence\task_002_termui_custom_param)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: partial/fail reward=0.9444
+  G7 attempt 2: partial/fail reward=0.9444
+  G7 Fairness Audit verdict: overspecified_test (quotes_verified=False)
+  Applying fairness audit test relaxation & re-running ALL gates + G7 once...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/18 pass) | 2.15s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 10 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/18 pass) | 2.35s
+  ✓ patched (expect PASS): 18 passed, 0 failed, 0 errors, 0 skipped | 1.48s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 22.71s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 18 passed, 0 failed
+  run 2/3: 18 passed, 0 failed
+  run 3/3: 18 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 1/1 (100%, ops: is_not_none_flip)
+  ✓ Packaged Harbor task: packages\click\task_002_termui_custom_param 
+(evidence: evidence\task_002_termui_custom_param)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_002_termui_custom_param ACCEPTED (shape=single_kwarg_validation, 
+files=1, est. $0.1316, 379.9s)
+  Planning task_003_decorators_option_inter: src/click/decorators.py × 
+option_interaction_or_precedence (partner: src/click/core.py)
+
+── Candidate 3/12: task_003_decorators_option_inter — Mutually exclusive option
+groups ──
+
+Generating Task: task_003_decorators_option_inter (Mutually exclusive option 
+groups)
+  Edit synthesis note: FIND block not matched verbatim in src/click/core.py: ' 
+DEFAULT = enum.auto()\n    """Used the default specified by the 
+parameter."""\n\n# --- Context (lines 213-957) ---'
+  ✗ Task task_003_decorators_option_inter REJECTED at Precheck_patch: Reference
+patch adds no executable lines under src/
+  Planning task_004_core_help_formatt: src/click/core.py × 
+help_formatting_behaviour (partner: src/click/shell_completion.py)
+
+── Candidate 4/12: task_004_core_help_formatt — Opt-in completion providers in 
+command help ──
+
+Generating Task: task_004_core_help_formatt (Opt-in completion providers in 
+command help)
+  Executing repair #1 after Precheck_shape failure...
+  Edit synthesis note: FIND block not matched verbatim in 
+src/click/shell_completion.py: 'def add_completion_class(\n    cls: 
+type[ShellComplete], name: str | None = None\n) -> None:'
+  Executing repair #2 after Precheck_shape failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ⚠ feature likely exists upstream or tests do not exercise it (8/16 pass on 
+base) | 2.23s
+  ✗ Task task_004_core_help_formatt REJECTED at Precheck_base_ratio: 
+Insufficient base failure coverage: ratio=0.50 (min 0.80), failed=8 (min 5)
+  Planning task_005_shell_completion_context_or_c: 
+src/click/shell_completion.py × context_or_command_chaining (partner: 
+src/click/utils.py)
+
+── Candidate 5/12: task_005_shell_completion_context_or_c — Context-aware 
+completion response ──
+
+Generating Task: task_005_shell_completion_context_or_c (Context-aware 
+completion response)
+  Executing repair #1 after Precheck_shape failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/15 pass) | 2.26s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=["Asserted error match 'argument 
+parsing failed' missing from instruction.md", "Asserted error match 'completion
+failed' missing from instruction.md"]
+  Executing repair #2 after G5 (Traceability) failure...
+  ✗ Task task_005_shell_completion_context_or_c REJECTED at Precheck_shape: 
+Task shape constraint failed: task matches disallowed 'single_kwarg_validation'
+shape; task must change behaviour across >=2 existing features or src/ modules
+  Planning task_006_utils_threshold_or: src/click/utils.py × threshold_or_limit
+(partner: src/click/exceptions.py)
+
+── Candidate 6/12: task_006_utils_threshold_or — Scoped output budgets for CLI 
+rendering ──
+
+Generating Task: task_006_utils_threshold_or (Scoped output budgets for CLI 
+rendering)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/16 pass) | 1.96s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=["Asserted error match 'diagnostic
+failed' missing from instruction.md"]
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/16 pass) | 1.78s
+
+G5 traceability & interface contract
+  ✓ G5 passed (9/9 ACs covered, 16 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/16 pass) | 1.74s
+  ✓ patched (expect PASS): 16 passed, 0 failed, 0 errors, 0 skipped | 1.43s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 18.23s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 16 passed, 0 failed
+  run 2/3: 16 passed, 0 failed
+  run 3/3: 16 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 11/11 (100%, ops: gt_to_le, is_none_flip, is_not_none_flip, 
+lt_to_ge, raise_remove, return_val_none)
+  ✓ Packaged Harbor task: packages\click\task_006_utils_threshold_or (evidence:
+evidence\task_006_utils_threshold_or)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 2 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_006_utils_threshold_or ACCEPTED (shape=multi_feature_or_module, 
+files=3, est. $0.1309, 242.5s)
+  Planning task_007_termui_context_or_c: src/click/termui.py × 
+context_or_command_chaining (partner: src/click/core.py)
+
+── Candidate 7/12: task_007_termui_context_or_c — Scoped scripted answers for 
+prompts ──
+
+Generating Task: task_007_termui_context_or_c (Scoped scripted answers for 
+prompts)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/28 pass) | 2.05s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 16 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/28 pass) | 2.42s
+  ✓ patched (expect PASS): 28 passed, 0 failed, 0 errors, 0 skipped | 1.38s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 19.44s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 28 passed, 0 failed
+  run 2/3: 28 passed, 0 failed
+  run 3/3: 28 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 12/12 (100%, ops: is_none_flip, is_not_none_flip, 
+raise_remove, return_val_none)
+  ✓ Packaged Harbor task: packages\click\task_007_termui_context_or_c 
+(evidence: evidence\task_007_termui_context_or_c)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_007_termui_context_or_c ACCEPTED (shape=multi_feature_or_module, 
+files=2, est. $0.1038, 184.2s)
+  Planning task_008_globals_option_inter: src/click/globals.py × 
+option_interaction_or_precedence (partner: src/click/types.py)
+
+── Candidate 8/12: task_008_globals_option_inter — Ambient context fallback for
+choice matching ──
+
+Generating Task: task_008_globals_option_inter (Ambient context fallback for 
+choice matching)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/8 pass) | 2.32s
+
+G5 traceability & interface contract
+  ✓ G5 passed (6/6 ACs covered, 8 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/8 pass) | 2.53s
+  ✗ patched (expect PASS): 1 passed, 7 failed, 0 errors, 0 skipped | 1.69s | 
+rc=1
+  Executing repair #1 after G2 (Fail-to-Pass) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/8 pass) | 2.34s
+
+G5 traceability & interface contract
+  ✓ G5 passed (6/6 ACs covered, 8 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/8 pass) | 2.68s
+  ✗ patched (expect PASS): 0 passed, 8 failed, 0 errors, 0 skipped | 2.02s | 
+rc=1
+  Executing repair #2 after G2 (Fail-to-Pass) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/8 pass) | 2.29s
+
+G5 traceability & interface contract
+  ✓ G5 passed (6/6 ACs covered, 8 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/8 pass) | 2.26s
+  ✗ patched (expect PASS): 1 passed, 7 failed, 0 errors, 0 skipped | 1.71s | 
+rc=1
+  ✗ Task task_008_globals_option_inter REJECTED at G2: G2 failed after 2 
+repairs: Feature tests still FAIL after applying the reference patch 
+(failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambie
+nt_context', 
+'../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', 
+'../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completio
+n_items', 
+'../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_va
+lues', 
+'../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchan
+ged', 
+'../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_loca
+l', 
+'../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocatio
+n']).
+ht contains 2 more items, first extra item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     -     'redapple',
+E     - ]
+____________________ test_enum_choices_keep_original_values 
+____________________
+/tests_m0/test_choice_ambient_context.py:166: in 
+test_enum_choices_keep_original_values
+    assert values(choice, None, param, "red-") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+____________________ test_operations_leave_stack_unchanged 
+_____________________
+/tests_m0/test_choice_ambient_context.py:188: in 
+test_operations_leave_stack_unchanged
+    assert values(choice, None, param, "red_") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+_____________________ test_context_lookup_is_thread_local 
+______________________
+/tests_m0/test_choice_ambient_context.py:255: in 
+test_context_lookup_is_thread_local
+    assert values(choice, None, param, "red_") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+_____________________ test_fallback_inside_cli_invocation 
+______________________
+/tests_m0/test_choice_ambient_context.py:278: in 
+test_fallback_inside_cli_invocation
+    assert result.output == "Red-Apple\nblueberry\n"
+E   AssertionError: assert 'Red-Apple\n\n' == 'Red-Apple\nblueberry\n'
+E     
+E       Red-Apple
+E     - blueberry
+E     +
+=========================== short test summary info 
+============================
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context
+FAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion
+_items
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_val
+ues
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchang
+ed
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation
+========================= 7 failed, 1 passed in 1.71s 
+==========================
+  Planning task_009_shell_completion_option_inter: 
+src/click/shell_completion.py × option_interaction_or_precedence (partner: 
+src/click/globals.py)
+
+── Candidate 9/12: task_009_shell_completion_option_inter — Suppress Already 
+Used Single-Use Options in Completion ──
+
+Generating Task: task_009_shell_completion_option_inter (Suppress Already Used 
+Single-Use Options in Completion)
+
+G1 clean apply
+  ✓ G1 passed
+  ✗ feature likely exists upstream or tests do not exercise it (11/18 pass on 
+base) | 1.93s
+  ✗ Task task_009_shell_completion_option_inter REJECTED at 
+Precheck_base_ratio: feature likely exists or tests do not exercise it 
+(base_fail_ratio=0.39 < 0.50, 7/18 failed)
+  Planning task_010_exceptions_option_inter: src/click/exceptions.py × 
+option_interaction_or_precedence (partner: src/click/decorators.py)
+
+── Candidate 10/12: task_010_exceptions_option_inter — Merge Multiple Option 
+Values Across Sources ──
+
+Generating Task: task_010_exceptions_option_inter (Merge Multiple Option Values
+Across Sources)
+  Edit synthesis note: FIND block not matched verbatim in 
+src/click/decorators.py: '    if cls is None:\n        cls = Option\n\n    def 
+decorator(f: FC) -> FC:\n        _param_memo(f, cls(param_decls, **attrs))\n   
+return f\n\n    return decorat'
+  ✗ Task task_010_exceptions_option_inter REJECTED at Precheck_patch: Reference
+patch adds no executable lines under src/
+  Planning task_011_core_option_inter: src/click/core.py × 
+option_interaction_or_precedence (partner: src/click/types.py)
+
+── Candidate 11/12: task_011_core_option_inter — Inherit Parsed Option Values 
+with Source Tracking ──
+
+Generating Task: task_011_core_option_inter (Inherit Parsed Option Values with 
+Source Tracking)
+  Edit synthesis note: FIND block not matched verbatim in src/click/core.py: ' 
+return self._parameter_source.get(name)\n\n# --- module tail ---'
+  ✗ Task task_011_core_option_inter REJECTED at Precheck_patch: Reference patch
+adds no executable lines under src/
+  Planning task_012_types_option_inter: src/click/types.py × 
+option_interaction_or_precedence (partner: src/click/globals.py)
+
+── Candidate 12/12: task_012_types_option_inter — Scoped Choice Availability ──
+
+Generating Task: task_012_types_option_inter (Scoped Choice Availability)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/13 pass) | 1.79s
+
+G5 traceability & interface contract
+  ✓ G5 passed (10/10 ACs covered, 13 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/13 pass) | 1.86s
+  ✓ patched (expect PASS): 13 passed, 0 failed, 0 errors, 0 skipped | 2.23s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 18.50s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 13 passed, 0 failed
+  run 2/3: 13 passed, 0 failed
+  run 3/3: 13 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 6/8 (75%, ops: is_none_flip, not_in_flip, raise_remove, 
+return_val_none)
+  Survivors: ['M02_return_val_none (src/click/globals.py: return choice.choices
+-> return None)', 'M03_return_val_none (src/click/globals.py: return 
+choice.choices -> return None)']
+  Executing repair #1 after G6 (Mutation Survivors) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/15 pass) | 1.97s
+
+G5 traceability & interface contract
+  ✓ G5 passed (10/10 ACs covered, 15 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/15 pass) | 1.67s
+  ✓ patched (expect PASS): 15 passed, 0 failed, 0 errors, 0 skipped | 1.95s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 18.33s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 15 passed, 0 failed
+  run 2/3: 15 passed, 0 failed
+  run 3/3: 15 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 8/8 (100%, ops: is_none_flip, not_in_flip, raise_remove, 
+return_val_none)
+  ✓ Packaged Harbor task: packages\click\task_012_types_option_inter (evidence:
+evidence\task_012_types_option_inter)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 1 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: edit synthesis failed (Target file does not exist: 
+src/click/_choice_availability.py)
+  G7 attempt 2: edit synthesis failed (FIND block not matched verbatim in 
+src/click/types.py: '    name = "choice"')
+  G7 Fairness Audit verdict: solver_error (quotes_verified=True)
+  Fairness Audit: solver_error verified with verbatim instruction quotes -> 
+accepting labeled 'hard: solver 0.00'
+  ✓ Task task_012_types_option_inter ACCEPTED  (shape=multi_feature_or_module, 
+files=2, est. $0.1801, 335.8s)
+
+5. Cross-task behavioural distinctness check
+  Distinctness diagonal=True: {'task_001_types_parameter_va': 
+{'task_001_types_parameter_va': True, 'task_002_termui_custom_param': False, 
+'task_006_utils_threshold_or': False, 'task_007_termui_context_or_c': False, 
+'task_012_types_option_inter': False}, 'task_002_termui_custom_param': 
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': True, 
+'task_006_utils_threshold_or': False, 'task_007_termui_context_or_c': False, 
+'task_012_types_option_inter': False}, 'task_006_utils_threshold_or': 
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': False, 
+'task_006_utils_threshold_or': True, 'task_007_termui_context_or_c': False, 
+'task_012_types_option_inter': False}, 'task_007_termui_context_or_c': 
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': False, 
+'task_006_utils_threshold_or': False, 'task_007_termui_context_or_c': True, 
+'task_012_types_option_inter': False}, 'task_012_types_option_inter': 
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': False, 
+'task_006_utils_threshold_or': False, 'task_007_termui_context_or_c': False, 
+'task_012_types_option_inter': True}}
+
+
+                     Tessera Summary (2026-11-30__01-25-29)                    
+                                                                               
+  Task             Res    Gates     Nop   Ora     Mut   Solv        Cost   Time
+ ──────────────────────────────────────────────────────────────────────────────
+  task_001_types   PASS   G1-G7 ✓   0.0   1.0     9/9   1.0(2)    $0.145   261s
+  _parameter_va                                                                
+  task_002_termu   PASS   G1-G7 ✓   0.0   1.0     1/1   1.0(1)*   $0.132   380s
+  i_custom_param                                                               
+  task_003_decor   FAIL   Patch✗      -     -       -   -         $0.057     0s
+  ators_option_i                                                               
+  nter                                                                         
+  task_004_core_   FAIL   Base✗       -     -       -   -         $0.086    87s
+  help_formatt                                                                 
+  task_005_shell   FAIL   Shape✗      -     -       -   -         $0.117   115s
+  _completion_co                                                               
+  ntext_or_c                                                                   
+  task_006_utils   PASS   G1-G7 ✓   0.0   1.0   11/11   1.0(1)    $0.131   242s
+  _threshold_or                                                                
+  task_007_termu   PASS   G1-G7 ✓   0.0   1.0   12/12   1.0(1)    $0.104   184s
+  i_context_or_c                                                               
+  task_008_globa   FAIL   G1✓ G2✗     -     -       -   -         $0.111   173s
+  ls_option_inte                                                               
+  r                                                                            
+  task_009_shell   FAIL   Base✗       -     -       -   -         $0.048     8s
+  _completion_op                                                               
+  tion_inter                                                                   
+  task_010_excep   FAIL   Patch✗      -     -       -   -         $0.053     0s
+  tions_option_i                                                               
+  nter                                                                         
+  task_011_core_   FAIL   Patch✗      -     -       -   -         $0.059     0s
+  option_inter                                                                 
+  task_012_types   PASS   G1-G7h✓   0.0   1.0     8/8   h:0.00    $0.180   336s
+  _option_inter                                                                
+                                                                               
+  Accepted: 5/5 | Rejected: 7 | Tokens: 523,237 | Est. cost: $1.2745 | Cache 
+hits: 1/56 | Wall time: 3066.5s
+
+Rejection reasons:
+  Rejection reasons:
+    - task_003_decorators_option_inter: Reference patch adds no executable 
+lines under src/
+  - task_003_decorators_option_inter: Reference patch adds no executable lines under src/
+    - task_004_core_help_formatt: Insufficient base failure coverage: 
+ratio=0.50 (min 0.80), failed=8 (min 5)
+  - task_004_core_help_formatt: Insufficient base failure coverage: ratio=0.50 (min 0.80), failed=8 (min 5)
+    - task_005_shell_completion_context_or_c: Task shape constraint failed: 
+task matches disallowed 'single_kwarg_validation' shape; task must change 
+behaviour across >=2 existing features or src/ modules
+  - task_005_shell_completion_context_or_c: Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules
+    - task_008_globals_option_inter: G2 failed after 2 repairs: Feature tests 
+still FAIL after applying the reference patch 
+(failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambie
+nt_context', 
+'../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', 
+'../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completio
+n_items', 
+'../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_va
+lues', 
+'../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchan
+ged', 
+'../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_loca
+l', 
+'../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocatio
+n']).
+ht contains 2 more items, first extra item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     -     'redapple',
+E     - ]
+____________________ test_enum_choices_keep_original_values 
+____________________
+/tests_m0/test_choice_ambient_context.py:166: in 
+test_enum_choices_keep_original_values
+    assert values(choice, None, param, "red-") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+____________________ test_operations_leave_stack_unchanged 
+_____________________
+/tests_m0/test_choice_ambient_context.py:188: in 
+test_operations_leave_stack_unchanged
+    assert values(choice, None, param, "red_") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+_____________________ test_context_lookup_is_thread_local 
+______________________
+/tests_m0/test_choice_ambient_context.py:255: in 
+test_context_lookup_is_thread_local
+    assert values(choice, None, param, "red_") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+_____________________ test_fallback_inside_cli_invocation 
+______________________
+/tests_m0/test_choice_ambient_context.py:278: in 
+test_fallback_inside_cli_invocation
+    assert result.output == "Red-Apple\nblueberry\n"
+E   AssertionError: assert 'Red-Apple\n\n' == 'Red-Apple\nblueberry\n'
+E     
+E       Red-Apple
+E     - blueberry
+E     +
+=========================== short test summary info 
+============================
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context
+FAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion
+_items
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_val
+ues
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchang
+ed
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local
+FAILED 
+../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation
+========================= 7 failed, 1 passed in 1.71s 
+==========================
+  - task_008_globals_option_inter: G2 failed after 2 repairs: Feature tests still FAIL after applying the reference patch (failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context', '../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', '../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items', '../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values', '../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged', '../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local', '../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation']).
+ht contains 2 more items, first extra item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     -     'redapple',
+E     - ]
+____________________ test_enum_choices_keep_original_values ____________________
+/tests_m0/test_choice_ambient_context.py:166: in test_enum_choices_keep_original_values
+    assert values(choice, None, param, "red-") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+____________________ test_operations_leave_stack_unchanged _____________________
+/tests_m0/test_choice_ambient_context.py:188: in test_operations_leave_stack_unchanged
+    assert values(choice, None, param, "red_") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+_____________________ test_context_lookup_is_thread_local ______________________
+/tests_m0/test_choice_ambient_context.py:255: in test_context_lookup_is_thread_local
+    assert values(choice, None, param, "red_") == ["redapple"]
+E   AssertionError: assert [] == ['redapple']
+E     
+E     Right contains one more item: 'redapple'
+E     
+E     Full diff:
+E     + []
+E     - [
+E     -     'redapple',
+E     - ]
+_____________________ test_fallback_inside_cli_invocation ______________________
+/tests_m0/test_choice_ambient_context.py:278: in test_fallback_inside_cli_invocation
+    assert result.output == "Red-Apple\nblueberry\n"
+E   AssertionError: assert 'Red-Apple\n\n' == 'Red-Apple\nblueberry\n'
+E     
+E       Red-Apple
+E     - blueberry
+E     +
+=========================== short test summary info ============================
+FAILED ../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context
+FAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins
+FAILED ../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items
+FAILED ../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values
+FAILED ../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged
+FAILED ../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local
+FAILED ../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation
+========================= 7 failed, 1 passed in 1.71s ==========================
+    - task_009_shell_completion_option_inter: feature likely exists or tests do
+not exercise it (base_fail_ratio=0.39 < 0.50, 7/18 failed)
+  - task_009_shell_completion_option_inter: feature likely exists or tests do not exercise it (base_fail_ratio=0.39 < 0.50, 7/18 failed)
+    - task_010_exceptions_option_inter: Reference patch adds no executable 
+lines under src/
+  - task_010_exceptions_option_inter: Reference patch adds no executable lines under src/
+    - task_011_core_option_inter: Reference patch adds no executable lines 
+under src/
+  - task_011_core_option_inter: Reference patch adds no executable lines under src/
+
+Detailed Gate / Mutant Operators Summary:
+  task_001_types_parameter_va: accepted=True repairs=1 shape=single_feature files=['src/click/types.py'] label=- audit=- ops=['eq_to_neq', 'is_not_none_flip', 'neq_to_eq', 'not_in_flip', 'raise_remove', 'return_val_none', 'self_fail_remove']
+  task_002_termui_custom_param: accepted=True repairs=0 shape=single_kwarg_validation files=['src/click/termui.py'] label=- audit=overspecified_test ops=['is_not_none_flip']
+  task_003_decorators_option_inter: accepted=False repairs=0 shape= files=[] label=- audit=- ops=[]
+  task_004_core_help_formatt: accepted=False repairs=2 shape=multi_feature_or_module files=['src/click/core.py', 'src/click/shell_completion.py'] label=- audit=- ops=[]
+  task_005_shell_completion_context_or_c: accepted=False repairs=2 shape=single_kwarg_validation files=['src/click/shell_completion.py'] label=- audit=- ops=[]
+  task_006_utils_threshold_or: accepted=True repairs=1 shape=multi_feature_or_module files=['src/click/__init__.py', 'src/click/exceptions.py', 'src/click/utils.py'] label=- audit=- ops=['gt_to_le', 'is_none_flip', 'is_not_none_flip', 'lt_to_ge', 'raise_remove', 'return_val_none']
+  task_007_termui_context_or_c: accepted=True repairs=0 shape=multi_feature_or_module files=['src/click/core.py', 'src/click/termui.py'] label=- audit=- ops=['is_none_flip', 'is_not_none_flip', 'raise_remove', 'return_val_none']
+  task_008_globals_option_inter: accepted=False repairs=2 shape=multi_feature_or_module files=['src/click/types.py'] label=- audit=- ops=[]
+  task_009_shell_completion_option_inter: accepted=False repairs=0 shape=multi_feature_or_module files=['src/click/shell_completion.py'] label=- audit=- ops=[]
+  task_010_exceptions_option_inter: accepted=False repairs=0 shape= files=[] label=- audit=- ops=[]
+  task_011_core_option_inter: accepted=False repairs=0 shape= files=[] label=- audit=- ops=[]
+  task_012_types_option_inter: accepted=True repairs=1 shape=multi_feature_or_module files=['src/click/globals.py', 'src/click/types.py'] label=hard: solver 0.00 audit=solver_error ops=['is_none_flip', 'not_in_flip', 'raise_remove', 'return_val_none']

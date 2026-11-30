@@ -141,6 +141,7 @@ class G7Result(GateResult):
     """Independent solve evidence (separate session, never sees reference or tests)."""
 
     solved: bool = False
+    inconclusive: bool = False
     attempts: int = 0
     notes: str = ""
 

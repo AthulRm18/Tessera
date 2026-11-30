@@ -1,0 +1,46 @@
+{
+  "task_id": "task_002_termui_custom_param",
+  "title": "Limit prompt conversion attempts",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/termui.py",
+  "behaviour_axis": "custom_param_type",
+  "interaction_partner": "src/click/decorators.py",
+  "behaviour_signature": "Add a max_attempts keyword to prompt for callers using custom parameter types. When set to a positive integer, count failed value conversion",
+  "interface": [
+    "prompt"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`prompt` accepts the keyword-only `max_attempts` argument. Its default, `None`, preserves unlimited conversion retries."
+    },
+    {
+      "id": "AC2",
+      "text": "With a positive limit, each conversion that raises `UsageError` counts as one failure. Display the existing conversion error for every failure, including the last allowed failure, then raise `click.Abort` without prompting again."
+    },
+    {
+      "id": "AC3",
+      "text": "Successful conversion returns normally when confirmation is not requested. With confirmation, a matching confirmation returns the converted result; a mismatch does not count as a conversion failure and retains the existing retry behavior. Conversion failures remain accumulated across confirmation mismatches."
+    },
+    {
+      "id": "AC4",
+      "text": "The limit applies both to custom parameter types and to an explicitly supplied `value_proc`. Defaults passed through conversion are subject to the same limit. Empty input that is reprompted without conversion does not count as a failure."
+    },
+    {
+      "id": "AC5",
+      "text": "Validate `max_attempts` before prompting or invoking conversion. Reject non-positive integers and non-integer values as specified below."
+    },
+    {
+      "id": "AC6",
+      "text": "Preserve existing error masking for hidden input, output stream selection, confirmation messages, and handling of interrupts, EOF, and exceptions other than conversion `UsageError`."
+    },
+    {
+      "id": "AC7",
+      "text": "Document the new argument and cover the limit, unlimited retries, confirmation mismatches, custom types, `value_proc`, defaults, validation, and hidden-input behavior with tests."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "created_at": "2026-11-30T00:30:44.457377"
+}

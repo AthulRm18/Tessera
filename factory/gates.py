@@ -312,6 +312,7 @@ def _to_wsl_path(win_path: Path) -> str:
 
 
 def _run_docker_pytest(wt: Path, docker_image: str, pytest_cmd: str, timeout_s: int, extra_mounts: list[tuple[Path, str]] | None = None) -> tuple[int, str, str]:
+    import os
     import subprocess
     import sys
 
@@ -320,15 +321,23 @@ def _run_docker_pytest(wt: Path, docker_image: str, pytest_cmd: str, timeout_s: 
         mounts.extend(extra_mounts)
 
     if sys.platform == "win32":
-        args = ["wsl", "-d", "Ubuntu", "docker", "run", "--rm", "--network", "none"]
+        args = ["wsl", "docker", "run", "--rm", "--network", "none"]
         for host_p, cont_p in mounts:
             args.extend(["-v", f"{_to_wsl_path(host_p)}:{cont_p}"])
-        args.extend(["-e", "PYTHONPATH=/app/src:/app", docker_image, "bash", "-c", pytest_cmd])
     else:
         args = ["docker", "run", "--rm", "--network", "none"]
+        if hasattr(os, "getuid") and hasattr(os, "getgid"):
+            args.extend(["-u", f"{os.getuid()}:{os.getgid()}"])
         for host_p, cont_p in mounts:
             args.extend(["-v", f"{host_p.resolve()}:{cont_p}"])
-        args.extend(["-e", "PYTHONPATH=/app/src:/app", docker_image, "bash", "-c", pytest_cmd])
+
+    args.extend([
+        "-e", "PYTHONPATH=/app/src:/app",
+        "-e", "PYTHONDONTWRITEBYTECODE=1",
+        "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
+        docker_image,
+        "bash", "-c", pytest_cmd,
+    ])
 
     proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
     return proc.returncode, proc.stdout, proc.stderr

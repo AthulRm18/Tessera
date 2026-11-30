@@ -1,0 +1,35 @@
+{
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "`prompt` accepts the keyword-only `max_attempts` argument. Its default, `None`, preserves unlimited conversion retries."
+    },
+    {
+      "id": "AC2",
+      "text": "With a positive limit, each conversion that raises `UsageError` counts as one failure. Display the existing conversion error for every failure, including the last allowed failure, then raise `click.Abort` without prompting again."
+    },
+    {
+      "id": "AC3",
+      "text": "Successful conversion returns normally when confirmation is not requested. With confirmation, a matching confirmation returns the converted result; a mismatch does not count as a conversion failure and retains the existing retry behavior. Conversion failures remain accumulated across confirmation mismatches."
+    },
+    {
+      "id": "AC4",
+      "text": "The limit applies both to custom parameter types and to an explicitly supplied `value_proc`. Defaults passed through conversion are subject to the same limit. Empty input that is reprompted without conversion does not count as a failure."
+    },
+    {
+      "id": "AC5",
+      "text": "Validate `max_attempts` before prompting or invoking conversion. Reject non-positive integers and non-integer values as specified below."
+    },
+    {
+      "id": "AC6",
+      "text": "Preserve existing error masking for hidden input, output stream selection, confirmation messages, and handling of interrupts, EOF, and exceptions other than conversion `UsageError`."
+    },
+    {
+      "id": "AC7",
+      "text": "Document the new argument and cover the limit, unlimited retries, confirmation mismatches, custom types, `value_proc`, defaults, validation, and hidden-input behavior with tests."
+    }
+  ],
+  "symbols": [
+    "prompt"
+  ]
+}

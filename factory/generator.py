@@ -29,6 +29,7 @@ from rich.console import Console
 from factory.config import FactoryConfig
 from factory.gates import GateContext, run_g1, run_g2, run_g3, run_g4
 from factory.gates_advanced import (
+    classify_g7_inconclusive,
     classify_task_shape,
     run_g5_traceability,
     run_g6_mutation,
@@ -37,7 +38,11 @@ from factory.gates_advanced import (
     run_n1_upstream_novelty,
 )
 from factory.llm import UsageLedger, call_llm
-from factory.packager import guard_package_deletion, package_task
+from factory.packager import (
+    guard_package_deletion,
+    package_task,
+    update_task_toml_difficulty_label,
+)
 from factory.repo import TestResult
 from factory.schemas import (
     AcceptanceCriterion,
@@ -45,6 +50,7 @@ from factory.schemas import (
     TaskPlan,
     ValidationReport,
 )
+from factory.verify import build_harbor_subprocess_cmd, harbor_uses_wsl
 
 console = Console()
 
@@ -186,7 +192,6 @@ Given a repository module (plus package exports & test style example) and `instr
 Produce:
 1. Search-and-replace edit blocks ONLY on `src/` files using exact verbatim lines from the supplied source.
    - NEVER modify existing test files.
-   - NEVER include marker comments like `# --- Context ... ---` or `# --- module tail ---` inside SEARCH blocks.
    - Respect lightweight module import rules (lazy-import any new stdlib modules inside functions/methods rather than at module top-level).
 2. Comprehensive pytest feature tests verifying EVERY numbered acceptance criterion.
    - Tag every test function directly with its criterion ID comment immediately above `def test_...` (e.g., `# AC1`).
@@ -633,20 +638,20 @@ def _run_official_harbor_check(
     shutil.rmtree(oracle_dir, ignore_errors=True)
 
     def _run_agent(agent: str, out_dir: Path) -> dict[str, Any]:
-        if sys.platform == "win32":
-            from factory.gates_advanced import _to_wsl_path
+        use_wsl = harbor_uses_wsl()
+        if use_wsl:
+            from factory.verify import _to_wsl_path
             pkg_arg = _to_wsl_path(pkg_path)
             out_arg = _to_wsl_path(out_dir)
-            cmd = [
-                "wsl", "-d", "Ubuntu",
-                "/home/athul/.local/bin/harbor", "run",
-                "-p", pkg_arg, "-a", agent, "-k", "1", "-o", out_arg, "--no-delete", "-y",
-            ]
+            cwd_arg = _to_wsl_path(Path.cwd())
         else:
-            cmd = [
-                "harbor", "run",
-                "-p", str(pkg_path), "-a", agent, "-k", "1", "-o", str(out_dir), "--no-delete", "-y",
-            ]
+            pkg_arg = str(pkg_path)
+            out_arg = str(out_dir)
+            cwd_arg = None
+        cmd = build_harbor_subprocess_cmd(
+            ["run", "-p", pkg_arg, "-a", agent, "-k", "1", "-o", out_arg, "--no-delete", "-y"],
+            cwd_posix=cwd_arg,
+        )
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s + 180)
         rewards = list(out_dir.glob("**/reward.txt"))
         summaries = list(out_dir.glob("**/grading_summary.json"))
@@ -691,12 +696,14 @@ def generate_and_validate_task(
     ledger: UsageLedger,
     pass_to_pass: list[str] | None = None,
     packages_dir: str | Path | None = None,
+    evidence_dir: str | Path = "evidence",
 ) -> tuple[bool, Path | None, ValidationReport]:
     """Generate, validate (cheapest first: G1 -> G2/G3/G4 -> G5 -> G6 -> Harbor -> N1 -> G7 + Audit), and package a task."""
     run_dir = Path(cfg.output.runs_dir) / run_id
     task_dir = run_dir / plan.plan_id
     task_dir.mkdir(parents=True, exist_ok=True)
     target_packages_dir = Path(packages_dir) if packages_dir is not None else Path(cfg.output.packages_dir)
+    ev_root = Path(evidence_dir)
 
     report_path = task_dir / "validation_report.json"
     if report_path.exists():
@@ -1084,6 +1091,7 @@ def generate_and_validate_task(
             license_name="BSD-3-Clause",
             fail_to_pass=f2p_list,
             pass_to_pass=p2p_list,
+            evidence_dir=ev_root,
             run_id=run_id,
         )
 
@@ -1092,7 +1100,7 @@ def generate_and_validate_task(
         if not harbor_res["passed"]:
             validation_report.reject_reason = f"Official Harbor check failed: {harbor_res['reason']}"
             validation_report.first_failing_gate = "Harbor_official"
-            guard_package_deletion(pkg_path, run_id)
+            guard_package_deletion(pkg_path, run_id, evidence_dir=ev_root)
             shutil.rmtree(pkg_path, ignore_errors=True)
             return False, None, None, shape_info
 
@@ -1108,7 +1116,7 @@ def generate_and_validate_task(
         if not n1.passed:
             validation_report.reject_reason = f"N1 upstream-novelty failed: {n1.evidence}"
             validation_report.first_failing_gate = "N1_upstream_novelty"
-            guard_package_deletion(pkg_path, run_id)
+            guard_package_deletion(pkg_path, run_id, evidence_dir=ev_root)
             shutil.rmtree(pkg_path, ignore_errors=True)
             return False, None, None, shape_info
 
@@ -1123,10 +1131,10 @@ def generate_and_validate_task(
             "task_estimated_cost_usd": round(t_cost, 6),
             "wall_time_s": round(time.monotonic() - t_task_start, 2),
         }
-        _persist_rejection(task_dir, plan, validation_report, cfg)
+        _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
         return False, None, validation_report
 
-    # Phase D: G7 Independent Solver + Fairness Audit when reward < 1.0
+    # Phase D: G7 Independent Solver + Inconclusive Guard / Fairness Audit
     t_tok, t_cost = _task_usage()
     check_budget_guard(cfg, ledger, t_tok, t_cost)
     g7 = run_g7_solver(
@@ -1141,9 +1149,66 @@ def generate_and_validate_task(
         ledger=ledger,
         docker_image=docker_img,
     )
+    inc, inc_reason = classify_g7_inconclusive(g7)
+    if inc:
+        g7.inconclusive = True
+        validation_report.gates["G7_solver_initial"] = g7.model_dump()
+        console.print(
+            f"  [yellow]G7 inconclusive ({inc_reason}); skipping fairness audit and retrying solver once...[/yellow]"
+        )
+        t_tok, t_cost = _task_usage()
+        check_budget_guard(cfg, ledger, t_tok, t_cost)
+        g7 = run_g7_solver(
+            repo_path=repo_root,
+            base_commit=cfg.repo.base_ref,
+            instruction_md=requirements_md,
+            target_module=validation_report.actual_module or plan.module,
+            feature_test_path=task_dir / test_filename,
+            fail_to_pass=f2p_list,
+            pass_to_pass=p2p_list,
+            cfg=cfg,
+            ledger=ledger,
+            docker_image=docker_img,
+        )
+        inc, inc_reason = classify_g7_inconclusive(g7)
+        if inc:
+            g7.inconclusive = True
     validation_report.gates["G7_solver"] = g7.model_dump()
 
-    if not g7.passed:
+    if not g7.passed and inc:
+        label = f"solver inconclusive ({inc_reason})"
+        validation_report.difficulty_label = label
+        metadata.difficulty_label = label
+        validation_report.gates["G7_audit"] = {
+            "ran": False,
+            "verdict": "inconclusive",
+            "rationale": inc_reason,
+            "quotes_verified": False,
+            "amended_instruction_applied": False,
+            "amended_test_applied": False,
+        }
+        policy = getattr(cfg.gates, "solver_inconclusive_action", "reject")
+        if policy == "inconclusive":
+            update_task_toml_difficulty_label(pkg_path, label)
+            console.print(
+                f"  [yellow bold]G7 Solver Inconclusive:[/yellow bold] fairness audit skipped; "
+                f"marked '{label}' per solver_inconclusive_action='inconclusive'"
+            )
+        else:
+            validation_report.reject_reason = f"G7 solver inconclusive after retry ({inc_reason})"
+            validation_report.first_failing_gate = "G7_solver"
+            guard_package_deletion(pkg_path, run_id, evidence_dir=ev_root)
+            shutil.rmtree(pkg_path, ignore_errors=True)
+            t_tok, t_cost = _task_usage()
+            validation_report.run = {
+                "run_id": run_id,
+                "task_tokens": t_tok,
+                "task_estimated_cost_usd": round(t_cost, 6),
+                "wall_time_s": round(time.monotonic() - t_task_start, 2),
+            }
+            _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
+            return False, None, validation_report
+    elif not g7.passed:
         t_tok, t_cost = _task_usage()
         check_budget_guard(cfg, ledger, t_tok, t_cost)
         g7_ev = g7.evidence or {}
@@ -1179,7 +1244,7 @@ def generate_and_validate_task(
                     "task_estimated_cost_usd": round(t_cost, 6),
                     "wall_time_s": round(time.monotonic() - t_task_start, 2),
                 }
-                _persist_rejection(task_dir, plan, validation_report, cfg)
+                _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
                 return False, None, validation_report
 
             t_tok, t_cost = _task_usage()
@@ -1206,7 +1271,7 @@ def generate_and_validate_task(
                     f"(got {audit['post_audit_solver_reward']})"
                 )
                 validation_report.first_failing_gate = "G7_audit"
-                guard_package_deletion(pkg_path, run_id)
+                guard_package_deletion(pkg_path, run_id, evidence_dir=ev_root)
                 shutil.rmtree(pkg_path, ignore_errors=True)
                 t_tok, t_cost = _task_usage()
                 validation_report.run = {
@@ -1215,7 +1280,7 @@ def generate_and_validate_task(
                     "task_estimated_cost_usd": round(t_cost, 6),
                     "wall_time_s": round(time.monotonic() - t_task_start, 2),
                 }
-                _persist_rejection(task_dir, plan, validation_report, cfg)
+                _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
                 return False, None, validation_report
 
         elif verdict == "overspecified_test" and audit.get("amended_test_code"):
@@ -1234,7 +1299,7 @@ def generate_and_validate_task(
                     "task_estimated_cost_usd": round(t_cost, 6),
                     "wall_time_s": round(time.monotonic() - t_task_start, 2),
                 }
-                _persist_rejection(task_dir, plan, validation_report, cfg)
+                _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
                 return False, None, validation_report
 
             t_tok, t_cost = _task_usage()
@@ -1261,7 +1326,7 @@ def generate_and_validate_task(
                     f"(got {audit['post_audit_solver_reward']})"
                 )
                 validation_report.first_failing_gate = "G7_audit"
-                guard_package_deletion(pkg_path, run_id)
+                guard_package_deletion(pkg_path, run_id, evidence_dir=ev_root)
                 shutil.rmtree(pkg_path, ignore_errors=True)
                 t_tok, t_cost = _task_usage()
                 validation_report.run = {
@@ -1270,7 +1335,7 @@ def generate_and_validate_task(
                     "task_estimated_cost_usd": round(t_cost, 6),
                     "wall_time_s": round(time.monotonic() - t_task_start, 2),
                 }
-                _persist_rejection(task_dir, plan, validation_report, cfg)
+                _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
                 return False, None, validation_report
 
         elif verdict == "solver_error" and audit.get("quotes_verified"):
@@ -1282,6 +1347,7 @@ def generate_and_validate_task(
             best_r = max(rewards)
             validation_report.difficulty_label = f"hard: solver {best_r:.2f}"
             metadata.difficulty_label = validation_report.difficulty_label
+            update_task_toml_difficulty_label(pkg_path, validation_report.difficulty_label)
             validation_report.gates["G7_audit"] = audit
             console.print(
                 f"  [yellow bold]Fairness Audit:[/yellow bold] solver_error verified with verbatim instruction quotes -> "
@@ -1294,7 +1360,7 @@ def generate_and_validate_task(
                 f"(verdict={verdict}, quotes_verified={audit.get('quotes_verified')})"
             )
             validation_report.first_failing_gate = "G7_audit"
-            guard_package_deletion(pkg_path, run_id)
+            guard_package_deletion(pkg_path, run_id, evidence_dir=ev_root)
             shutil.rmtree(pkg_path, ignore_errors=True)
             t_tok, t_cost = _task_usage()
             validation_report.run = {
@@ -1303,7 +1369,7 @@ def generate_and_validate_task(
                 "task_estimated_cost_usd": round(t_cost, 6),
                 "wall_time_s": round(time.monotonic() - t_task_start, 2),
             }
-            _persist_rejection(task_dir, plan, validation_report, cfg)
+            _persist_rejection(task_dir, plan, validation_report, cfg, evidence_dir=ev_root)
             return False, None, validation_report
 
     # Accepted! Update evidence files outside package
@@ -1318,7 +1384,7 @@ def generate_and_validate_task(
     }
 
     report_path.write_text(validation_report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
-    ev_dir = Path("evidence") / plan.plan_id
+    ev_dir = ev_root / plan.plan_id
     ev_dir.mkdir(parents=True, exist_ok=True)
     (ev_dir / "validation_report.json").write_text(
         validation_report.model_dump_json(indent=2), encoding="utf-8", newline="\n"
@@ -1335,7 +1401,13 @@ def generate_and_validate_task(
     return True, pkg_path, validation_report
 
 
-def _persist_rejection(task_dir: Path, plan: TaskPlan, report: ValidationReport, cfg: FactoryConfig) -> None:
+def _persist_rejection(
+    task_dir: Path,
+    plan: TaskPlan,
+    report: ValidationReport,
+    cfg: FactoryConfig,
+    evidence_dir: str | Path = "evidence",
+) -> None:
     report.accepted = False
     (task_dir / "validation_report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8", newline="\n")
     rej_payload = json.dumps(
@@ -1352,7 +1424,7 @@ def _persist_rejection(task_dir: Path, plan: TaskPlan, report: ValidationReport,
         indent=2,
     )
     (task_dir / "rejected.json").write_text(rej_payload, encoding="utf-8", newline="\n")
-    ev_dir = Path("evidence") / "rejected" / plan.plan_id
+    ev_dir = Path(evidence_dir) / "rejected" / plan.plan_id
     ev_dir.mkdir(parents=True, exist_ok=True)
     (ev_dir / "rejected.json").write_text(rej_payload, encoding="utf-8", newline="\n")
     (ev_dir / "validation_report.json").write_text(report.model_dump_json(indent=2), encoding="utf-8", newline="\n")

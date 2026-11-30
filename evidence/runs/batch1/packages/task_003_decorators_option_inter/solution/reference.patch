@@ -1,0 +1,103 @@
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..9fee18b 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -350,11 +350,14 @@ def argument(
+ 
+ 
+ def option(
+-    *param_decls: str, cls: type[Option] | None = None, **attrs: t.Any
++    *param_decls: str,
++    cls: type[Option] | None = None,
++    exclusive_with: t.Sequence[str] | None = None,
++    **attrs: t.Any,
+ ) -> t.Callable[[FC], FC]:
+     """Attaches an option to the command.  All positional arguments are
+     passed as parameter declarations to :class:`Option`; all keyword
+-    arguments are forwarded unchanged (except ``cls``).
++    arguments are forwarded unchanged (except ``cls`` and ``exclusive_with``).
+     This is equivalent to creating an :class:`Option` instance manually
+     and attaching it to the :attr:`Command.params` list.
+ 
+@@ -365,14 +368,79 @@ def option(
+                 :class:`Option`.
+     :param param_decls: Passed as positional arguments to the constructor of
+         ``cls``.
++    :param exclusive_with: Option parameter names that cannot be explicitly
++        supplied on the command line together with this option. A declaration
++        on either option is sufficient. Defaults, environment variables,
++        default maps, and prompts do not count as command-line use.
+     :param attrs: Passed as keyword arguments to the constructor of ``cls``.
+     """
+     if cls is None:
+         cls = Option
+ 
++    if isinstance(exclusive_with, str):
++        raise TypeError("exclusive_with must be a sequence of parameter names, not a string")
++
++    names = frozenset(exclusive_with or ())
++
+     def decorator(f: FC) -> FC:
+-        _param_memo(f, cls(param_decls, **attrs))
+-        return f
++        param = cls(param_decls, **attrs)
++
++        if names:
++            param._click_exclusive_with = names  # type: ignore[attr-defined]
++
++        _param_memo(f, param)
++
++        if not names:
++            return f
++
++        def wrap(callback: t.Callable[..., t.Any] | None) -> t.Callable[..., t.Any]:
++            def check(*args: t.Any, **kwargs: t.Any) -> t.Any:
++                from .core import ParameterSource
++                from .exceptions import UsageError
++
++                ctx = get_current_context(silent=True)
++
++                if ctx is not None and param in ctx.command.params:
++                    options = {
++                        p.name: p
++                        for p in ctx.command.params
++                        if isinstance(p, Option) and p.name is not None
++                    }
++                    explicit = {
++                        name
++                        for name in options
++                        if ctx.get_parameter_source(name) is ParameterSource.COMMANDLINE
++                    }
++                    pairs = {
++                        tuple(sorted((name, other)))
++                        for name, p in options.items()
++                        if name in explicit
++                        for other in getattr(p, "_click_exclusive_with", ())
++                        if other in explicit and other != name
++                    }
++
++                    if pairs:
++                        first, second = min(pairs)
++                        raise UsageError(
++                            f"Options '{first}' and '{second}' are mutually exclusive.",
++                            ctx,
++                        )
++
++                if callback is not None:
++                    return callback(*args, **kwargs)
++
++                return None
++
++            if callback is not None:
++                update_wrapper(check, callback)
++
++            return check
++
++        if isinstance(f, Command):
++            f.callback = wrap(f.callback)
++            return f
++
++        return t.cast("FC", wrap(f))
+ 
+     return decorator
+ 

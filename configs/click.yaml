@@ -1,4 +1,5 @@
 # configs/click.yaml — Official Hackathon Starter: pallets/click (Python, BSD-3-Clause)
+# Target repo and thresholds come from config; click-specific prompts and a Dockerfile template are defaults for Track 1.
 # Repo: https://github.com/pallets/click
 # Pinned release tag: 8.5.1
 # Full 40-character base commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1

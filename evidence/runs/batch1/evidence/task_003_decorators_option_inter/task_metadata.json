@@ -1,0 +1,46 @@
+{
+  "task_id": "task_003_decorators_option_inter",
+  "title": "Mutually exclusive command-line options",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/decorators.py",
+  "behaviour_axis": "option_interaction_or_precedence",
+  "interaction_partner": "src/click/core.py",
+  "behaviour_signature": "Extend the option decorator with an exclusive_with keyword accepting a sequence of other option parameter names. After parsing, reject an in",
+  "interface": [
+    "option"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`option` accepts `exclusive_with` as specified below. Omitting it, passing `None`, or passing an empty sequence declares no conflicts."
+    },
+    {
+      "id": "AC2",
+      "text": "If both the decorated option and a named option are explicitly supplied on the command line, reject the invocation regardless of their command-line order or decorator order. A reciprocal declaration is not required."
+    },
+    {
+      "id": "AC3",
+      "text": "Values from defaults, default maps, environment variables, and prompts do not count as explicit command-line use. Explicit use counts regardless of the resulting value, including a false flag value or a value equal to the default."
+    },
+    {
+      "id": "AC4",
+      "text": "Resolve names against option parameter names in the same command context, not against option spellings. Support aliases, flags, repeated options, and options with `expose_value=False`."
+    },
+    {
+      "id": "AC5",
+      "text": "After successful parsing, report a conflict as the specified `UsageError` before invoking the command callback. If multiple declared pairs conflict, select the pair specified in the contract."
+    },
+    {
+      "id": "AC6",
+      "text": "Preserve normal parsing, option callbacks, help output, and invocation behavior when no conflict exists. Existing parsing errors and eager exits retain their normal behavior."
+    },
+    {
+      "id": "AC7",
+      "text": "Document the new keyword and add tests covering both argument orders, one-sided declarations, non-command-line sources, multiple conflicts, and the error behavior. The entire existing repository test suite must continue to pass without regression."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "created_at": "2026-11-30T00:34:25.375382"
+}

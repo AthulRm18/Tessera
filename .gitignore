@@ -21,14 +21,28 @@ venv/
 *.swp
 *.swo
 
-# Run artifacts (gitignored; samples/ is committed deliberately)
-runs/
-packages/
-evidence/
-jobs/
-scratch/
-temp_harbor_init/
+# Run artifacts (gitignored at repo root; samples/ and curated evidence/ are committed deliberately)
+/runs/
+/packages/
+/jobs/
+/scratch/
+/temp_harbor_init/
 .tessera_run_owners.json
+
+# Exclude bulky Harbor job logs and test caches inside tracked evidence/
+evidence/**/harbor/**/*.log
+evidence/**/harbor/**/test-stdout.txt
+evidence/**/harbor/**/trial.log
+evidence/**/harbor/**/job.log
+evidence/**/harbor/**/result.json
+evidence/**/harbor/**/config.json
+evidence/**/harbor/**/lock.json
+evidence/**/harbor/**/oracle.txt
+evidence/**/harbor/**/manifest.json
+evidence/**/harbor/**/agent/
+evidence/**/harbor/**/artifacts/
+evidence/**/.pytest_cache/
+evidence/**/__pycache__/
 
 # Target repos (supplied separately; never modify in place)
 target_repo/

@@ -1,0 +1,11 @@
+{
+  "packages": [
+    "task_001_types_parameter_va",
+    "task_002_termui_custom_param",
+    "task_003_decorators_option_inter",
+    "task_004_core_help_formatt",
+    "task_005_shell_completion_context_or_c"
+  ],
+  "count": 5,
+  "harbor_schema_version": "1.4"
+}

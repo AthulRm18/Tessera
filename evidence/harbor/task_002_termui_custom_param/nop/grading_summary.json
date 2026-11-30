@@ -1,0 +1,28 @@
+{
+  "reward": 0.0,
+  "fail_to_pass_passed": 0,
+  "fail_to_pass_total": 18,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_prompt_default_formatter.py::test_signature_reexport_and_existing_positional_arguments": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_falsey_default_once_before_input[0]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_falsey_default_once_before_input[False]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_falsey_default_once_before_input[]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatter_receives_original_file_and_callable_defaults": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[original-False-Value: ]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[original--Value: ]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[None-True-Value: ]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[original-custom-Value [(custom)]: ]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_suppressed_and_string_previews_do_not_call_formatter[None-custom-Value [(custom)]: ]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_decorated_command_converts_original_default_or_input[\\n-converted:7]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_decorated_command_converts_original_default_or_input[12\\n-converted:12]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatter_exception_propagates_unchanged_before_input[exception0]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatter_exception_propagates_unchanged_before_input[exception1]": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_retries_and_confirmation_do_not_reformat": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_choices_suffix_and_stderr_use_formatted_preview": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_formatted_preview_obeys_existing_ansi_handling": "failed",
+    "tests/feature/test_prompt_default_formatter.py::test_prompt_documents_display_only_formatter": "failed"
+  }
+}

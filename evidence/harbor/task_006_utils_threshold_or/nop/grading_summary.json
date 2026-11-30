@@ -1,0 +1,26 @@
+{
+  "reward": 0.0,
+  "fail_to_pass_passed": 0,
+  "fail_to_pass_total": 16,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_output_budget.py::test_scope_validation_and_public_aliases": "failed",
+    "tests/feature/test_output_budget.py::test_nested_scopes_restore_remaining_allowance_after_exception": "failed",
+    "tests/feature/test_output_budget.py::test_text_conversion_newline_and_color_are_counted_after_rendering": "failed",
+    "tests/feature/test_output_budget.py::test_binary_payload_and_newline_are_counted_as_bytes": "failed",
+    "tests/feature/test_output_budget.py::test_all_destinations_share_budget_and_exact_boundary": "failed",
+    "tests/feature/test_output_budget.py::test_rejection_does_not_write_flush_or_consume_any_scope": "failed",
+    "tests/feature/test_output_budget.py::test_missing_default_stream_and_conversion_failure_do_not_consume": "failed",
+    "tests/feature/test_output_budget.py::test_write_and_flush_failures_leave_all_allowances_unchanged": "failed",
+    "tests/feature/test_output_budget.py::test_empty_flush_and_short_write_contract": "failed",
+    "tests/feature/test_output_budget.py::test_exception_diagnostics_are_exempt_and_preserve_remaining_budget": "failed",
+    "tests/feature/test_output_budget.py::test_exception_show_stream_selection_errors_and_overrides": "failed",
+    "tests/feature/test_output_budget.py::test_copied_contexts_inherit_remaining_and_diverge": "failed",
+    "tests/feature/test_output_budget.py::test_async_task_inherits_snapshot_and_is_independent": "failed",
+    "tests/feature/test_output_budget.py::test_new_thread_has_no_budget_without_context_propagation": "failed",
+    "tests/feature/test_output_budget.py::test_nested_limit_rejection_then_success_across_text_and_binary": "failed",
+    "tests/feature/test_output_budget.py::test_cli_behavior_without_budget_and_exception_reporting": "failed"
+  }
+}

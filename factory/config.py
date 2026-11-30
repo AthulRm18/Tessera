@@ -7,7 +7,7 @@ Swapping repos = only config.yaml change + rerun.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -59,6 +59,7 @@ class GatesConfig(BaseModel):
     solver_model_env: str = "LLM_SOLVER_MODEL"
     solver_model_pinned: str = ""
     solver_reasoning_effort: str = "medium"
+    solver_inconclusive_action: Literal["reject", "inconclusive"] = "reject"
 
 
 class LLMConfig(BaseModel):

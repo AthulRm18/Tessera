@@ -1,0 +1,52 @@
+{
+  "task_id": "task_005_shell_completion_context_or_c",
+  "title": "Optional unique command completion for chained groups",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/shell_completion.py",
+  "behaviour_axis": "context_or_command_chaining",
+  "interaction_partner": "src/click/utils.py",
+  "behaviour_signature": "Add an opt-in `unique_chain_commands` class attribute to `ShellComplete`, defaulting to false. When enabled, completion for a chained Click ",
+  "interface": [
+    "ShellComplete",
+    "ShellComplete.unique_chain_commands",
+    "ShellComplete.get_completions"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`ShellComplete.unique_chain_commands` defaults to `False`. With the policy disabled, completion behavior remains unchanged."
+    },
+    {
+      "id": "AC2",
+      "text": "When the policy is enabled and completion suggests subcommands for a chained group, omit suggestions whose command names have already been resolved as invocations in that group’s current chain. Retain all other suggestions that the existing completion behavior returns, in their original order and with their original metadata."
+    },
+    {
+      "id": "AC3",
+      "text": "Determine prior invocations from the complete arguments in `args` using Click’s command parsing semantics. An option value or positional argument that happens to equal a command name is not an invocation. The `incomplete` value is not itself a prior invocation."
+    },
+    {
+      "id": "AC4",
+      "text": "Apply the policy independently to each chained group context. Commands invoked in a different group context must not suppress suggestions in the current group. Non-chained groups retain their existing behavior."
+    },
+    {
+      "id": "AC5",
+      "text": "Option and argument completion results remain unchanged, including when their values match a previously invoked command name. Existing prefix matching, hidden-command handling, and custom completion behavior remain unchanged except for the specified removal of prior command suggestions."
+    },
+    {
+      "id": "AC6",
+      "text": "Support the existing Click parsing behavior for command names, options, positional arguments, and command-name normalization. Compare the resolved command name within the relevant group, not command object identity; distinct names for the same command are distinct for this policy."
+    },
+    {
+      "id": "AC7",
+      "text": "Determining completions must not invoke command or group callbacks merely to identify prior invocations. Existing completion error behavior remains unchanged."
+    },
+    {
+      "id": "AC8",
+      "text": "Add tests covering the default and enabled policies, multiple prior commands, matching and non-matching prefixes, option values and positional arguments equal to command names, option and argument completions, independent group contexts, and non-chained groups. The entire existing repository test suite must continue passing without regression."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "created_at": "2026-11-30T00:46:31.565172"
+}

@@ -1,0 +1,18 @@
+[
+  "tests/feature/test_help_option_groups.py::test_none_preserves_existing_help",
+  "tests/feature/test_help_option_groups.py::test_named_sections_follow_mapping_and_parameter_name_order",
+  "tests/feature/test_help_option_groups.py::test_same_parameter_name_assigns_all_matching_options",
+  "tests/feature/test_help_option_groups.py::test_named_section_uses_existing_row_layout",
+  "tests/feature/test_help_option_groups.py::test_default_section_and_empty_sections",
+  "tests/feature/test_help_option_groups.py::test_generated_help_can_be_grouped_and_empty_mapping_is_valid",
+  "tests/feature/test_help_option_groups.py::test_named_options_heading_is_separate_from_default_heading",
+  "tests/feature/test_help_option_groups.py::test_default_heading_is_localized_but_named_heading_is_literal",
+  "tests/feature/test_help_option_groups.py::test_hidden_options_are_known_but_have_no_rows",
+  "tests/feature/test_help_option_groups.py::test_validation_order_and_messages",
+  "tests/feature/test_help_option_groups.py::test_validation_uses_help_context_parameters",
+  "tests/feature/test_help_option_groups.py::test_usage_text_epilog_and_non_option_rows_are_preserved",
+  "tests/feature/test_help_option_groups.py::test_group_command_listing_and_help_method_dispatch",
+  "tests/feature/test_help_option_groups.py::test_parsing_and_completion_do_not_validate_or_change_candidates",
+  "tests/feature/test_help_option_groups.py::test_constructor_compatibility_and_keyword_only_interface",
+  "tests/feature/test_help_option_groups.py::test_click_imports_remain_lightweight"
+]

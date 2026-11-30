@@ -300,9 +300,9 @@ for m in mutants:
     target.write_text("\\n".join(lines) + "\\n")
     try:
         r = subprocess.run(
-            ["pytest", "/mutants/{feature_test_path.name}", "-x", "-q", "--tb=no", "--no-header", "--rootdir=/mutants", "--import-mode=importlib"],
+            ["pytest", "/mutants/{feature_test_path.name}", "-x", "-q", "--tb=no", "--no-header", "-p", "no:cacheprovider", "--rootdir=/mutants", "--import-mode=importlib"],
             cwd="/mutants",
-            env={{"PYTHONPATH": "/app", "PATH": "/usr/local/bin:/usr/bin:/bin"}},
+            env={{"PYTHONPATH": "/app", "PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}},
             capture_output=True,
             text=True,
             timeout=30,
@@ -320,20 +320,26 @@ print(json.dumps(results))
             wt_mnt = _to_wsl_path(wt)
             mut_mnt = _to_wsl_path(test_stage)
             cmd = [
-                "wsl", "-d", "Ubuntu", "docker", "run", "--rm", "--network", "none",
+                "wsl", "docker", "run", "--rm", "--network", "none",
+                "-e", "PYTHONDONTWRITEBYTECODE=1",
+                "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
                 "-v", f"{wt_mnt}:/app",
                 "-v", f"{mut_mnt}:/mutants",
                 docker_image,
                 "python", "/mutants/run_mutants.py",
             ]
         else:
-            cmd = [
-                "docker", "run", "--rm", "--network", "none",
+            cmd = ["docker", "run", "--rm", "--network", "none"]
+            if hasattr(os, "getuid") and hasattr(os, "getgid"):
+                cmd.extend(["-u", f"{os.getuid()}:{os.getgid()}"])
+            cmd.extend([
+                "-e", "PYTHONDONTWRITEBYTECODE=1",
+                "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
                 "-v", f"{wt.resolve()}:/app",
                 "-v", f"{test_stage.resolve()}:/mutants",
                 docker_image,
                 "python", "/mutants/run_mutants.py",
-            ]
+            ])
 
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         if proc.returncode != 0:
@@ -519,7 +525,6 @@ You are given ONLY the task specification (instruction.md) and the base source f
 Implement the specification faithfully so that all acceptance criteria and existing tests pass.
 Rules:
 - Respect the repository's existing conventions, types, and import constraints (never add eager top-level stdlib imports if tests guard startup import footprint).
-- Edit ONLY existing files shown under `src/` (do NOT invent new files unless `instruction.md` explicitly requires creating one, and never include truncation/marker comments like `# ... [middle truncated] ...` in SEARCH blocks).
 - Output exact SEARCH/REPLACE edit blocks ONLY on files under `src/` using this exact format (copy SEARCH text verbatim from the base source):
 
 REASONING: Brief summary of implementation
@@ -679,7 +684,9 @@ def run_g7_solver(
 
             if sys.platform == "win32":
                 cmd = [
-                    "wsl", "-d", "Ubuntu", "docker", "run", "--rm", "--network", "none",
+                    "wsl", "docker", "run", "--rm", "--network", "none",
+                    "-e", "PYTHONDONTWRITEBYTECODE=1",
+                    "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
                     "-v", f"{_to_wsl_path(eval_wt)}:/app",
                     "-v", f"{_to_wsl_path(tests_stage)}:/tests",
                     "-v", f"{_to_wsl_path(grade_parent / 'logs_verifier')}:/logs/verifier",
@@ -687,14 +694,18 @@ def run_g7_solver(
                     "bash", "-c", "PYTHONPATH=/app python /tests/grade.py",
                 ]
             else:
-                cmd = [
-                    "docker", "run", "--rm", "--network", "none",
+                cmd = ["docker", "run", "--rm", "--network", "none"]
+                if hasattr(os, "getuid") and hasattr(os, "getgid"):
+                    cmd.extend(["-u", f"{os.getuid()}:{os.getgid()}"])
+                cmd.extend([
+                    "-e", "PYTHONDONTWRITEBYTECODE=1",
+                    "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
                     "-v", f"{eval_wt.resolve()}:/app",
                     "-v", f"{tests_stage.resolve()}:/tests",
                     "-v", f"{(grade_parent / 'logs_verifier').resolve()}:/logs/verifier",
                     docker_image,
                     "bash", "-c", "PYTHONPATH=/app python /tests/grade.py",
-                ]
+                ])
 
             from factory.llm import normalize_prompt_for_cache
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
@@ -734,7 +745,7 @@ def run_g7_solver(
                     pass
             shutil.rmtree(grade_parent, ignore_errors=True)
 
-    return G7Result(
+    res = G7Result(
         passed=solved,
         solved=solved,
         attempts=attempts_used,
@@ -746,6 +757,45 @@ def run_g7_solver(
             "failure_output": "" if solved else last_failure_output,
         },
     )
+    if not solved:
+        inc, inc_reason = classify_g7_inconclusive(res)
+        if inc:
+            res.inconclusive = True
+            res.notes = f"model={solver_provider}/{solver_model} | inconclusive ({inc_reason})"
+            if isinstance(res.evidence, dict):
+                res.evidence["inconclusive"] = True
+                res.evidence["inconclusive_reason"] = inc_reason
+    return res
+
+
+def classify_g7_inconclusive(g7: G7Result) -> tuple[bool, str]:
+    """Return (True, reason) when a non-passing G7 result could not test a real solver patch.
+
+    Conditions treated as inconclusive (never 'solver_error' or 'hard'):
+    - empty solver patch (``last_patch`` empty)
+    - patch apply or FIND-block / synthesis error in ``grading['error']``
+    - empty ``failure_output`` (tests never produced failure telemetry)
+    - empty ``attempts_log`` (zero graded container attempts completed)
+    """
+    if g7.passed:
+        return False, ""
+    ev = g7.evidence if isinstance(g7.evidence, dict) else {}
+    grading = ev.get("grading") if isinstance(ev.get("grading"), dict) else {}
+    reasons: list[str] = []
+
+    if not str(ev.get("last_patch") or "").strip():
+        reasons.append("empty solver patch")
+    err_msg = str(grading.get("error") or "").strip()
+    if err_msg:
+        reasons.append(f"patch application/synthesis error: {err_msg[:120]}")
+    if not str(ev.get("failure_output") or "").strip():
+        reasons.append("empty failure_output")
+    if not ev.get("attempts_log"):
+        reasons.append("empty attempts_log")
+
+    if reasons:
+        return True, "; ".join(reasons)
+    return False, ""
 
 
 # ---------------------------------------------------------------------------

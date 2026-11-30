@@ -1,0 +1,37 @@
+{
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "When `help_option_groups` is `None`, command help formatting remains unchanged."
+    },
+    {
+      "id": "AC2",
+      "text": "When it is set, help renders nonempty named sections in mapping order. Within each section, options appear in the order of their parameter names in the corresponding list."
+    },
+    {
+      "id": "AC3",
+      "text": "After the named sections, help renders a default Options section for unlisted visible options, in their normal order. This includes the generated help option when it is present and unlisted. Omit any section that has no help rows."
+    },
+    {
+      "id": "AC4",
+      "text": "Listed hidden options remain hidden. They count as known names for validation but do not produce help rows."
+    },
+    {
+      "id": "AC5",
+      "text": "During help generation, reject an unknown option parameter name or a name listed more than once with the `ValueError` specified below. Validation includes names assigned to otherwise empty or hidden-only sections."
+    },
+    {
+      "id": "AC6",
+      "text": "Grouping does not change usage, help text, epilog, non-option help records, command listings, parsing, or shell completion, except for the specified placement of option help rows. Existing help-generation method overrides retain their normal dispatch behavior."
+    },
+    {
+      "id": "AC7",
+      "text": "The entire existing repository test suite continues to pass without regression. Do not introduce eager top-level standard-library imports that violate existing startup import constraints."
+    }
+  ],
+  "symbols": [
+    "Command.__init__",
+    "Command.format_options",
+    "Command.format_help"
+  ]
+}

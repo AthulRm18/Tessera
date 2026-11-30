@@ -10,7 +10,6 @@
   "tests/feature/test_scoped_choice_availability.py::test_unrelated_instance_uses_original_choices_with_active_scope",
   "tests/feature/test_scoped_choice_availability.py::test_copied_context_inherits_snapshot_and_changes_are_independent",
   "tests/feature/test_scoped_choice_availability.py::test_async_tasks_and_threads_do_not_leak_scopes",
-  "tests/feature/test_scoped_choice_availability.py::test_unscoped_choices_before_availability_variable_exists",
   "tests/feature/test_scoped_choice_availability.py::test_original_metadata_and_representation_are_unchanged",
   "tests/feature/test_scoped_choice_availability.py::test_nested_empty_scope_restores_all_observable_surfaces",
   "tests/feature/test_scoped_choice_availability.py::test_import_remains_light_and_unscoped_cli_still_works"

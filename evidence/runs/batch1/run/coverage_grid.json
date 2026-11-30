@@ -1,0 +1,90 @@
+{
+  "plans": [
+    {
+      "plan_id": "task_001_types_parameter_va",
+      "module": "src/click/types.py",
+      "behaviour_axis": "parameter_validation_rules",
+      "interaction_partner": null,
+      "title": "Restrict Path values by suffix",
+      "description": "Add an optional allowed_suffixes keyword to Path. When provided, it must be a non-empty tuple of non-empty strings, and converted paths must end with one of those suffixes using case-sensitive matching. Reject non-matching values through the existing parameter validation error mechanism. The special '-' value remains exempt when allow_dash is enabled. Include the configured suffixes in to_info_dict; omitting the keyword preserves current behavior.",
+      "target_symbols": [
+        "Path",
+        "Path.convert",
+        "Path.to_info_dict"
+      ],
+      "quoted_excerpt": "    def __init__(self, exists, file_okay, dir_okay, writable, readable, resolve_path, allow_dash, path_type, executable)",
+      "missing_behaviour": "Path does not currently support restricting accepted values to a configured set of suffixes.",
+      "proposed_symbols": [
+        "allowed_suffixes"
+      ]
+    },
+    {
+      "plan_id": "task_002_termui_custom_param",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "custom_param_type",
+      "interaction_partner": "src/click/decorators.py",
+      "title": "Limit prompt conversion attempts",
+      "description": "Add a max_attempts keyword to prompt for callers using custom parameter types. When set to a positive integer, count failed value conversions and raise click.Abort after displaying the error for the last allowed failure. A successful conversion returns normally; confirmation mismatches do not count as conversion failures. The default, None, preserves unlimited retries. Reject non-positive values with ValueError.",
+      "target_symbols": [
+        "prompt"
+      ],
+      "quoted_excerpt": "    if value_proc is None:\n        value_proc = convert_type(type, default)",
+      "missing_behaviour": "A caller cannot currently limit how many times prompt retries after a custom parameter type rejects input.",
+      "proposed_symbols": [
+        "max_attempts"
+      ]
+    },
+    {
+      "plan_id": "task_003_decorators_option_inter",
+      "module": "src/click/decorators.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/core.py",
+      "title": "Mutually exclusive command-line options",
+      "description": "Extend the option decorator with an exclusive_with keyword accepting a sequence of other option parameter names. After parsing, reject an invocation when both the decorated option and any named option were explicitly supplied on the command line, regardless of their order. Defaults, environment variables, and prompt values do not trigger the conflict. Report the conflicting option names as a usage error before invoking the command callback. A one-sided declaration is sufficient.",
+      "target_symbols": [
+        "option"
+      ],
+      "quoted_excerpt": "    \"\"\"Attaches an option to the command.  All positional arguments are",
+      "missing_behaviour": "Options cannot currently declare that explicit command-line use conflicts with another option.",
+      "proposed_symbols": [
+        "exclusive_with"
+      ]
+    },
+    {
+      "plan_id": "task_004_core_help_formatt",
+      "module": "src/click/core.py",
+      "behaviour_axis": "help_formatting_behaviour",
+      "interaction_partner": "src/click/shell_completion.py",
+      "title": "Group options in command help",
+      "description": "Add a help_option_groups keyword to Command. It accepts an ordered mapping of section headings to lists of option parameter names. When set, help displays visible options in the specified sections and order, followed by an Options section containing unlisted visible options in their normal order, including the generated help option. Reject unknown names or names listed more than once with ValueError during help generation. Hidden options remain hidden. When the keyword is omitted, help formatting remains unchanged; parsing and shell completion are unaffected.",
+      "target_symbols": [
+        "Command.__init__",
+        "Command.format_options",
+        "Command.format_help"
+      ],
+      "quoted_excerpt": "        self.format_usage(ctx, formatter)\n        self.format_help_text(ctx, formatter)\n        self.format_options(ctx, formatter)\n        self.format_epilog(ctx, formatter)",
+      "missing_behaviour": "Command help does not support assigning options to named, ordered sections.",
+      "proposed_symbols": [
+        "help_option_groups"
+      ]
+    },
+    {
+      "plan_id": "task_005_shell_completion_context_or_c",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/utils.py",
+      "title": "Optional unique command completion for chained groups",
+      "description": "Add an opt-in `unique_chain_commands` class attribute to `ShellComplete`, defaulting to false. When enabled, completion for a chained Click group excludes subcommands already invoked in the current chain, while retaining all other matching subcommands. Identify invoked commands through command parsing rather than by matching raw argument strings, so option values and positional arguments do not count as invocations. Apply the rule independently to each chained group context and leave option and argument completions unchanged.",
+      "target_symbols": [
+        "ShellComplete",
+        "ShellComplete.get_completions"
+      ],
+      "quoted_excerpt": "        return obj.shell_complete(ctx, incomplete)",
+      "missing_behaviour": "Shell completion does not offer an opt-in policy to exclude previously invoked subcommands from chained group suggestions.",
+      "proposed_symbols": [
+        "unique_chain_commands"
+      ]
+    }
+  ],
+  "created_at": "2026-11-30T00:42:22.480256"
+}

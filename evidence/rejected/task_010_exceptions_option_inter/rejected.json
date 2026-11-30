@@ -1,0 +1,16 @@
+{
+  "task_id": "task_010_exceptions_option_inter",
+  "title": "Merge Multiple Option Values Across Sources",
+  "module": "src/click/exceptions.py",
+  "behaviour_axis": "option_interaction_or_precedence",
+  "reason": "Reference patch adds no executable lines under src/",
+  "first_failing_gate": "Precheck_patch",
+  "repairs": 0,
+  "gates": {
+    "Precheck_patch": {
+      "passed": false,
+      "added_executable_lines": 0,
+      "src_prefix": "src/"
+    }
+  }
+}

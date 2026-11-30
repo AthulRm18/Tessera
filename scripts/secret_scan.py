@@ -1,7 +1,9 @@
 """Secret scan over working tree and full git log history."""
 
+import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 PATTERNS = [
@@ -28,10 +30,14 @@ def scan_text(text: str, source_label: str) -> list[str]:
     return findings
 
 def main():
+    parser = argparse.ArgumentParser(description="Secret scan over staged/working tree and git history")
+    parser.add_argument("--staged", action="store_true", help="Scan staged files (`git diff --cached`) instead of full working tree")
+    args = parser.parse_args()
+
     print("=== TESSERA HYGIENE & SECRET SCAN ===\n")
 
-    # 1. Check git ls-files
-    print("1. Checking git ls-files for forbidden tracked paths...")
+    # 1. Check git ls-files (plus staged files)
+    print("1. Checking git ls-files for forbidden tracked/staged paths...")
     res = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True)
     tracked = res.stdout.splitlines()
 
@@ -59,31 +65,51 @@ def main():
             print(f"    - {f} (matched {pat})")
     else:
         print("  [PASS] Clean git ls-files. Zero stand-in repos, .env, runs, or caches tracked.")
-        print(f"  Total tracked files: {len(tracked)}")
+        print(f"  Total tracked/staged files: {len(tracked)}")
 
-    # 2. Secret scan on working tree
-    print("\n2. Scanning working tree files for secrets...")
-    working_tree_findings = []
-    root = Path(".")
-    for path in root.rglob("*"):
-        if path.is_file():
-            # Skip git internals, virtual environment, and stand-in repos
-            rel = path.as_posix()
-            if any(skip in rel for skip in [".git/", ".venv/", "_standin_", "jobs/", "node_modules/"]):
-                continue
-            try:
-                content = path.read_text(encoding="utf-8", errors="ignore")
-                findings = scan_text(content, rel)
-                working_tree_findings.extend(findings)
-            except Exception:
-                pass
+    # 2. Secret scan on staged files (when --staged) or tracked/working tree (skipping gitignored local .env)
+    findings_section2 = []
+    if args.staged:
+        print("\n2. Scanning staged files (git diff --cached --name-only) for secrets...")
+        st_res = subprocess.run(
+            ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        staged_paths = [Path(p) for p in st_res.stdout.splitlines() if p.strip()]
+        print(f"  Staged files scanned: {len(staged_paths)}")
+        for path in staged_paths:
+            if path.is_file():
+                try:
+                    content = path.read_text(encoding="utf-8", errors="ignore")
+                    findings_section2.extend(scan_text(content, path.as_posix()))
+                except Exception:
+                    pass
+    else:
+        print("\n2. Scanning working tree files (excluding gitignored .env/.env.local) for secrets...")
+        root = Path(".")
+        for path in root.rglob("*"):
+            if path.is_file():
+                rel = path.as_posix()
+                if rel in (".env", ".env.local"):
+                    continue
+                if any(skip in rel for skip in [".git/", ".venv/", "_standin_", "jobs/", "node_modules/", "runs/"]):
+                    continue
+                try:
+                    content = path.read_text(encoding="utf-8", errors="ignore")
+                    findings_section2.extend(scan_text(content, rel))
+                except Exception:
+                    pass
 
-    if working_tree_findings:
-        print("  [FAIL] Secrets found in working tree:")
-        for f in working_tree_findings:
+    if findings_section2:
+        label = "staged files" if args.staged else "working tree"
+        print(f"  [FAIL] Secrets found in {label}:")
+        for f in findings_section2:
             print(f"    - {f}")
     else:
-        print("  [PASS] Zero secrets found in working tree.")
+        label = "staged files" if args.staged else "working tree"
+        print(f"  [PASS] Zero secrets found in {label}.")
 
     # 3. Secret scan on full git history
     print("\n3. Scanning full git log history (git log -p)...")
@@ -98,6 +124,8 @@ def main():
         print("  [PASS] Zero secrets found in entire git commit history.")
 
     print("\n=== SCAN COMPLETE ===")
+    if forbidden_found or findings_section2 or git_findings:
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()

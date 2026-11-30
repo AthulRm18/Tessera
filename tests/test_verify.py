@@ -61,3 +61,44 @@ def test_verify_good_package_end_to_end(
     assert result.g1_passed
     assert result.g2_passed
     assert result.g3_passed
+
+
+def test_build_harbor_subprocess_cmd_respects_env_and_path(monkeypatch, tmp_path: Path) -> None:
+    import subprocess
+    from factory import generator
+    from factory.verify import build_harbor_subprocess_cmd, harbor_uses_wsl
+
+    # 1. TESSERA_HARBOR_CMD override (e.g. "wsl harbor")
+    monkeypatch.setenv("TESSERA_HARBOR_CMD", "wsl harbor")
+    assert build_harbor_subprocess_cmd(["run", "-p", "samples/t1"]) == ["wsl", "harbor", "run", "-p", "samples/t1"]
+
+    # 2. Native harbor from PATH when TESSERA_HARBOR_CMD is unset
+    monkeypatch.delenv("TESSERA_HARBOR_CMD", raising=False)
+    monkeypatch.setattr("factory.verify.shutil.which", lambda name: "/usr/local/bin/harbor" if name == "harbor" else None)
+    assert build_harbor_subprocess_cmd(["--version"]) == ["/usr/local/bin/harbor", "--version"]
+
+    # 3. generator._run_official_harbor_check uses the same builder (no hardcoded user path)
+    captured_cmds: list[list[str]] = []
+
+    class _FakeProc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def _fake_run(cmd, **_kwargs):
+        captured_cmds.append(cmd)
+        out_idx = cmd.index("-o") + 1
+        out_dir = Path(cmd[out_idx])
+        (out_dir / "trial1").mkdir(parents=True, exist_ok=True)
+        reward = "0.0" if cmd[cmd.index("-a") + 1] == "nop" else "1.0"
+        (out_dir / "trial1" / "reward.txt").write_text(reward, encoding="utf-8")
+        return _FakeProc()
+
+    monkeypatch.setenv("TESSERA_HARBOR_CMD", "harbor")
+    monkeypatch.setattr("factory.generator.harbor_uses_wsl", lambda: False)
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    res = generator._run_official_harbor_check(tmp_path / "pkg", tmp_path / "run", "task_001", timeout_s=30)
+    assert res["passed"] is True
+    assert captured_cmds[0][0] == "harbor"
+    assert captured_cmds[1][0] == "harbor"
+    assert isinstance(harbor_uses_wsl(), bool)

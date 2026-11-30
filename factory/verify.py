@@ -82,20 +82,67 @@ def check_package_structure(pkg_path: Path) -> tuple[bool, list[str]]:
     return (len(errors) == 0), errors
 
 
+def harbor_uses_wsl() -> bool:
+    """Return True when Harbor runs inside WSL2 rather than the native Windows host."""
+    if sys.platform != "win32":
+        return False
+    override = os.environ.get("TESSERA_HARBOR_CMD", "").strip()
+    if override:
+        import shlex
+        parts = shlex.split(override)
+        return bool(parts) and Path(parts[0]).name.lower().startswith("wsl")
+    return shutil.which("harbor") is None
+
+
+def build_harbor_subprocess_cmd(
+    harbor_args: list[str],
+    cwd_posix: str | None = None,
+) -> list[str]:
+    """Build subprocess argv for invoking Harbor consistently on Linux/WSL/Windows.
+
+    Precedence:
+      1. ``TESSERA_HARBOR_CMD`` env var (e.g. ``"wsl harbor"`` or ``"harbor"``)
+      2. ``harbor`` resolved from ``PATH`` via ``shutil.which("harbor")``
+      3. Windows WSL2 fallback running login shell ``bash -lc`` (no hardcoded paths or distros)
+    """
+    override = os.environ.get("TESSERA_HARBOR_CMD", "").strip()
+    if override:
+        import shlex
+        return [*shlex.split(override), *harbor_args]
+
+    on_path = shutil.which("harbor")
+    if on_path:
+        return [on_path, *harbor_args]
+
+    if sys.platform == "win32":
+        import shlex
+        quoted_args = " ".join(shlex.quote(a) for a in harbor_args)
+        prefix = f"cd {shlex.quote(cwd_posix)} && " if cwd_posix else ""
+        script = f'export PATH="$HOME/.local/bin:$PATH" && {prefix}harbor {quoted_args}'
+        return ["wsl", "-e", "bash", "-lc", script]
+
+    return ["harbor", *harbor_args]
+
+
 def _run_container_cmd(cmd: str, timeout_s: float = 180.0) -> subprocess.CompletedProcess[str]:
     """Execute a bash command in WSL2 (if on Windows) or natively (if on Linux)."""
     if sys.platform == "win32":
-        wsl_cmd = ["wsl", "-d", "Ubuntu", "-e", "bash", "-c", cmd]
+        wsl_cmd = ["wsl", "-e", "bash", "-lc", cmd]
         return subprocess.run(wsl_cmd, capture_output=True, text=True, timeout=timeout_s)
     else:
         return subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout_s)
 
 
 def is_container_runtime_available() -> bool:
-    """Check if Harbor and Docker are runnable via WSL2 or native Linux."""
+    """Check if Harbor and Docker are runnable via PATH/TESSERA_HARBOR_CMD or WSL2."""
     try:
-        proc = _run_container_cmd("export PATH=\"$HOME/.local/bin:$PATH\" && harbor --version && docker ps", timeout_s=15.0)
-        return proc.returncode == 0
+        harbor_ver_cmd = build_harbor_subprocess_cmd(["--version"])
+        p_h = subprocess.run(harbor_ver_cmd, capture_output=True, text=True, timeout=15.0)
+        if p_h.returncode != 0:
+            return False
+        docker_cmd = ["wsl", "docker", "ps"] if harbor_uses_wsl() else ["docker", "ps"]
+        p_d = subprocess.run(docker_cmd, capture_output=True, text=True, timeout=15.0)
+        return p_d.returncode == 0
     except Exception:
         return False
 
@@ -153,13 +200,11 @@ def verify_package_container(
         console.print("  [yellow]⚠ Container runtime unavailable[/yellow]")
         return res
 
-    # Resolve paths cleanly for Harbor (WSL2 on Windows, POSIX on Linux)
+    # Resolve paths cleanly for Harbor (WSL2 when using WSL, native POSIX/host otherwise)
+    use_wsl = harbor_uses_wsl()
     root_dir = Path.cwd().resolve()
-    wsl_root = _to_wsl_path(root_dir) if sys.platform == "win32" else root_dir.as_posix()
-    try:
-        rel_pkg = pkg.relative_to(root_dir).as_posix()
-    except ValueError:
-        rel_pkg = _to_wsl_path(pkg) if sys.platform == "win32" else pkg.as_posix()
+    wsl_root = _to_wsl_path(root_dir) if use_wsl else root_dir.as_posix()
+    pkg_arg = _to_wsl_path(pkg) if use_wsl else str(pkg)
 
     jobs_root = root_dir / "jobs"
     nop_out_dir = jobs_root / f"verify_{task_id}_nop"
@@ -168,17 +213,16 @@ def verify_package_container(
     shutil.rmtree(oracle_out_dir, ignore_errors=True)
     nop_out_dir.mkdir(parents=True, exist_ok=True)
     oracle_out_dir.mkdir(parents=True, exist_ok=True)
-    wsl_nop_out = _to_wsl_path(nop_out_dir) if sys.platform == "win32" else nop_out_dir.as_posix()
-    wsl_oracle_out = _to_wsl_path(oracle_out_dir) if sys.platform == "win32" else oracle_out_dir.as_posix()
+    nop_out_arg = _to_wsl_path(nop_out_dir) if use_wsl else str(nop_out_dir)
+    oracle_out_arg = _to_wsl_path(oracle_out_dir) if use_wsl else str(oracle_out_dir)
 
     # 2. Run Harbor with nop agent (expect reward 0.0)
     console.print("  [cyan]Running Harbor container check: nop agent (expecting reward 0.0)...[/cyan]")
-    nop_cmd = (
-        f'export PATH="$HOME/.local/bin:$PATH" && '
-        f'cd "{wsl_root}" && '
-        f'harbor run -p "{rel_pkg}" -a nop -k 1 -o "{wsl_nop_out}" --no-delete -y'
+    nop_cmd = build_harbor_subprocess_cmd(
+        ["run", "-p", pkg_arg, "-a", "nop", "-k", "1", "-o", nop_out_arg, "--no-delete", "-y"],
+        cwd_posix=wsl_root if use_wsl else None,
     )
-    nop_proc = _run_container_cmd(nop_cmd, timeout_s=cfg.repo.timeout_s + 120.0)
+    nop_proc = subprocess.run(nop_cmd, capture_output=True, text=True, timeout=cfg.repo.timeout_s + 120.0)
     res.evidence["harbor_nop_stdout"] = nop_proc.stdout
     res.evidence["harbor_nop_stderr"] = nop_proc.stderr
 
@@ -192,12 +236,11 @@ def verify_package_container(
 
     # 3. Run Harbor with oracle agent (expect reward 1.0)
     console.print("  [cyan]Running Harbor container check: oracle agent (expecting reward 1.0)...[/cyan]")
-    oracle_cmd = (
-        f'export PATH="$HOME/.local/bin:$PATH" && '
-        f'cd "{wsl_root}" && '
-        f'harbor run -p "{rel_pkg}" -a oracle -k 1 -o "{wsl_oracle_out}" --no-delete -y'
+    oracle_cmd = build_harbor_subprocess_cmd(
+        ["run", "-p", pkg_arg, "-a", "oracle", "-k", "1", "-o", oracle_out_arg, "--no-delete", "-y"],
+        cwd_posix=wsl_root if use_wsl else None,
     )
-    oracle_proc = _run_container_cmd(oracle_cmd, timeout_s=cfg.repo.timeout_s + 120.0)
+    oracle_proc = subprocess.run(oracle_cmd, capture_output=True, text=True, timeout=cfg.repo.timeout_s + 120.0)
     res.evidence["harbor_oracle_stdout"] = oracle_proc.stdout
     res.evidence["harbor_oracle_stderr"] = oracle_proc.stderr
 

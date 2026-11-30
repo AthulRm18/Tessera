@@ -1,0 +1,571 @@
+{
+  "total_calls": 56,
+  "cache_hits": 1,
+  "mock_calls": 0,
+  "total_input_tokens": 373012,
+  "total_output_tokens": 150225,
+  "total_cost_usd": 1.274496,
+  "estimated_cost_usd": 1.274496,
+  "entries": [
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1076,
+      "output_tokens": 472,
+      "cost_usd": 0.003436,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "e3d24b5e4879",
+      "duration_s": 10.315
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 3387,
+      "output_tokens": 1777,
+      "cost_usd": 0.012272,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "59d94f5d05db",
+      "duration_s": 23.942
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 5780,
+      "output_tokens": 4567,
+      "cost_usd": 0.028615,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "bf3a735cdf37",
+      "duration_s": 52.747
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 7759,
+      "output_tokens": 3663,
+      "cost_usd": 0.026074,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "f911ee60b9bf",
+      "duration_s": 42.911
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 12598,
+      "output_tokens": 1405,
+      "cost_usd": 0.039246,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "5e20e859e54b",
+      "duration_s": 23.339
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 12682,
+      "output_tokens": 1385,
+      "cost_usd": 0.039214,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "a71540ba58a6",
+      "duration_s": 23.415
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1391,
+      "output_tokens": 399,
+      "cost_usd": 0.003386,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "85396e1e9d67",
+      "duration_s": 6.835
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4251,
+      "output_tokens": 1451,
+      "cost_usd": 0.011506,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "48e05b764280",
+      "duration_s": 18.483
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 15441,
+      "output_tokens": 4097,
+      "cost_usd": 0.035926,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "bce4630cb042",
+      "duration_s": 47.176
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 12621,
+      "output_tokens": 824,
+      "cost_usd": 0.033482,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "90b63c6f4f95",
+      "duration_s": 14.527
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 12669,
+      "output_tokens": 785,
+      "cost_usd": 0.033188,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "a7d1e8b5b01b",
+      "duration_s": 13.908
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4491,
+      "output_tokens": 2593,
+      "cost_usd": 0.017456,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "2786cd969102",
+      "duration_s": 30.955
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 12621,
+      "output_tokens": 824,
+      "cost_usd": 0.0,
+      "cache_hit": true,
+      "mock": false,
+      "prompt_hash": "90b63c6f4f95",
+      "duration_s": 0.0
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1277,
+      "output_tokens": 591,
+      "cost_usd": 0.004232,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "0b7452f90937",
+      "duration_s": 8.47
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4291,
+      "output_tokens": 2431,
+      "cost_usd": 0.016446,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "a524fb30ff49",
+      "duration_s": 32.835
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 12001,
+      "output_tokens": 5700,
+      "cost_usd": 0.040501,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "1875783cd510",
+      "duration_s": 65.165
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1496,
+      "output_tokens": 687,
+      "cost_usd": 0.004931,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "1f1697862db8",
+      "duration_s": 10.566
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1897,
+      "output_tokens": 1987,
+      "cost_usd": 0.011832,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "0cc0bee073c1",
+      "duration_s": 28.01
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 7801,
+      "output_tokens": 4817,
+      "cost_usd": 0.031886,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "9dfee1ae8e61",
+      "duration_s": 57.444
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4699,
+      "output_tokens": 3233,
+      "cost_usd": 0.020864,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "055e74cf31b5",
+      "duration_s": 37.965
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4521,
+      "output_tokens": 3384,
+      "cost_usd": 0.021441,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "a14102b97405",
+      "duration_s": 38.983
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1020,
+      "output_tokens": 733,
+      "cost_usd": 0.004685,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "070beaa5a26c",
+      "duration_s": 10.214
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4259,
+      "output_tokens": 1843,
+      "cost_usd": 0.013474,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "8bf04545363f",
+      "duration_s": 26.472
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 12837,
+      "output_tokens": 4624,
+      "cost_usd": 0.035957,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "df530ab0417b",
+      "duration_s": 52.75
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 10605,
+      "output_tokens": 4861,
+      "cost_usd": 0.03491,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "43aace7ccb8a",
+      "duration_s": 55.983
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 11195,
+      "output_tokens": 4266,
+      "cost_usd": 0.032525,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "d6b38ff25468",
+      "duration_s": 49.547
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1044,
+      "output_tokens": 693,
+      "cost_usd": 0.004509,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "ba51ccc0938e",
+      "duration_s": 9.669
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4223,
+      "output_tokens": 2124,
+      "cost_usd": 0.014843,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "2f74cd6c82e9",
+      "duration_s": 29.84
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 10874,
+      "output_tokens": 4767,
+      "cost_usd": 0.034709,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "01179e6394a9",
+      "duration_s": 55.007
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 11039,
+      "output_tokens": 4269,
+      "cost_usd": 0.032384,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "67df5bbff3d8",
+      "duration_s": 49.936
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 12641,
+      "output_tokens": 2368,
+      "cost_usd": 0.048962,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "f703ab513182",
+      "duration_s": 37.615
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1553,
+      "output_tokens": 457,
+      "cost_usd": 0.003838,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "861ad7c4474a",
+      "duration_s": 6.743
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4289,
+      "output_tokens": 1916,
+      "cost_usd": 0.013869,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "a1ce7d8db8c2",
+      "duration_s": 25.322
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 15432,
+      "output_tokens": 4637,
+      "cost_usd": 0.038617,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "4979b1ec9a3b",
+      "duration_s": 53.029
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 15066,
+      "output_tokens": 2116,
+      "cost_usd": 0.051292,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "d9bec3cd97ef",
+      "duration_s": 34.306
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1108,
+      "output_tokens": 501,
+      "cost_usd": 0.003613,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "0d6c877aaa11",
+      "duration_s": 7.43
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1003,
+      "output_tokens": 1858,
+      "cost_usd": 0.010293,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "2261aed19e1e",
+      "duration_s": 24.295
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 7014,
+      "output_tokens": 5327,
+      "cost_usd": 0.033649,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "3269fddc9ba3",
+      "duration_s": 60.869
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 5589,
+      "output_tokens": 6474,
+      "cost_usd": 0.037959,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "174573c07f6c",
+      "duration_s": 73.746
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 5512,
+      "output_tokens": 4629,
+      "cost_usd": 0.028657,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "29b548057ba2",
+      "duration_s": 53.136
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1018,
+      "output_tokens": 517,
+      "cost_usd": 0.003603,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "4f7f1d865db3",
+      "duration_s": 7.619
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 4215,
+      "output_tokens": 2457,
+      "cost_usd": 0.0165,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "d279a00e03c3",
+      "duration_s": 35.758
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 9512,
+      "output_tokens": 4303,
+      "cost_usd": 0.031027,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "2fb6d4e02510",
+      "duration_s": 49.438
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1315,
+      "output_tokens": 884,
+      "cost_usd": 0.005735,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "41ba0f597ef1",
+      "duration_s": 13.967
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 3267,
+      "output_tokens": 2133,
+      "cost_usd": 0.013932,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "01c95f4d8438",
+      "duration_s": 29.19
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 9673,
+      "output_tokens": 5970,
+      "cost_usd": 0.039523,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "a89de837ac3a",
+      "duration_s": 69.251
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1644,
+      "output_tokens": 724,
+      "cost_usd": 0.005264,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "0cbe27c80204",
+      "duration_s": 11.245
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 3763,
+      "output_tokens": 2559,
+      "cost_usd": 0.016558,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "cfd45b649ecb",
+      "duration_s": 34.617
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 14540,
+      "output_tokens": 5612,
+      "cost_usd": 0.0426,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "43e334980c13",
+      "duration_s": 65.232
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 1357,
+      "output_tokens": 725,
+      "cost_usd": 0.004982,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "6f99cfdd360e",
+      "duration_s": 9.934
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 3483,
+      "output_tokens": 2247,
+      "cost_usd": 0.014718,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "122fad744bcf",
+      "duration_s": 29.837
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 6770,
+      "output_tokens": 4943,
+      "cost_usd": 0.031485,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "0827d64709b9",
+      "duration_s": 57.067
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 9181,
+      "output_tokens": 5636,
+      "cost_usd": 0.037361,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "2e3bc323b88f",
+      "duration_s": 64.494
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 8311,
+      "output_tokens": 2646,
+      "cost_usd": 0.043082,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "9e541913630c",
+      "duration_s": 42.359
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "input_tokens": 8347,
+      "output_tokens": 2904,
+      "cost_usd": 0.045734,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "6468830c299a",
+      "duration_s": 45.722
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "input_tokens": 5563,
+      "output_tokens": 430,
+      "cost_usd": 0.007713,
+      "cache_hit": false,
+      "mock": false,
+      "prompt_hash": "63457c6af42a",
+      "duration_s": 7.753
+    }
+  ]
+}

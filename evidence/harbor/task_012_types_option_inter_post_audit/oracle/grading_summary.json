@@ -1,0 +1,24 @@
+{
+  "reward": 1.0,
+  "fail_to_pass_passed": 14,
+  "fail_to_pass_total": 14,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_scoped_choice_availability.py::test_scope_intersects_and_yields_none": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_entry_validation_is_original_exact_and_atomic": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_entry_propagates_iteration_and_equality_errors": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_order_duplicates_and_empty_intersection": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_conversion_normalization_enum_and_override": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_metavars_messages_and_completion": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_cli_help_and_errors_use_scoped_choices": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_exceptional_exit_and_distinct_instances": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_unrelated_instance_uses_original_choices_with_active_scope": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_copied_context_inherits_snapshot_and_changes_are_independent": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_async_tasks_and_threads_do_not_leak_scopes": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_original_metadata_and_representation_are_unchanged": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_nested_empty_scope_restores_all_observable_surfaces": "passed",
+    "tests/feature/test_scoped_choice_availability.py::test_import_remains_light_and_unscoped_cli_still_works": "passed"
+  }
+}

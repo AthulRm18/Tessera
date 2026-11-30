@@ -1,0 +1,42 @@
+[
+  {
+    "task_id": "task_001_types_parameter_va",
+    "module": "src/click/types.py",
+    "behaviour_axis": "parameter_validation_rules",
+    "interaction_partner": null,
+    "accepted": true,
+    "status": "ACCEPTED"
+  },
+  {
+    "task_id": "task_002_termui_custom_param",
+    "module": "src/click/termui.py",
+    "behaviour_axis": "custom_param_type",
+    "interaction_partner": "src/click/decorators.py",
+    "accepted": true,
+    "status": "ACCEPTED"
+  },
+  {
+    "task_id": "task_003_decorators_option_inter",
+    "module": "src/click/decorators.py",
+    "behaviour_axis": "option_interaction_or_precedence",
+    "interaction_partner": "src/click/core.py",
+    "accepted": true,
+    "status": "ACCEPTED"
+  },
+  {
+    "task_id": "task_004_core_help_formatt",
+    "module": "src/click/core.py",
+    "behaviour_axis": "help_formatting_behaviour",
+    "interaction_partner": "src/click/shell_completion.py",
+    "accepted": true,
+    "status": "ACCEPTED"
+  },
+  {
+    "task_id": "task_005_shell_completion_context_or_c",
+    "module": "src/click/shell_completion.py",
+    "behaviour_axis": "context_or_command_chaining",
+    "interaction_partner": "src/click/utils.py",
+    "accepted": true,
+    "status": "ACCEPTED"
+  }
+]

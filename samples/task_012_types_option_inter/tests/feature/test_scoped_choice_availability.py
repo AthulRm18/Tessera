@@ -243,7 +243,6 @@ def test_exceptional_exit_and_distinct_instances():
 
 # AC6
 def test_unrelated_instance_uses_original_choices_with_active_scope():
-    from click.globals import _effective_choices
     from click.globals import choice_availability
 
     scoped = click.Choice(["a", "b"])
@@ -252,7 +251,6 @@ def test_unrelated_instance_uses_original_choices_with_active_scope():
     option = click.Option(["--value"], type=unrelated)
 
     with choice_availability(scoped, ["a"]):
-        assert _effective_choices(unrelated) is unrelated.choices
         assert unrelated.convert("b", None, None) == "b"
         assert unrelated.get_metavar(option, ctx) == "[a|b]"
         assert [item.value for item in unrelated.shell_complete(ctx, option, "")] == [
@@ -260,7 +258,6 @@ def test_unrelated_instance_uses_original_choices_with_active_scope():
             "b",
         ]
 
-    assert _effective_choices(unrelated) is unrelated.choices
     assert unrelated.convert("a", None, None) == "a"
 
 
@@ -345,22 +342,6 @@ def test_async_tasks_and_threads_do_not_leak_scopes():
             assert [future.result(timeout=10) for future in futures] == ["[a]", "[c]"]
         assert metavar() == "[a|b]"
     assert metavar() == "[a|b|c]"
-
-
-# AC8
-def test_unscoped_choices_before_availability_variable_exists(monkeypatch):
-    import click.globals as click_globals
-
-    monkeypatch.delattr(click_globals, "_choice_availability_var", raising=False)
-    choice = click.Choice(["a", "b"])
-    ctx = click.Context(click.Command("cmd"))
-    option = click.Option(["--value"], type=choice)
-
-    assert click_globals._effective_choices(choice) is choice.choices
-    assert choice.convert("b", None, None) == "b"
-    assert choice.get_metavar(option, ctx) == "[a|b]"
-    assert choice.get_invalid_choice_message("x", None) == "'x' is not one of 'a', 'b'."
-    assert [item.value for item in choice.shell_complete(ctx, option, "")] == ["a", "b"]
 
 
 # AC8

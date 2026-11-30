@@ -1,0 +1,75 @@
+{
+  "task_id": "task_012_types_option_inter",
+  "title": "Scoped Choice Availability",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/types.py",
+  "behaviour_axis": "option_interaction_or_precedence",
+  "interaction_partner": "src/click/globals.py",
+  "behaviour_signature": "Add a choice_availability context manager in click.globals that temporarily restricts a specific Choice instance to a subset of its original",
+  "interface": [
+    "click.globals.choice_availability",
+    "click.types.Choice",
+    "click.types.Choice.choices",
+    "click.types.Choice.case_sensitive",
+    "click.types.Choice.normalize_choice",
+    "click.types.Choice.convert",
+    "click.types.Choice.get_metavar",
+    "click.types.Choice.get_missing_message",
+    "click.types.Choice.get_invalid_choice_message",
+    "click.types.Choice.shell_complete",
+    "click.types.Choice.to_info_dict"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`click.globals.choice_availability` creates a synchronous context manager for one `Choice` instance. While active, its effective choices are the intersection of its original choices and every active availability scope for that instance."
+    },
+    {
+      "id": "AC2",
+      "text": "Scope entry validates every supplied allowed value against the original choices. Validation is independent of currently active restrictions and does not use choice normalization. An invalid entry fails without changing availability."
+    },
+    {
+      "id": "AC3",
+      "text": "Effective choices retain original choice order. Duplicate allowed values have no additional effect. An empty effective set is permitted."
+    },
+    {
+      "id": "AC4",
+      "text": "Conversion accepts only effective choices, using the existing normalization behavior, including case sensitivity, context token normalization, enum handling, and overrides of `normalize_choice`. A successful conversion returns the original choice object."
+    },
+    {
+      "id": "AC5",
+      "text": "Metavars, missing-choice messages, invalid-choice messages, and shell completion reflect only effective choices. Existing formatting and completion matching behavior remain unchanged apart from the restricted choice set."
+    },
+    {
+      "id": "AC6",
+      "text": "Nested scopes restore the immediately preceding availability on exit, including exceptional exit. Scopes for distinct `Choice` instances do not affect each other."
+    },
+    {
+      "id": "AC7",
+      "text": "Availability follows Python execution-context propagation: a newly copied context inherits the active restrictions at the time of copying, and subsequent changes in either context do not alter the other. Independent asynchronous tasks and threads must not leak later scope changes into one another."
+    },
+    {
+      "id": "AC8",
+      "text": "The original `choices` attribute, representation, and `to_info_dict` metadata remain unchanged by a scope. Outside scopes, existing behavior remains unchanged."
+    },
+    {
+      "id": "AC9",
+      "text": "Tests cover nested and empty intersections, failed entry, exceptional exit, distinct instances, context isolation, normalization, help and messages, and completion."
+    },
+    {
+      "id": "AC10",
+      "text": "The entire existing repository test suite continues to pass without regression. Preserve existing startup import constraints, including avoiding new eager top-level standard-library imports at module import time."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "actual_files_changed": [
+    "src/click/globals.py",
+    "src/click/types.py"
+  ],
+  "task_shape": "multi_feature_or_module",
+  "changes_multi_feature_or_module": true,
+  "difficulty_label": "hard: solver 0.00",
+  "created_at": "2026-11-30T02:12:32.426340"
+}

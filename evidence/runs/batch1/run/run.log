@@ -1,0 +1,390 @@
+
+tessera run — run_id: 2026-11-30__00-24-41 (target accepted: 5, max candidates:
+12)
+  repo: ./target_repo (base_ref: cf19179e8e2f) | log: 
+runs\click\2026-11-30__00-24-41\run.log
+  budget: max 1,000,000 tok | max est. $3.00 run / $0.45 task
+
+1. Verifying baseline tests & pass_to_pass nodes...
+  ✓ Baseline passed: 2434 tests (15.5s)
+  ✓ Derived 2434 pass_to_pass node IDs
+
+2. Mapping repository symbols...
+  ✓ Mapped 179 files
+
+3. Planning & validating candidates (target 5, max 12)...
+  Planning task_001_types_parameter_va: src/click/types.py × 
+parameter_validation_rules (partner: none)
+
+── Candidate 1/12: task_001_types_parameter_va — Restrict Path values by suffix
+──
+
+Generating Task: task_001_types_parameter_va (Restrict Path values by suffix)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/24 pass) | 2.35s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 15 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/24 pass) | 1.85s
+  ✓ patched (expect PASS): 24 passed, 0 failed, 0 errors, 0 skipped | 1.37s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 22.06s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 24 passed, 0 failed
+  run 2/3: 24 passed, 0 failed
+  run 3/3: 24 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 7/7 (100%, ops: is_not_none_flip, raise_remove, 
+return_val_none, self_fail_remove)
+  ✓ Packaged Harbor task: packages\click\task_001_types_parameter_va (evidence:
+evidence\task_001_types_parameter_va)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_001_types_parameter_va ACCEPTED (est. $0.0414, 182.4s)
+  Planning task_002_termui_custom_param: src/click/termui.py × 
+custom_param_type (partner: src/click/decorators.py)
+
+── Candidate 2/12: task_002_termui_custom_param — Limit prompt conversion 
+attempts ──
+
+Generating Task: task_002_termui_custom_param (Limit prompt conversion 
+attempts)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/25 pass) | 2.53s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 13 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/25 pass) | 2.15s
+  ✗ patched (expect PASS): 21 passed, 4 failed, 0 errors, 0 skipped | 1.84s | 
+rc=1
+  Executing repair #1 after G2 (Fail-to-Pass) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/25 pass) | 2.11s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=['AC5'], missing_symbols=[]
+  Executing repair #2 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/25 pass) | 2.31s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 13 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/25 pass) | 1.99s
+  ✓ patched (expect PASS): 25 passed, 0 failed, 0 errors, 0 skipped | 1.15s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 18.14s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 25 passed, 0 failed
+  run 2/3: 25 passed, 0 failed
+  run 3/3: 25 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 5/5 (100%, ops: is_not_none_flip, raise_remove)
+  ✓ Packaged Harbor task: packages\click\task_002_termui_custom_param 
+(evidence: evidence\task_002_termui_custom_param)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_002_termui_custom_param ACCEPTED (est. $0.0644, 245.5s)
+  Planning task_003_decorators_option_inter: src/click/decorators.py × 
+option_interaction_or_precedence (partner: src/click/core.py)
+
+── Candidate 3/12: task_003_decorators_option_inter — Mutually exclusive 
+command-line options ──
+
+Generating Task: task_003_decorators_option_inter (Mutually exclusive 
+command-line options)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/25 pass) | 2.94s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 12 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/25 pass) | 3.37s
+  ✗ patched (expect PASS): 24 passed, 1 failed, 0 errors, 0 skipped | 2.00s | 
+rc=1
+  Executing repair #1 after G2 (Fail-to-Pass) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/25 pass) | 2.17s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 12 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/25 pass) | 2.45s
+  ✓ patched (expect PASS): 25 passed, 0 failed, 0 errors, 0 skipped | 1.28s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 22.44s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 25 passed, 0 failed
+  run 2/3: 25 passed, 0 failed
+  run 3/3: 25 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 12/12 (100%, ops: is_not_none_flip, neq_to_eq, raise_remove, 
+return_val_none)
+  ✓ Packaged Harbor task: packages\click\task_003_decorators_option_inter 
+(evidence: evidence\task_003_decorators_option_inter)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: partial/fail reward=0.96
+  G7 attempt 2: partial/fail reward=0.96
+  Difficulty signal: G7 solver partial/unsolved (model=openai/gpt-6.1-sol | 
+reward=0.96; recorded, not rejected)
+  ✓ Task task_003_decorators_option_inter ACCEPTED (est. $0.0314, 251.1s)
+  Planning task_004_core_help_formatt: src/click/core.py × 
+help_formatting_behaviour (partner: src/click/shell_completion.py)
+
+── Candidate 4/12: task_004_core_help_formatt — Group options in command help 
+──
+
+Generating Task: task_004_core_help_formatt (Group options in command help)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/20 pass) | 2.66s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=['AC5'], missing_symbols=[]
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/13 pass) | 2.20s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 13 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/13 pass) | 2.19s
+  ✗ patched (expect PASS): 12 passed, 1 failed, 0 errors, 0 skipped | 2.42s | 
+rc=1
+  Executing repair #2 after G2 (Fail-to-Pass) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/16 pass) | 2.09s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 16 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/16 pass) | 1.66s
+  ✓ patched (expect PASS): 16 passed, 0 failed, 0 errors, 0 skipped | 1.79s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 18.71s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 16 passed, 0 failed
+  run 2/3: 16 passed, 0 failed
+  run 3/3: 16 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 5/5 (100%, ops: is_none_flip, not_in_flip, raise_remove)
+  ✓ Packaged Harbor task: packages\click\task_004_core_help_formatt (evidence: 
+evidence\task_004_core_help_formatt)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: partial/fail reward=0.9375
+  G7 attempt 2: partial/fail reward=0.9375
+  Difficulty signal: G7 solver partial/unsolved (model=openai/gpt-6.1-sol | 
+reward=0.9375; recorded, not rejected)
+  ✓ Task task_004_core_help_formatt ACCEPTED (est. $0.0922, 303.7s)
+  Planning task_005_shell_completion_context_or_c: 
+src/click/shell_completion.py × context_or_command_chaining (partner: 
+src/click/utils.py)
+
+── Candidate 5/12: task_005_shell_completion_context_or_c — Optional unique 
+command completion for chained groups ──
+
+Generating Task: task_005_shell_completion_context_or_c (Optional unique 
+command completion for chained groups)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/8 pass) | 1.93s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=["Asserted error match 'completion
+failed' missing from instruction.md"]
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/8 pass) | 1.94s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 8 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/8 pass) | 1.62s
+  ✗ patched (expect PASS): 5 passed, 3 failed, 0 errors, 0 skipped | 1.49s | 
+rc=1
+  Executing repair #2 after G2 (Fail-to-Pass) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/8 pass) | 1.74s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 8 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/8 pass) | 1.45s
+  ✓ patched (expect PASS): 8 passed, 0 failed, 0 errors, 0 skipped | 1.64s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 19.13s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 8 passed, 0 failed
+  run 2/3: 8 passed, 0 failed
+  run 3/3: 8 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 10/12 (83%, ops: is_none_flip, not_in_flip, return_val_none)
+  Survivors: ['M10_return_val_none (src/click/shell_completion.py: return items
+-> return None)', 'M11_return_val_none (src/click/shell_completion.py: return  
+-> return None)']
+  ✓ Packaged Harbor task: packages\click\task_005_shell_completion_context_or_c
+(evidence: evidence\task_005_shell_completion_context_or_c)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: partial/fail reward=0.875
+  G7 attempt 2: partial/fail reward=0.875
+  Difficulty signal: G7 solver partial/unsolved (model=openai/gpt-6.1-sol | 
+reward=0.875; recorded, not rejected)
+  ✓ Task task_005_shell_completion_context_or_c ACCEPTED (est. $0.1984, 395.3s)
+
+5. Cross-task behavioural distinctness check
+  Distinctness diagonal=True: {'task_001_types_parameter_va': 
+{'task_001_types_parameter_va': True, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': False, 'task_004_core_help_formatt': False,
+'task_005_shell_completion_context_or_c': False}, 
+'task_002_termui_custom_param': {'task_001_types_parameter_va': False, 
+'task_002_termui_custom_param': True, 'task_003_decorators_option_inter': 
+False, 'task_004_core_help_formatt': False, 
+'task_005_shell_completion_context_or_c': False}, 
+'task_003_decorators_option_inter': {'task_001_types_parameter_va': False, 
+'task_002_termui_custom_param': False, 'task_003_decorators_option_inter': 
+True, 'task_004_core_help_formatt': False, 
+'task_005_shell_completion_context_or_c': False}, 'task_004_core_help_formatt':
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': False, 'task_004_core_help_formatt': True, 
+'task_005_shell_completion_context_or_c': False}, 
+'task_005_shell_completion_context_or_c': {'task_001_types_parameter_va': 
+False, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': False, 'task_004_core_help_formatt': False,
+'task_005_shell_completion_context_or_c': True}}
+
+
+                     Tessera Summary (2026-11-30__00-24-41)                    
+                                                                               
+  Task             Res    Gates     Nop   Ora     Mut   Solv        Cost   Time
+ ──────────────────────────────────────────────────────────────────────────────
+  task_001_types   PASS   G1-G7 ✓   0.0   1.0     7/7   1.0(1)    $0.041   182s
+  _parameter_va                                                                
+  task_002_termu   PASS   G1-G7 ✓   0.0   1.0     5/5   1.0(1)    $0.064   245s
+  i_custom_param                                                               
+  task_003_decor   PASS   G1-N1 ✓   0.0   1.0   12/12   0.96(2)   $0.031   251s
+  ators_option_i                                                               
+  nter                                                                         
+  task_004_core_   PASS   G1-N1 ✓   0.0   1.0     5/5   0.94(2)   $0.092   304s
+  help_formatt                                                                 
+  task_005_shell   PASS   G1-N1 ✓   0.0   1.0   10/12   0.88(2)   $0.198   395s
+  _completion_co                                                               
+  ntext_or_c                                                                   
+                                                                               
+  Accepted: 5/5 | Rejected: 0 | Tokens: 310,602 | Est. cost: $0.4314 | Cache 
+hits: 17/30 | Wall time: 1609.8s
+
+Detailed Gate / Mutant Operators Summary:
+  task_001_types_parameter_va: accepted=True repairs=0 ops=['is_not_none_flip', 'raise_remove', 'return_val_none', 'self_fail_remove']
+  task_002_termui_custom_param: accepted=True repairs=2 ops=['is_not_none_flip', 'raise_remove']
+  task_003_decorators_option_inter: accepted=True repairs=1 ops=['is_not_none_flip', 'neq_to_eq', 'raise_remove', 'return_val_none']
+  task_004_core_help_formatt: accepted=True repairs=2 ops=['is_none_flip', 'not_in_flip', 'raise_remove']
+  task_005_shell_completion_context_or_c: accepted=True repairs=2 ops=['is_none_flip', 'not_in_flip', 'return_val_none']

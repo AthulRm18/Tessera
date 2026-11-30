@@ -1,0 +1,265 @@
+{
+  "run_id": "2026-11-30__01-25-29",
+  "replay": false,
+  "repo": "./target_repo",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "n_targeted": 5,
+  "accepted": 5,
+  "rejected": 7,
+  "accepted_tasks": [
+    "task_001_types_parameter_va",
+    "task_002_termui_custom_param",
+    "task_006_utils_threshold_or",
+    "task_007_termui_context_or_c",
+    "task_012_types_option_inter"
+  ],
+  "rejected_tasks": [
+    "task_003_decorators_option_inter",
+    "task_004_core_help_formatt",
+    "task_005_shell_completion_context_or_c",
+    "task_008_globals_option_inter",
+    "task_009_shell_completion_option_inter",
+    "task_010_exceptions_option_inter",
+    "task_011_core_option_inter"
+  ],
+  "rejected_reasons": {
+    "task_003_decorators_option_inter": "Reference patch adds no executable lines under src/",
+    "task_004_core_help_formatt": "Insufficient base failure coverage: ratio=0.50 (min 0.80), failed=8 (min 5)",
+    "task_005_shell_completion_context_or_c": "Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules",
+    "task_008_globals_option_inter": "G2 failed after 2 repairs: Feature tests still FAIL after applying the reference patch (failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context', '../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', '../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items', '../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values', '../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged', '../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local', '../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation']).\nht contains 2 more items, first extra item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     -     'redapple',\nE     - ]\n____________________ test_enum_choices_keep_original_values ____________________\n/tests_m0/test_choice_ambient_context.py:166: in test_enum_choices_keep_original_values\n    assert values(choice, None, param, \"red-\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n____________________ test_operations_leave_stack_unchanged _____________________\n/tests_m0/test_choice_ambient_context.py:188: in test_operations_leave_stack_unchanged\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_context_lookup_is_thread_local ______________________\n/tests_m0/test_choice_ambient_context.py:255: in test_context_lookup_is_thread_local\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_fallback_inside_cli_invocation ______________________\n/tests_m0/test_choice_ambient_context.py:278: in test_fallback_inside_cli_invocation\n    assert result.output == \"Red-Apple\\nblueberry\\n\"\nE   AssertionError: assert 'Red-Apple\\n\\n' == 'Red-Apple\\nblueberry\\n'\nE     \nE       Red-Apple\nE     - blueberry\nE     +\n=========================== short test summary info ============================\nFAILED ../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context\nFAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins\nFAILED ../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items\nFAILED ../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values\nFAILED ../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged\nFAILED ../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local\nFAILED ../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation\n========================= 7 failed, 1 passed in 1.71s ==========================",
+    "task_009_shell_completion_option_inter": "feature likely exists or tests do not exercise it (base_fail_ratio=0.39 < 0.50, 7/18 failed)",
+    "task_010_exceptions_option_inter": "Reference patch adds no executable lines under src/",
+    "task_011_core_option_inter": "Reference patch adds no executable lines under src/"
+  },
+  "coverage_table": [
+    {
+      "task_id": "task_001_types_parameter_va",
+      "module": "src/click/types.py",
+      "behaviour_axis": "parameter_validation_rules",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/types.py"
+      ],
+      "task_shape": "single_feature",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_002_termui_custom_param",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "custom_param_type",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/termui.py"
+      ],
+      "task_shape": "single_kwarg_validation",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "overspecified_test",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_003_decorators_option_inter",
+      "module": "src/click/decorators.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/core.py",
+      "actual_files_changed": [],
+      "task_shape": "",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Reference patch adds no executable lines under src/)"
+    },
+    {
+      "task_id": "task_004_core_help_formatt",
+      "module": "src/click/core.py",
+      "behaviour_axis": "help_formatting_behaviour",
+      "interaction_partner": "src/click/shell_completion.py",
+      "actual_files_changed": [
+        "src/click/core.py",
+        "src/click/shell_completion.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Insufficient base failure coverage: ratio=0.50 (min 0.80), failed=8 (min 5))"
+    },
+    {
+      "task_id": "task_005_shell_completion_context_or_c",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/shell_completion.py"
+      ],
+      "task_shape": "single_kwarg_validation",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules)"
+    },
+    {
+      "task_id": "task_006_utils_threshold_or",
+      "module": "src/click/utils.py",
+      "behaviour_axis": "threshold_or_limit",
+      "interaction_partner": "src/click/__init__.py",
+      "actual_files_changed": [
+        "src/click/__init__.py",
+        "src/click/exceptions.py",
+        "src/click/utils.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_007_termui_context_or_c",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/core.py",
+      "actual_files_changed": [
+        "src/click/core.py",
+        "src/click/termui.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_008_globals_option_inter",
+      "module": "src/click/types.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/types.py",
+      "actual_files_changed": [
+        "src/click/types.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (G2 failed after 2 repairs: Feature tests still FAIL after applying the reference patch (failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context', '../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', '../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items', '../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values', '../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged', '../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local', '../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation']).\nht contains 2 more items, first extra item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     -     'redapple',\nE     - ]\n____________________ test_enum_choices_keep_original_values ____________________\n/tests_m0/test_choice_ambient_context.py:166: in test_enum_choices_keep_original_values\n    assert values(choice, None, param, \"red-\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n____________________ test_operations_leave_stack_unchanged _____________________\n/tests_m0/test_choice_ambient_context.py:188: in test_operations_leave_stack_unchanged\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_context_lookup_is_thread_local ______________________\n/tests_m0/test_choice_ambient_context.py:255: in test_context_lookup_is_thread_local\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_fallback_inside_cli_invocation ______________________\n/tests_m0/test_choice_ambient_context.py:278: in test_fallback_inside_cli_invocation\n    assert result.output == \"Red-Apple\\nblueberry\\n\"\nE   AssertionError: assert 'Red-Apple\\n\\n' == 'Red-Apple\\nblueberry\\n'\nE     \nE       Red-Apple\nE     - blueberry\nE     +\n=========================== short test summary info ============================\nFAILED ../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context\nFAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins\nFAILED ../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items\nFAILED ../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values\nFAILED ../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged\nFAILED ../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local\nFAILED ../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation\n========================= 7 failed, 1 passed in 1.71s ==========================)"
+    },
+    {
+      "task_id": "task_009_shell_completion_option_inter",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/shell_completion.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (feature likely exists or tests do not exercise it (base_fail_ratio=0.39 < 0.50, 7/18 failed))"
+    },
+    {
+      "task_id": "task_010_exceptions_option_inter",
+      "module": "src/click/exceptions.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/decorators.py",
+      "actual_files_changed": [],
+      "task_shape": "",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Reference patch adds no executable lines under src/)"
+    },
+    {
+      "task_id": "task_011_core_option_inter",
+      "module": "src/click/core.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/types.py",
+      "actual_files_changed": [],
+      "task_shape": "",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Reference patch adds no executable lines under src/)"
+    },
+    {
+      "task_id": "task_012_types_option_inter",
+      "module": "src/click/types.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/globals.py",
+      "actual_files_changed": [
+        "src/click/globals.py",
+        "src/click/types.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "hard: solver 0.00",
+      "audit_verdict": "solver_error",
+      "accepted": true,
+      "status": "ACCEPTED"
+    }
+  ],
+  "distinctness": {
+    "checked": true,
+    "distinct": true,
+    "matrix": {
+      "task_001_types_parameter_va": {
+        "task_001_types_parameter_va": true,
+        "task_002_termui_custom_param": false,
+        "task_006_utils_threshold_or": false,
+        "task_007_termui_context_or_c": false,
+        "task_012_types_option_inter": false
+      },
+      "task_002_termui_custom_param": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": true,
+        "task_006_utils_threshold_or": false,
+        "task_007_termui_context_or_c": false,
+        "task_012_types_option_inter": false
+      },
+      "task_006_utils_threshold_or": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_006_utils_threshold_or": true,
+        "task_007_termui_context_or_c": false,
+        "task_012_types_option_inter": false
+      },
+      "task_007_termui_context_or_c": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_006_utils_threshold_or": false,
+        "task_007_termui_context_or_c": true,
+        "task_012_types_option_inter": false
+      },
+      "task_012_types_option_inter": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_006_utils_threshold_or": false,
+        "task_007_termui_context_or_c": false,
+        "task_012_types_option_inter": true
+      }
+    }
+  },
+  "packages_dir": "packages\\click",
+  "samples_dir": "samples",
+  "wall_time_s": 3066.51,
+  "total_calls": 56,
+  "cache_hits": 1,
+  "total_input_tokens": 373012,
+  "total_output_tokens": 150225,
+  "total_tokens": 523237,
+  "estimated_cost_usd": 1.274496
+}

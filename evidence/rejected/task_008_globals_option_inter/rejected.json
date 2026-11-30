@@ -1,0 +1,114 @@
+{
+  "task_id": "task_008_globals_option_inter",
+  "title": "Ambient context fallback for choice matching",
+  "module": "src/click/globals.py",
+  "behaviour_axis": "option_interaction_or_precedence",
+  "reason": "G2 failed after 2 repairs: Feature tests still FAIL after applying the reference patch (failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context', '../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', '../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items', '../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values', '../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged', '../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local', '../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation']).\nht contains 2 more items, first extra item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     -     'redapple',\nE     - ]\n____________________ test_enum_choices_keep_original_values ____________________\n/tests_m0/test_choice_ambient_context.py:166: in test_enum_choices_keep_original_values\n    assert values(choice, None, param, \"red-\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n____________________ test_operations_leave_stack_unchanged _____________________\n/tests_m0/test_choice_ambient_context.py:188: in test_operations_leave_stack_unchanged\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_context_lookup_is_thread_local ______________________\n/tests_m0/test_choice_ambient_context.py:255: in test_context_lookup_is_thread_local\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_fallback_inside_cli_invocation ______________________\n/tests_m0/test_choice_ambient_context.py:278: in test_fallback_inside_cli_invocation\n    assert result.output == \"Red-Apple\\nblueberry\\n\"\nE   AssertionError: assert 'Red-Apple\\n\\n' == 'Red-Apple\\nblueberry\\n'\nE     \nE       Red-Apple\nE     - blueberry\nE     +\n=========================== short test summary info ============================\nFAILED ../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context\nFAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins\nFAILED ../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items\nFAILED ../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values\nFAILED ../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged\nFAILED ../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local\nFAILED ../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation\n========================= 7 failed, 1 passed in 1.71s ==========================",
+  "first_failing_gate": "G2",
+  "repairs": 2,
+  "gates": {
+    "Precheck_patch": {
+      "passed": true,
+      "added_executable_lines": 22,
+      "src_prefix": "src/"
+    },
+    "Precheck_shape": {
+      "passed": true,
+      "actual_files_changed": [
+        "src/click/types.py"
+      ],
+      "actual_module": "src/click/types.py",
+      "actual_partner": "src/click/types.py",
+      "actual_axis": "option_interaction_or_precedence",
+      "modified_symbols": [
+        "convert_with_context",
+        "complete_with_context"
+      ],
+      "added_kwargs": [],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "violations": []
+    },
+    "Precheck_hygiene": {
+      "passed": true,
+      "violations": []
+    },
+    "G1": {
+      "passed": true,
+      "evidence": "Patch applied cleanly; syntax ok"
+    },
+    "Precheck_base_ratio": {
+      "total": 8,
+      "n_passed": 0,
+      "n_failed": 8,
+      "fail_ratio": 1.0,
+      "passed_ids": [],
+      "failed_ids": [
+        "../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context",
+        "../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins",
+        "../tests_m0/test_choice_ambient_context.py::test_nested_contexts_and_restoration",
+        "../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items",
+        "../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values",
+        "../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged",
+        "../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local",
+        "../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation"
+      ],
+      "failure_types": [
+        "assertion",
+        "assertion"
+      ],
+      "duration_s": 2.29
+    },
+    "G5": {
+      "passed": true,
+      "evidence": {
+        "total_acs": 6,
+        "covered_acs": [
+          "AC1",
+          "AC2",
+          "AC3",
+          "AC4",
+          "AC5",
+          "AC6"
+        ],
+        "test_count": 8,
+        "orphan_tests": [],
+        "missing_symbols": []
+      },
+      "uncovered_criteria": [],
+      "orphan_tests": [],
+      "undeclared_symbols": []
+    },
+    "G2": {
+      "passed": false,
+      "evidence": "Feature tests still FAIL after applying the reference patch (failed=['../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context', '../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins', '../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items', '../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values', '../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged', '../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local', '../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation']).\nht contains 2 more items, first extra item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     -     'redapple',\nE     - ]\n____________________ test_enum_choices_keep_original_values ____________________\n/tests_m0/test_choice_ambient_context.py:166: in test_enum_choices_keep_original_values\n    assert values(choice, None, param, \"red-\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n____________________ test_operations_leave_stack_unchanged _____________________\n/tests_m0/test_choice_ambient_context.py:188: in test_operations_leave_stack_unchanged\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_context_lookup_is_thread_local ______________________\n/tests_m0/test_choice_ambient_context.py:255: in test_context_lookup_is_thread_local\n    assert values(choice, None, param, \"red_\") == [\"redapple\"]\nE   AssertionError: assert [] == ['redapple']\nE     \nE     Right contains one more item: 'redapple'\nE     \nE     Full diff:\nE     + []\nE     - [\nE     -     'redapple',\nE     - ]\n_____________________ test_fallback_inside_cli_invocation ______________________\n/tests_m0/test_choice_ambient_context.py:278: in test_fallback_inside_cli_invocation\n    assert result.output == \"Red-Apple\\nblueberry\\n\"\nE   AssertionError: assert 'Red-Apple\\n\\n' == 'Red-Apple\\nblueberry\\n'\nE     \nE       Red-Apple\nE     - blueberry\nE     +\n=========================== short test summary info ============================\nFAILED ../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context\nFAILED ../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins\nFAILED ../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items\nFAILED ../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values\nFAILED ../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged\nFAILED ../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local\nFAILED ../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation\n========================= 7 failed, 1 passed in 1.71s ==========================",
+      "base_failed": [
+        "../tests_m0/test_choice_ambient_context.py::test_no_context_and_ambient_context",
+        "../tests_m0/test_choice_ambient_context.py::test_explicit_context_wins",
+        "../tests_m0/test_choice_ambient_context.py::test_nested_contexts_and_restoration",
+        "../tests_m0/test_choice_ambient_context.py::test_collisions_case_and_completion_items",
+        "../tests_m0/test_choice_ambient_context.py::test_enum_choices_keep_original_values",
+        "../tests_m0/test_choice_ambient_context.py::test_operations_leave_stack_unchanged",
+        "../tests_m0/test_choice_ambient_context.py::test_context_lookup_is_thread_local",
+        "../tests_m0/test_choice_ambient_context.py::test_fallback_inside_cli_invocation"
+      ],
+      "patched_passed": [
+        "../tests_m0/test_choice_ambient_context.py::test_nested_contexts_and_restoration"
+      ],
+      "failure_types": [
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion"
+      ],
+      "organizer_checks": {
+        "original_repo_works": true,
+        "tests_pass_with_implementation": false,
+        "tests_fail_without_feature": true
+      }
+    }
+  }
+}

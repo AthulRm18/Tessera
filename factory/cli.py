@@ -104,6 +104,7 @@ def _check_distinctness_matrix(
 @app.command()
 def doctor(
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
+    live: bool = typer.Option(False, "--live", help="Require LLM API key/model env vars for live generation"),
 ) -> None:
     """Verify Docker, Harbor 0.25.x, git, Python, env vars, and disk space before running."""
     import shutil
@@ -171,9 +172,11 @@ def doctor(
         "Start Docker Desktop / WSL2 Docker and build the pinned target image",
     ))
 
-    # 4. Harbor 0.25.x on PATH
+    # 4. Harbor 0.25.x on PATH or via TESSERA_HARBOR_CMD
     try:
-        hp = _run_container_cmd('export PATH="$HOME/.local/bin:$PATH" && harbor --version', timeout_s=15.0)
+        import subprocess
+        from factory.verify import build_harbor_subprocess_cmd
+        hp = subprocess.run(build_harbor_subprocess_cmd(["--version"]), capture_output=True, text=True, timeout=15.0)
         h_out = (hp.stdout + hp.stderr).strip()
         harbor_ok = hp.returncode == 0 and ("0.25." in h_out or h_out != "")
         harbor_detail = h_out.splitlines()[-1] if h_out else "harbor not found"
@@ -200,14 +203,8 @@ def doctor(
     env_detail = (
         f"provider={provider or '?'}, LLM_MODEL={llm_model or '?'}, "
         f"LLM_SOLVER_MODEL={solver_model or '?'}, "
-        + (f"{found_key}=set" if found_key else "API_KEY=MISSING")
+        + (f"{found_key}=set" if found_key else "not set (optional for verify/--replay; needed only for live generation)")
     )
-    checks.append((
-        "Env vars (.env)",
-        env_ok,
-        env_detail,
-        "Set LLM_PROVIDER, LLM_MODEL, LLM_SOLVER_MODEL (distinct), and API key in .env",
-    ))
 
     # 6. Disk space >= 2.0 GB
     usage = shutil.disk_usage(Path.cwd())
@@ -231,6 +228,15 @@ def doctor(
         all_ok = all_ok and ok
         status = "[green]✓ PASS[/green]" if ok else "[red]✗ FAIL[/red]"
         table.add_row(name, status, detail, "" if ok else hint)
+
+    # Show Env vars row: required under --live, optional/informational for verify & --replay
+    if env_ok:
+        table.add_row("Env vars (live LLM)", "[green]✓ PASS[/green]", env_detail, "")
+    elif live:
+        all_ok = False
+        table.add_row("Env vars (live LLM)", "[red]✗ FAIL[/red]", env_detail, "Copy .env.example to .env and set API key & distinct models")
+    else:
+        table.add_row("Env vars (live LLM)", "[cyan]ℹ OPTIONAL[/cyan]", env_detail, "Copy .env.example to .env only for live 'tessera run'")
 
     console.print(table)
     if not all_ok:
@@ -447,6 +453,7 @@ def run(
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
     replay: bool = typer.Option(False, "--replay", help="Replay deterministically from cached LLM responses without API keys"),
     cache_dir: str = typer.Option("", "--cache-dir", help="Override LLM disk cache directory (useful with --replay)"),
+    output_dir: str = typer.Option("", "--output-dir", "-o", help="Write runs, packages, samples, and evidence into a fresh isolated directory"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show temp worktree paths and raw LLM debug lines"),
 ) -> None:
     """Plan, generate, validate (G1–G7, N1, Harbor nop/oracle), and package N accepted tasks."""
@@ -487,8 +494,36 @@ def run(
     cfg = _load(config)
     if cache_dir:
         cfg.output.cache_dir = cache_dir
+    elif replay:
+        cpath = Path(cfg.output.cache_dir)
+        bundled_demo_cache = Path("evidence/demo_cache_task001")
+        has_local_cache = cpath.is_dir() and any(cpath.glob("*.json"))
+        if bundled_demo_cache.is_dir() and any(bundled_demo_cache.glob("*.json")):
+            bundled_keys = {p.name for p in bundled_demo_cache.glob("*.json")}
+            cpath_has_demo = cpath.is_dir() and bundled_keys.issubset({p.name for p in cpath.glob("*.json")})
+            if not has_local_cache or (n == 1 and not cpath_has_demo):
+                cfg.output.cache_dir = str(bundled_demo_cache)
+                console.print(f"  [cyan]Using bundled replay cache: {bundled_demo_cache}[/cyan]")
+
+    if replay:
+        pinned_gen = (getattr(cfg.llm, "model_pinned", "") or "").split()[0]
+        pinned_sol = (getattr(cfg.gates, "solver_model_pinned", "") or "").split()[0]
+        inferred_prov = (
+            "openai"
+            if "OPENAI" in cfg.llm.key_env.upper()
+            else ("gemini" if "GEMINI" in cfg.llm.key_env.upper() else "anthropic")
+        )
+        if pinned_gen:
+            os.environ.setdefault(cfg.llm.provider_env, inferred_prov)
+            os.environ.setdefault(cfg.llm.model_env, pinned_gen)
+        if pinned_sol:
+            os.environ.setdefault(cfg.gates.solver_provider_env, inferred_prov)
+            os.environ.setdefault(cfg.gates.solver_model_env, pinned_sol)
 
     rid = run_id or datetime.now().strftime("%Y-%m-%d__%H-%M-%S")
+    if output_dir:
+        out_root = Path(output_dir)
+        cfg.output.runs_dir = str(out_root / "runs")
     run_dir = Path(cfg.output.runs_dir) / rid
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "run.log"
@@ -566,20 +601,32 @@ def run(
             used_cells: set[tuple[str, str, str | None]] = set()
             prior_titles: list[str] = []
 
-            target_packages_dir = Path(cfg.output.packages_dir)
-            target_samples_dir = Path(cfg.output.samples_dir)
-            existing_owners = _read_owners(target_packages_dir)
-            has_foreign_packages = target_packages_dir.exists() and any(
-                d.is_dir() and (d / "task.toml").exists() and existing_owners.get(d.name, "") != rid
-                for d in target_packages_dir.iterdir()
-                if not d.name.startswith("_")
-            )
-            if replay and has_foreign_packages:
-                target_packages_dir = target_packages_dir / "_replays" / rid
-                target_samples_dir = target_samples_dir / "_replays" / rid
+            if output_dir:
+                out_root = Path(output_dir)
+                target_packages_dir = out_root / "packages"
+                target_samples_dir = out_root / "samples"
+                target_evidence_dir = out_root / "evidence"
+            elif replay:
+                target_packages_dir = run_dir / "packages"
+                target_samples_dir = run_dir / "samples"
+                target_evidence_dir = run_dir / "evidence"
                 console.print(
-                    f"  [yellow]Replay guard:[/yellow] preserving existing packages; writing replay outputs to {target_packages_dir}"
+                    f"  [yellow]Replay guard:[/yellow] preserving samples/ and packages/; writing replay outputs under {run_dir}"
                 )
+            else:
+                target_packages_dir = Path(cfg.output.packages_dir)
+                target_samples_dir = Path(cfg.output.samples_dir)
+                target_evidence_dir = Path("evidence")
+                existing_owners = _read_owners(target_packages_dir)
+                has_foreign_packages = target_packages_dir.exists() and any(
+                    d.is_dir() and (d / "task.toml").exists() and existing_owners.get(d.name, "") != rid
+                    for d in target_packages_dir.iterdir()
+                    if not d.name.startswith("_")
+                )
+                if has_foreign_packages:
+                    target_packages_dir = target_packages_dir / "_replays" / rid
+                    target_samples_dir = target_samples_dir / "_replays" / rid
+                    target_evidence_dir = run_dir / "evidence"
 
             def _next_plan(candidate_num: int) -> TaskPlan | None:
                 if candidate_num <= len(planned_history):
@@ -657,6 +704,7 @@ def run(
                             ledger=ledger,
                             pass_to_pass=pass_to_pass,
                             packages_dir=target_packages_dir,
+                            evidence_dir=target_evidence_dir,
                         )
                         if accepted and pkg_path is not None:
                             test_files = list((pkg_path / "tests" / "feature").glob("test_*.py"))
@@ -666,8 +714,8 @@ def run(
                                 rep.accepted = False
                                 rep.first_failing_gate = "Distinctness"
                                 rep.reject_reason = dist_reason
-                                _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg)
-                                guard_package_deletion(pkg_path, rid)
+                                _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg, evidence_dir=target_evidence_dir)
+                                guard_package_deletion(pkg_path, rid, evidence_dir=target_evidence_dir)
                                 shutil.rmtree(pkg_path, ignore_errors=True)
                                 task_reports[plan.plan_id] = rep.model_dump()
                                 rejected_count += 1
@@ -703,8 +751,8 @@ def run(
                                 rep.accepted = False
                                 rep.first_failing_gate = "PortfolioQuota"
                                 rep.reject_reason = quota_err
-                                _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg)
-                                guard_package_deletion(pkg_path, rid)
+                                _persist_rejection(run_dir / plan.plan_id, plan, rep, cfg, evidence_dir=target_evidence_dir)
+                                guard_package_deletion(pkg_path, rid, evidence_dir=target_evidence_dir)
                                 shutil.rmtree(pkg_path, ignore_errors=True)
                                 task_reports[plan.plan_id] = rep.model_dump()
                                 rejected_count += 1
@@ -755,7 +803,7 @@ def run(
                 src_pkg = target_packages_dir / tid
                 dst_pkg = target_samples_dir / tid
                 if src_pkg.exists():
-                    guard_package_write(target_samples_dir, tid, rid)
+                    guard_package_write(target_samples_dir, tid, rid, evidence_dir=target_evidence_dir)
                     if dst_pkg.exists():
                         shutil.rmtree(dst_pkg, ignore_errors=True)
                     shutil.copytree(src_pkg, dst_pkg)
@@ -783,7 +831,7 @@ def run(
                     "accepted": pl.plan_id in accepted_tasks,
                     "status": "ACCEPTED" if pl.plan_id in accepted_tasks else f"REJECTED ({rejected_reasons.get(pl.plan_id, 'n/a')})",
                 })
-            ev_root = Path("evidence")
+            ev_root = target_evidence_dir
             ev_root.mkdir(parents=True, exist_ok=True)
             (ev_root / "coverage_table.json").write_text(json.dumps(coverage_table, indent=2) + "\n", encoding="utf-8", newline="\n")
             (ev_root / "distinctness_matrix.json").write_text(json.dumps(distinctness, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -817,11 +865,16 @@ def run(
 
             console.print("\n")
             console.print(render_run_summary_table(task_reports, rid))
+            cost_label = (
+                "Cost: replayed from cache, no API cost"
+                if replay
+                else f"Est. cost: ${summary['estimated_cost_usd']:.4f}"
+            )
             console.print(
                 f"  Accepted: [green bold]{accepted_count}/{n}[/green bold] | "
                 f"Rejected: [red bold]{rejected_count}[/red bold] | "
                 f"Tokens: {run_summary['total_tokens']:,} | "
-                f"Est. cost: ${summary['estimated_cost_usd']:.4f} | "
+                f"{cost_label} | "
                 f"Cache hits: {summary['cache_hits']}/{summary['total_calls']} | "
                 f"Wall time: {wall_time:.1f}s"
             )
@@ -856,22 +909,58 @@ def run(
 
 @app.command()
 def verify(
-    package_path: Path = typer.Argument(..., help="Path to a Harbor task package folder"),
+    package_path: Path = typer.Argument(..., help="Path to a Harbor task package folder or parent directory (e.g. samples/)"),
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
     quick: bool = typer.Option(False, "--quick", help="Skip 3-run determinism check (1 run only)"),
     native: bool = typer.Option(False, "--native", help="Run native verification instead of container verification"),
 ) -> None:
-    """Clean-room re-validation of one Harbor task package (G1–G4 / Harbor)."""
+    """Clean-room re-validation of one Harbor task package or all packages inside a directory."""
+    from rich.table import Table
+    from factory.verify import verify_package
+
     cfg = _load(config)
     if not package_path.exists():
         console.print(f"[red]✗ Package path does not exist: {package_path}[/red]")
         raise typer.Exit(code=1)
 
-    from factory.verify import verify_package
+    if (package_path / "task.toml").exists():
+        targets = [package_path]
+    else:
+        targets = sorted(
+            d for d in package_path.iterdir()
+            if d.is_dir() and not d.name.startswith("_") and (d / "task.toml").exists()
+        )
+        if not targets:
+            console.print(f"[red]✗ No Harbor task packages (containing task.toml) found in {package_path}[/red]")
+            raise typer.Exit(code=1)
 
-    res = verify_package(package_path, cfg, native=native, check_determinism=not quick)
-    if not res.passed:
-        console.print(f"[red bold]✗ Verification failed for {package_path.name}[/red bold]")
+    results = []
+    for pkg_dir in targets:
+        res = verify_package(pkg_dir, cfg, native=native, check_determinism=not quick)
+        results.append(res)
+
+    if len(targets) > 1:
+        tbl = Table(title=f"Verification Summary ({len(results)} packages)")
+        tbl.add_column("Task", style="bold")
+        tbl.add_column("Mode")
+        tbl.add_column("Structure")
+        tbl.add_column("Checks")
+        tbl.add_column("Result")
+        for r in results:
+            mode = "Harbor Docker" if r.container_verified else "Native Git"
+            struct_s = "[green]✓[/green]" if r.structural_check else "[red]✗[/red]"
+            chk_s = "nop=0.0, oracle=1.0" if (r.container_verified and r.passed) else (
+                f"G1={'✓' if r.g1_passed else '✗'} G2={'✓' if r.g2_passed else '✗'} G3={'✓' if r.g3_passed else '✗'}"
+            )
+            res_s = "[green bold]PASS[/green bold]" if r.passed else "[red bold]FAIL[/red bold]"
+            tbl.add_row(r.task_id, mode, struct_s, chk_s, res_s)
+        console.print("\n")
+        console.print(tbl)
+
+    failed = [r for r in results if not r.passed]
+    if failed:
+        names = ", ".join(r.task_id for r in failed)
+        console.print(f"[red bold]✗ Verification failed for: {names}[/red bold]")
         raise typer.Exit(code=1)
 
 
@@ -880,29 +969,98 @@ def verify(
 @app.command()
 def report(
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
+    raw_json: bool = typer.Option(False, "--json", help="Print full raw run_summary.json files"),
 ) -> None:
-    """Aggregate real metrics from run logs. Never fabricates numbers."""
+    """Aggregate real metrics from run logs and committed evidence. Never fabricates numbers."""
+    from rich import box
+    from rich.table import Table
+
     cfg = _load(config)
     runs_dir = Path(cfg.output.runs_dir)
-    console.print(f"[bold]tessera report[/bold] — scanning {runs_dir}")
-    if not runs_dir.exists():
-        console.print("[yellow]No runs directory yet — run 'tessera run' first.[/yellow]")
+    summary_files: list[tuple[str, Path]] = []
+    if runs_dir.exists():
+        for sf in sorted(runs_dir.glob("*/run_summary.json")):
+            summary_files.append(("local", sf))
+    ev_runs = Path("evidence/runs")
+    if ev_runs.exists():
+        for sf in sorted(ev_runs.glob("*/run_summary.json")):
+            summary_files.append(("evidence", sf))
+        for sf in sorted(ev_runs.glob("*/run/run_summary.json")):
+            summary_files.append(("evidence", sf))
+
+    console.print(f"[bold]tessera report[/bold] — {len(summary_files)} recorded run summary file(s)")
+    if not summary_files:
+        console.print("[yellow]No run summaries found in runs/ or evidence/runs/.[/yellow]")
         raise typer.Exit(code=0)
-    for summary_file in sorted(runs_dir.glob("*/run_summary.json")):
-        console.print(f"\n[cyan]{summary_file}[/cyan]")
-        console.print(summary_file.read_text(encoding="utf-8"))
+
+    if raw_json:
+        for _, sf in summary_files:
+            console.print(f"\n[cyan]{sf}[/cyan]")
+            console.print(sf.read_text(encoding="utf-8"))
+        return
+
+    tbl = Table(title="Tessera Run Summaries (Real Recorded Data)", box=box.SIMPLE_HEAD, padding=(0, 1))
+    tbl.add_column("Src", style="dim", no_wrap=True)
+    tbl.add_column("Run ID", style="bold", overflow="fold", min_width=19)
+    tbl.add_column("Acc/Rej", no_wrap=True)
+    tbl.add_column("Dist", no_wrap=True)
+    tbl.add_column("Tokens", no_wrap=True)
+    tbl.add_column("Est.Cost", no_wrap=True)
+    tbl.add_column("Time", no_wrap=True)
+    for src, sf in summary_files:
+        d = json.loads(sf.read_text(encoding="utf-8"))
+        dist = "5x5 ✓" if (d.get("distinctness") or {}).get("distinct") else "-"
+        cost_val = float(d.get("estimated_cost_usd", 0.0))
+        cost_s = "replayed" if d.get("replay") else f"${cost_val:.4f}"
+        src_s = "evid" if src == "evidence" else src
+        tbl.add_row(
+            src_s,
+            str(d.get("run_id", sf.parent.name)),
+            f"{d.get('accepted', 0)}/{d.get('n_targeted', 0)} (r{d.get('rejected', 0)})",
+            dist,
+            f"{int(d.get('total_tokens', 0)):,}",
+            cost_s,
+            f"{float(d.get('wall_time_s', 0.0)):.0f}s",
+        )
+    console.print(tbl)
+
+    # Also summarize per-task evidence reports if present
+    ev_reports = sorted(Path("evidence").glob("task_*/validation_report.json"))
+    if ev_reports:
+        t_tbl = Table(title="Committed Sample Evidence (`evidence/task_*/`)", box=box.SIMPLE_HEAD, padding=(0, 1))
+        t_tbl.add_column("Task ID", style="bold", overflow="fold")
+        t_tbl.add_column("Shape", overflow="fold")
+        t_tbl.add_column("G6 Mutants", overflow="fold")
+        t_tbl.add_column("Nop/Ora", no_wrap=True)
+        t_tbl.add_column("Solver / Status", overflow="fold")
+        for vp in ev_reports:
+            d = json.loads(vp.read_text(encoding="utf-8"))
+            tid = d["task_id"]
+            g6 = (d.get("gates") or {}).get("G6") or {}
+            harbor = (d.get("gates") or {}).get("Harbor_official") or {}
+            nop_r = (harbor.get("nop") or {}).get("reward", "-")
+            ora_r = (harbor.get("oracle") or {}).get("reward", "-")
+            g7 = (d.get("gates") or {}).get("G7_solver") or {}
+            mut_s = f"{g6.get('killed', 0)}/{g6.get('mutants', 0)} ({float(g6.get('kill_rate', 0.0)):.0%})"
+            solv_s = d.get("difficulty_label") or ("1.0 (solved)" if g7.get("solved") else str(g7.get("notes", "-")))
+            if tid == "task_012_types_option_inter" and (vp.parent / "POST_AUDIT_NOTE.md").exists():
+                mut_s = "6/8 (75% post-audit; 8/8 pre-edit)"
+                solv_s = "solver inconclusive (patch apply error)"
+            t_tbl.add_row(tid, str(d.get("task_shape", "-")), mut_s, f"{nop_r} / {ora_r}", solv_s)
+        console.print(t_tbl)
 
 
 # ── demo ───────────────────────────────────────────────────────────────────
 
 @app.command()
 def demo(
-    replay: bool = typer.Option(False, "--replay", help="Replay a real cached run (clearly labelled)"),
+    replay: bool = typer.Option(False, "--replay", help="Replay a real cached task offline (task_001)"),
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
+    output_dir: str = typer.Option("jobs/demo_replay", "--output-dir", "-o", help="Output directory"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show verbose logs"),
 ) -> None:
-    """Live generate+validate demo (`tessera run -n 2`)."""
-    run(n=2, run_id="", config=config, replay=replay, cache_dir="", verbose=verbose)
+    """Demo command (`--replay` runs task_001 offline at $0; live runs generate 1 task)."""
+    run(n=1, run_id="", config=config, replay=replay, cache_dir="", output_dir=output_dir, verbose=verbose)
 
 
 # ── entry point ────────────────────────────────────────────────────────────

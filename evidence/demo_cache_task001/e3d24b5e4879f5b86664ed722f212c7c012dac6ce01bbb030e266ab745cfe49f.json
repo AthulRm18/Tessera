@@ -1,0 +1,7 @@
+{
+  "content": "{\n  \"title\": \"Aliases for choice values\",\n  \"description\": \"Add an optional aliases keyword to Choice, mapping alternate string tokens to members of choices. Conversion accepts aliases using the same case sensitivity and context token normalization as canonical choices, and returns the canonical choice object. Reject aliases targeting values outside choices at construction. If normalization makes a token match different canonical choices, conversion fails with a parameter error. Help and shell completion continue to show canonical choices only.\",\n  \"target_symbols\": [\"Choice\"],\n  \"quoted_excerpt\": \"    def __init__(self, choices, case_sensitive)\",\n  \"missing_behaviour\": \"Choice does not support alternate input tokens that convert to canonical choice objects.\",\n  \"proposed_new_symbols\": [\"aliases\"]\n}",
+  "input_tokens": 1076,
+  "output_tokens": 472,
+  "model": "gpt-6.1-terra",
+  "prompt_hash": "e3d24b5e4879f5b86664ed722f212c7c012dac6ce01bbb030e266ab745cfe49f"
+}

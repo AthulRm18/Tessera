@@ -1,0 +1,50 @@
+{
+  "task_id": "task_001_types_parameter_va",
+  "title": "Restrict Path values by suffix",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/types.py",
+  "behaviour_axis": "parameter_validation_rules",
+  "interaction_partner": null,
+  "behaviour_signature": "Add an optional allowed_suffixes keyword to Path. When provided, it must be a non-empty tuple of non-empty strings, and converted paths must",
+  "interface": [
+    "Path",
+    "Path.allowed_suffixes",
+    "Path.convert",
+    "Path.to_info_dict",
+    "PathInfoDict"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`allowed_suffixes` accepts `None` or a non-empty tuple containing only non-empty strings. Invalid configurations raise the exceptions specified below when `Path` is constructed."
+    },
+    {
+      "id": "AC2",
+      "text": "For a configured instance, a path passes the suffix restriction if its complete path string ends with any configured suffix. Matching is case-sensitive and does not require a dot or a particular file extension."
+    },
+    {
+      "id": "AC3",
+      "text": "Suffix validation supports the path input and output forms already supported by `Path`, including bytes and path-like values. When path resolution is enabled and applied, match the resolved path. Successful conversion retains the existing return behavior."
+    },
+    {
+      "id": "AC4",
+      "text": "A suffix mismatch raises `BadParameter` with the message specified below, retaining the supplied parameter and context. Existing path validation errors take precedence over a suffix mismatch."
+    },
+    {
+      "id": "AC5",
+      "text": "The special `-` value is exempt from suffix validation when it qualifies for the existing `allow_dash` behavior. Other values remain subject to the restriction."
+    },
+    {
+      "id": "AC6",
+      "text": "`to_info_dict` includes the configured tuple under `allowed_suffixes`. When the setting is `None`, it leaves the existing metadata unchanged."
+    },
+    {
+      "id": "AC7",
+      "text": "Add tests covering valid and invalid configuration, matching and mismatching paths, case sensitivity, bytes and path-like values, resolution, dash handling, metadata, and interaction with existing validation."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "created_at": "2026-11-30T00:25:59.961293"
+}

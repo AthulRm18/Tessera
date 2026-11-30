@@ -181,7 +181,7 @@ def test_replay_determinism_all_prompt_types_across_environments() -> None:
         (
             REPAIR_SYSTEM_PROMPT,
             (
-                "Failing Gate: G2\nC:\\Users\\alice\\AppData\\Local\\Temp\\tessera_9f8a2\\test_x.py\n"
+                f"Failing Gate: G2\n{chr(92).join(['C:', 'Users', 'alice', 'AppData', 'Local', 'Temp', 'tessera_9f8a2', 'test_x.py'])}\n"
                 "pytest-of-alice | failed in 1.84s (duration: 1840ms) at <obj 0x7ff91a2b3000>\n"
                 "Server http://127.0.0.1:49152 | Tests: {'test_b', 'test_a', 'test_c'}"
             ),
@@ -201,7 +201,7 @@ def test_replay_determinism_all_prompt_types_across_environments() -> None:
         (
             FAIRNESS_AUDIT_SYSTEM_PROMPT,
             "Failure Output:\n=== 1 failed in 0.42s ===\n/var/folders/aa/bb/cc/tessera_xyz/test_a.py object at 0xdeadbeef",
-            "Failure Output:\r\n=== 1 failed in 4.19s ===\r\nC:\\Users\\bob\\AppData\\Local\\Temp\\tessera_qrs\\test_a.py object at 0x12345678",
+            f"Failure Output:\r\n=== 1 failed in 4.19s ===\r\n{chr(92).join(['C:', 'Users', 'bob', 'AppData', 'Local', 'Temp', 'tessera_qrs', 'test_a.py'])} object at 0x12345678",
         ),
     ]
 

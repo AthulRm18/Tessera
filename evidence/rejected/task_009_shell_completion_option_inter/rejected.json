@@ -1,0 +1,78 @@
+{
+  "task_id": "task_009_shell_completion_option_inter",
+  "title": "Suppress Already Used Single-Use Options in Completion",
+  "module": "src/click/shell_completion.py",
+  "behaviour_axis": "option_interaction_or_precedence",
+  "reason": "feature likely exists or tests do not exercise it (base_fail_ratio=0.39 < 0.50, 7/18 failed)",
+  "first_failing_gate": "Precheck_base_ratio",
+  "repairs": 0,
+  "gates": {
+    "Precheck_patch": {
+      "passed": true,
+      "added_executable_lines": 23,
+      "src_prefix": "src/"
+    },
+    "Precheck_shape": {
+      "passed": true,
+      "actual_files_changed": [
+        "src/click/shell_completion.py"
+      ],
+      "actual_module": "src/click/shell_completion.py",
+      "actual_partner": null,
+      "actual_axis": "option_interaction_or_precedence",
+      "modified_symbols": [
+        "ShellComplete",
+        "_resolve_incomplete"
+      ],
+      "added_kwargs": [],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "violations": []
+    },
+    "Precheck_hygiene": {
+      "passed": true,
+      "violations": []
+    },
+    "G1": {
+      "passed": true,
+      "evidence": "Patch applied cleanly; syntax ok"
+    },
+    "Precheck_base_ratio": {
+      "total": 18,
+      "n_passed": 11,
+      "n_failed": 7,
+      "fail_ratio": 0.3889,
+      "passed_ids": [
+        "../tests_m0/test_completion_single_use.py::test_all_spellings_of_used_single_use_options_are_suppressed",
+        "../tests_m0/test_completion_single_use.py::test_non_commandline_sources_remain_eligible",
+        "../tests_m0/test_completion_single_use.py::test_prompt_source_remains_eligible",
+        "../tests_m0/test_completion_single_use.py::test_nested_contexts_use_only_the_owning_commands_source",
+        "../tests_m0/test_completion_single_use.py::test_chain_sibling_option_use_does_not_suppress_current_command",
+        "../tests_m0/test_completion_single_use.py::test_parser_recognizes_aliases_attached_values_and_short_clusters[args0]",
+        "../tests_m0/test_completion_single_use.py::test_parser_recognizes_aliases_attached_values_and_short_clusters[args1]",
+        "../tests_m0/test_completion_single_use.py::test_parser_recognizes_aliases_attached_values_and_short_clusters[args2]",
+        "../tests_m0/test_completion_single_use.py::test_parser_recognizes_aliases_attached_values_and_short_clusters[args3]",
+        "../tests_m0/test_completion_single_use.py::test_callbacks_see_owning_current_context_and_stack_is_restored",
+        "../tests_m0/test_completion_single_use.py::test_complete_and_completion_entry_point_preserve_shell_format"
+      ],
+      "failed_ids": [
+        "../tests_m0/test_completion_single_use.py::test_repeatable_options_remain_but_nargs_option_is_single_use",
+        "../tests_m0/test_completion_single_use.py::test_only_complete_words_count_as_prior_use",
+        "../tests_m0/test_completion_single_use.py::test_option_value_completion_is_not_filtered_and_accepts_prefixes",
+        "../tests_m0/test_completion_single_use.py::test_command_candidates_are_filtered_exactly_without_changing_metadata",
+        "../tests_m0/test_completion_single_use.py::test_end_of_options_does_not_apply_new_filter",
+        "../tests_m0/test_completion_single_use.py::test_context_stack_is_restored_when_parameter_callback_raises",
+        "../tests_m0/test_completion_single_use.py::test_complete_returns_empty_string_and_formats_value_completion"
+      ],
+      "failure_types": [
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion"
+      ],
+      "duration_s": 1.93
+    }
+  }
+}

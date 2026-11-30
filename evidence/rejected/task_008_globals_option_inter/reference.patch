@@ -1,0 +1,47 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..da92b6b 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -339,6 +339,42 @@ else:
+         case_sensitive: bool
+ 
+ 
++def _choice_context_fallback(cls: t.Any) -> t.Any:
++    convert = cls.convert
++    shell_complete = cls.shell_complete
++
++    def convert_with_context(
++        self: t.Any, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -> t.Any:
++        if ctx is None:
++            from .globals import get_current_context
++
++            ctx = get_current_context(silent=True)
++
++        return convert(self, value, param, ctx)
++
++    def complete_with_context(
++        self: t.Any, ctx: Context | None, param: Parameter, incomplete: str
++    ) -> list[CompletionItem]:
++        if ctx is None:
++            from .globals import get_current_context
++
++            ctx = get_current_context(silent=True)
++
++        return shell_complete(self, ctx, param, incomplete)
++
++    convert_with_context.__name__ = convert.__name__
++    convert_with_context.__qualname__ = convert.__qualname__
++    convert_with_context.__doc__ = convert.__doc__
++    complete_with_context.__name__ = shell_complete.__name__
++    complete_with_context.__qualname__ = shell_complete.__qualname__
++    complete_with_context.__doc__ = shell_complete.__doc__
++    cls.convert = convert_with_context
++    cls.shell_complete = complete_with_context
++    return cls
++
++
++@_choice_context_fallback
+ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     """The choice type allows a value to be checked against a fixed set
+     of supported values.

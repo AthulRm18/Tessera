@@ -1,0 +1,26 @@
+{
+  "reward": 0.0,
+  "fail_to_pass_passed": 0,
+  "fail_to_pass_total": 16,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_help_option_groups.py::test_none_preserves_existing_help": "failed",
+    "tests/feature/test_help_option_groups.py::test_named_sections_follow_mapping_and_parameter_name_order": "failed",
+    "tests/feature/test_help_option_groups.py::test_same_parameter_name_assigns_all_matching_options": "failed",
+    "tests/feature/test_help_option_groups.py::test_named_section_uses_existing_row_layout": "failed",
+    "tests/feature/test_help_option_groups.py::test_default_section_and_empty_sections": "failed",
+    "tests/feature/test_help_option_groups.py::test_generated_help_can_be_grouped_and_empty_mapping_is_valid": "failed",
+    "tests/feature/test_help_option_groups.py::test_named_options_heading_is_separate_from_default_heading": "failed",
+    "tests/feature/test_help_option_groups.py::test_default_heading_is_localized_but_named_heading_is_literal": "failed",
+    "tests/feature/test_help_option_groups.py::test_hidden_options_are_known_but_have_no_rows": "failed",
+    "tests/feature/test_help_option_groups.py::test_validation_order_and_messages": "failed",
+    "tests/feature/test_help_option_groups.py::test_validation_uses_help_context_parameters": "failed",
+    "tests/feature/test_help_option_groups.py::test_usage_text_epilog_and_non_option_rows_are_preserved": "failed",
+    "tests/feature/test_help_option_groups.py::test_group_command_listing_and_help_method_dispatch": "failed",
+    "tests/feature/test_help_option_groups.py::test_parsing_and_completion_do_not_validate_or_change_candidates": "failed",
+    "tests/feature/test_help_option_groups.py::test_constructor_compatibility_and_keyword_only_interface": "failed",
+    "tests/feature/test_help_option_groups.py::test_click_imports_remain_lightweight": "failed"
+  }
+}
