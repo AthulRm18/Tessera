@@ -207,7 +207,7 @@ def doctor(
         "Harbor 0.25.x",
         harbor_ok,
         harbor_detail,
-        'Install in WSL2/Linux: pip install "harbor==0.25.*" or uv tool install harbor==0.25.0',
+        'Install "harbor==0.25.*" (uv tool install harbor==0.25.0) or remove mismatched Windows harbor to use WSL2 0.25.*',
     ))
 
     # 5. Env vars (never print key values or key properties!)

@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -455,7 +456,7 @@ def run_n1_upstream_novelty(
             )
         else:
             argv = [
-                "python", "-m", "pytest", str(feature_test_path.resolve()), "-v", "--tb=short",
+                sys.executable, "-m", "pytest", str(feature_test_path.resolve()), "-v", "--tb=short",
                 "--no-header", f"--rootdir={wt}", "--import-mode=importlib",
             ]
             rc_t, out_t, err_t = run_argv(argv, cwd=wt, timeout_s=timeout_s, env={"PYTHONPATH": str(wt)})

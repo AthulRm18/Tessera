@@ -16,6 +16,7 @@ Rules:
 from __future__ import annotations
 
 import shutil
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -112,7 +113,7 @@ def _check_syntax(wt: Path, ctx: GateContext) -> tuple[bool, str]:
         if not fpath.exists():
             continue
         if fpath.suffix == ".py":
-            rc, _, stderr = run_argv(["python", "-m", "py_compile", str(fpath)], cwd=wt)
+            rc, _, stderr = run_argv([sys.executable, "-m", "py_compile", str(fpath)], cwd=wt)
             if rc != 0:
                 return False, f"{fname}: {stderr.strip()}"
         elif fpath.suffix in (".js", ".ts", ".mjs"):
@@ -350,7 +351,7 @@ def _run_feature_tests(ctx: GateContext, wt: Path) -> TestResult:
     if ctx.result_format == "pytest":
         # --import-mode=importlib avoids sys.path conflicts; wt is the rootdir
         argv = [
-            "python", "-m", "pytest", *test_files, "-v", "--tb=short", "--no-header",
+            sys.executable, "-m", "pytest", *test_files, "-v", "--tb=short", "--no-header",
             f"--rootdir={wt}", "--import-mode=importlib",
         ]
         rc, stdout, stderr = run_argv(argv, cwd=wt, timeout_s=ctx.timeout_s, env={"PYTHONPATH": str(wt)})

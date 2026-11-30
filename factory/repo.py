@@ -785,11 +785,18 @@ def capture_baseline_pass_to_pass(
             return json.loads(last_line)
 
     # Native fallback
+    import sys
+
     wt_parent = Path(tempfile.mkdtemp(prefix="tessera_p2p_"))
     wt: Path | None = None
     try:
         wt = create_worktree(repo_path, base_commit, "p2p_base", parent_dir=wt_parent)
-        rc, out, _ = run_cmd("python -m pytest -v --tb=no --no-header", cwd=wt, timeout_s=timeout_s, env={"PYTHONPATH": str(wt)})
+        rc, out, _ = run_argv(
+            [sys.executable, "-m", "pytest", "-v", "--tb=no", "--no-header"],
+            cwd=wt,
+            timeout_s=timeout_s,
+            env={"PYTHONPATH": str(wt)},
+        )
         return [
             line.strip().split(" PASSED")[0].strip()
             for line in out.splitlines()
