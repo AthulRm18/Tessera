@@ -39,7 +39,7 @@ Aim to submit by **5 Dec 2026**; hard deadline is **6 Dec 2026**.
 - [x] `docs/TECHNICAL_EXPLANATION.md` covers design decisions, assumptions, reused components, and variation strategy
 - [ ] Walkthrough demo video (5-minute end-to-end screencast including a real rejection) — **Pending human recording**
 - [ ] Submission slide deck completed following organizer template — **Pending human completion**
-- [x] `DECISIONS.md` (`D-001`–`D-020`), `LIMITATIONS.md`, `VALIDATION.md`, and `README.md` up to date
+- [x] `DECISIONS.md` (`D-001`–`D-025`), `LIMITATIONS.md`, `VALIDATION.md`, and `README.md` up to date
 
 ---
 

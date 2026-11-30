@@ -80,7 +80,8 @@ Prerequisites: Python `3.11+` for Tessera (Harbor `0.25.0` itself needs Python `
 - **Windows note:** `.gitattributes` keeps task files LF so they run in Linux containers. Committed evidence paths reach 170 characters, so clone into a short folder or use `git clone -c core.longpaths=true ...`.
 
 ```bash
-# 1. Clone Tessera and prepare target_repo at the pinned Click commit
+# 1. Start in your home folder (avoids read-only dirs such as /mnt/c/WINDOWS/system32), clone Tessera, and prepare target_repo
+cd ~
 git clone https://github.com/AthulRm18/Tessera.git
 cd Tessera
 git clone https://github.com/pallets/click.git target_repo
@@ -149,7 +150,7 @@ Verified on 30 Nov 2026 (Docker `29.3.1`, WSL2 Ubuntu host): `doctor` all PASS, 
 | [docs/VALIDATION.md](docs/VALIDATION.md) | Recomputed Batch 1 & Batch 2 numbers, rejected tasks, and reproduction steps |
 | [docs/MODELS.md](docs/MODELS.md) | Declared AI models, coding assistants, and system tools used |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Honest engineering limits, post-audit survivors, and real failure modes |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log (`D-001`–`D-021`) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log (`D-001`–`D-025`) |
 | [docs/TASK_SCHEMA.md](docs/TASK_SCHEMA.md) | Harbor `0.25.x` package layout and grading rules |
 | [docs/DEMO.md](docs/DEMO.md) | 5-minute walkthrough script and offline replay command |
 | [MANUAL_STEPS.md](MANUAL_STEPS.md) | Operational log (one surgical test edit after the fairness audit (`task_012`), logged in `MANUAL_STEPS.md`) |
@@ -174,6 +175,6 @@ Verified on 30 Nov 2026 (Docker `29.3.1`, WSL2 Ubuntu host): `doctor` all PASS, 
 ---
 
 ## Team — Infinite Loops
-- **Athul R Mohan** — Team Infinite Loops
-- **Gourinath Sunil** — Team Infinite Loops
-- **Atharv Remeshan** — Team Infinite Loops
+- **Athul R Mohan** — Core pipeline architecture (`factory/`), LLM cache & ledger, CLI (`tessera`), validation gates (`G1`–`G7`, `N1`), Batch 1 & Batch 2 runs/evidence, cross-platform Windows fixes, and README/assets (`Athul`, `Athul R Mohan`, and `AthulRm18`; `4` logo commits co-authored with `copilot-swe-agent[bot]`).
+- **Atharv Remeshan** — Container & sandbox security hardening (`D-022`, `tests/test_security.py`), AST private-API gate `Precheck_interface` (`D-023`, `tests/test_private_api.py`), scoped-context quota (`D-024`, `tests/test_scoped_context_quota.py`), fresh-container verification ([scripts/clean_container_check.sh](scripts/clean_container_check.sh)), `.gitattributes` LF enforcement, and `task.toml`/scaffold cleanup (`1c149af`).
+- **Gourinath Sunil** — Validation review, testing support, and presentation/demo preparation (collaborated alongside primary repository workstations; `0` separate git commits).
