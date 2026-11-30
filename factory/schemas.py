@@ -31,6 +31,7 @@ class TaskPlan(BaseModel):
     proposed_symbols: list[str] = Field(default_factory=list)
     require_multi_feature: bool = False
     disallow_single_kwarg: bool = False
+    disallow_scoped_context: bool = False
 
 
 class CoverageGrid(BaseModel):
@@ -73,6 +74,7 @@ class TaskMetadata(BaseModel):
     actual_files_changed: list[str] = Field(default_factory=list)
     task_shape: str = ""
     changes_multi_feature_or_module: bool = False
+    scoped_context_pattern: bool = False
     difficulty_label: str = ""
     created_at: str = Field(default_factory=lambda: datetime.now().isoformat())
 
@@ -163,6 +165,7 @@ class ValidationReport(BaseModel):
     actual_files_changed: list[str] = Field(default_factory=list)
     task_shape: str = ""
     changes_multi_feature_or_module: bool = False
+    scoped_context_pattern: bool = False
     run: dict[str, Any] = Field(default_factory=dict)
 
 

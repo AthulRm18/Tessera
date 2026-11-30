@@ -1,0 +1,11 @@
+# Task packages run inside Linux containers: keep LF on every OS, even with core.autocrlf=true.
+* text=auto eol=lf
+
+# Shell scripts must stay LF or bash fails with "cannot execute: required file not found".
+*.sh text eol=lf
+
+# Patches are applied byte-for-byte; never convert their line endings.
+*.patch -text
+*.diff -text
+
+*.png binary

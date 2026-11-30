@@ -102,3 +102,40 @@ def test_build_harbor_subprocess_cmd_respects_env_and_path(monkeypatch, tmp_path
     assert captured_cmds[0][0] == "harbor"
     assert captured_cmds[1][0] == "harbor"
     assert isinstance(harbor_uses_wsl(), bool)
+
+
+def test_container_verify_reports_harbor_timeout_instead_of_crashing(monkeypatch, tmp_path: Path) -> None:
+    import subprocess
+    from factory import verify
+
+    pkg = tmp_path / "task_slow"
+    pkg.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(verify, "check_package_structure", lambda _p: (True, []))
+    monkeypatch.setattr(verify, "is_container_runtime_available", lambda: True)
+    monkeypatch.setattr(verify, "harbor_uses_wsl", lambda: False)
+    monkeypatch.setenv("TESSERA_HARBOR_CMD", "harbor")
+
+    def _timeout_run(cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", _timeout_run)
+    res = verify.verify_package_container(pkg, FactoryConfig())
+    assert res.passed is False
+    assert any("Harbor nop run timed out" in e for e in res.errors), res.errors
+
+
+def test_official_harbor_check_rejects_on_timeout(monkeypatch, tmp_path: Path) -> None:
+    import subprocess
+    from factory import generator
+
+    def _timeout_run(cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+    monkeypatch.setenv("TESSERA_HARBOR_CMD", "harbor")
+    monkeypatch.setattr("factory.generator.harbor_uses_wsl", lambda: False)
+    monkeypatch.setattr(subprocess, "run", _timeout_run)
+    res = generator._run_official_harbor_check(tmp_path / "pkg", tmp_path / "run", "task_slow", timeout_s=30)
+    assert res["passed"] is False
+    assert res["nop"]["reward"] is None
+    assert "timed out" in res["nop"]["error"]

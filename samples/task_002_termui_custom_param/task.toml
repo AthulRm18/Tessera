@@ -4,7 +4,7 @@ schema_version = "1.4"
 name = "tessera/task_002_termui_custom_param"
 description = "Add an optional default_formatter keyword to prompt. When a default is displayed, call default_formatter with the resolved default value and"
 authors = [
-  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }
+  { name = "Tessera Factory" }
 ]
 
 [metadata]

@@ -10,6 +10,7 @@ Aim to submit by **5 Dec 2026**; hard deadline is **6 Dec 2026**.
 - [x] Portable runtime configuration: target repo and thresholds come from `config.yaml` / `configs/click.yaml`; Click-specific prompts and Dockerfile template are Track 1 defaults; `harbor` resolves from `PATH` or `TESSERA_HARBOR_CMD`
 - [x] Automated pipeline reliability demonstrated (`5/5` Batch 2 tasks generated and accepted; one surgical test edit after the fairness audit (`task_012`), logged in `MANUAL_STEPS.md`)
 - [x] Fresh-machine clone and README quickstart verified on clean WSL2 Linux (`uv sync --frozen --extra dev` + `tessera doctor` + offline `pytest` + `tessera verify samples/` + `tessera report`)
+- [x] Bare-container setup verified: `scripts/clean_container_check.sh` in `python:3.12-slim` → `doctor` PASS, `120 passed`, `nop=0.0` / `oracle=1.0` on all 5 samples (`evidence/clean_container/`)
 
 ---
 
@@ -21,7 +22,7 @@ Aim to submit by **5 Dec 2026**; hard deadline is **6 Dec 2026**.
 - [x] Gates G1–G7 + `G7_audit` evidence saved in `evidence/<task_id>/validation_report.json` for each package
 - [x] Mutation testing (`G6`) kill rates reported for all accepted tasks (`39/41` = `95.12%` overall / `95.00%` mean post-audit: `9/9`, `1/1`, `11/11`, `12/12`, `6/8`; historical pre-edit `task_012` was `8/8` = `100%`)
 - [x] All failure cases and rejected tasks documented honestly in `evidence/runs/batch2/run_summary.json`, `evidence/rejected/`, and `docs/VALIDATION.md`
-- [ ] `MANUAL_STEPS.md` is empty / zero manual edits required *(honest note: one surgical test edit after the fairness audit (`task_012`), logged in `MANUAL_STEPS.md`, alongside Batch 1/Batch 2 archive/restore operational entries)*
+- [ ] `MANUAL_STEPS.md` is empty / zero manual edits required *(honest note: one surgical test edit after the fairness audit (`task_012`), logged in `MANUAL_STEPS.md`, alongside Batch 1/Batch 2 archive/restore operational entries and a metadata-only author-email removal from the 5 `task.toml` files; `Precheck_interface` (D-023) now catches the `task_012` defect automatically, but the samples were not regenerated)*
 
 ---
 

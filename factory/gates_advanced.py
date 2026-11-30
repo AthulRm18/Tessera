@@ -6,9 +6,8 @@ import ast
 import json
 import os
 import re
+import shlex
 import shutil
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -17,7 +16,7 @@ from rich.console import Console
 
 from factory.config import FactoryConfig
 from factory.llm import UsageLedger, call_llm
-from factory.repo import apply_patch, create_worktree, remove_worktree, run_cmd
+from factory.repo import Mount, apply_patch, create_worktree, docker_run, remove_worktree, run_argv, run_cmd
 from factory.schemas import AcceptanceCriterion, G5Result, G6Result, G7Result, GateResult
 
 console = Console()
@@ -230,13 +229,6 @@ def _generate_line_mutants(wt: Path, patch_text: str, max_mutants: int = 12) -> 
     return mutants
 
 
-def _to_wsl_path(win_path: Path) -> str:
-    p = win_path.resolve().as_posix()
-    if len(p) >= 2 and p[1] == ":":
-        return f"/mnt/{p[0].lower()}{p[2:]}"
-    return p
-
-
 def run_g6_mutation(
     repo_path: Path,
     base_commit: str,
@@ -316,32 +308,13 @@ print(json.dumps(results))
 '''
         batch_script.write_text(batch_code, encoding="utf-8", newline="\n")
 
-        if sys.platform == "win32":
-            wt_mnt = _to_wsl_path(wt)
-            mut_mnt = _to_wsl_path(test_stage)
-            cmd = [
-                "wsl", "docker", "run", "--rm", "--network", "none",
-                "-e", "PYTHONDONTWRITEBYTECODE=1",
-                "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
-                "-v", f"{wt_mnt}:/app",
-                "-v", f"{mut_mnt}:/mutants",
-                docker_image,
-                "python", "/mutants/run_mutants.py",
-            ]
-        else:
-            cmd = ["docker", "run", "--rm", "--network", "none"]
-            if hasattr(os, "getuid") and hasattr(os, "getgid"):
-                cmd.extend(["-u", f"{os.getuid()}:{os.getgid()}"])
-            cmd.extend([
-                "-e", "PYTHONDONTWRITEBYTECODE=1",
-                "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
-                "-v", f"{wt.resolve()}:/app",
-                "-v", f"{test_stage.resolve()}:/mutants",
-                docker_image,
-                "python", "/mutants/run_mutants.py",
-            ])
-
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        proc = docker_run(
+            docker_image,
+            ["python", "/mutants/run_mutants.py"],
+            mounts=[Mount(wt, "/app", read_only=False), Mount(test_stage, "/mutants")],
+            env={"PYTHONDONTWRITEBYTECODE": "1", "PYTEST_ADDOPTS": "-p no:cacheprovider"},
+            timeout_s=180,
+        )
         if proc.returncode != 0:
             return G6Result(
                 passed=False,
@@ -476,16 +449,16 @@ def run_n1_upstream_novelty(
             rc_t, out_t, err_t = _run_docker_pytest(
                 wt,
                 docker_image,
-                f"pytest /tests_n1/{feature_test_path.name} -v --tb=short --no-header --rootdir=/tests_n1 --import-mode=importlib",
+                f"pytest {shlex.quote('/tests_n1/' + feature_test_path.name)} -v --tb=short --no-header --rootdir=/tests_n1 --import-mode=importlib",
                 timeout_s,
                 extra_mounts=[(feature_test_path.resolve().parent, "/tests_n1")],
             )
         else:
-            cmd = (
-                f'python -m pytest "{feature_test_path.resolve()}" -v --tb=short --no-header '
-                f'--rootdir={wt} --import-mode=importlib'
-            )
-            rc_t, out_t, err_t = run_cmd(cmd, cwd=wt, timeout_s=timeout_s, env={"PYTHONPATH": str(wt)})
+            argv = [
+                "python", "-m", "pytest", str(feature_test_path.resolve()), "-v", "--tb=short",
+                "--no-header", f"--rootdir={wt}", "--import-mode=importlib",
+            ]
+            rc_t, out_t, err_t = run_argv(argv, cwd=wt, timeout_s=timeout_s, env={"PYTHONPATH": str(wt)})
         upstream_tests_passed = (rc_t == 0)
     finally:
         if wt is not None:
@@ -682,33 +655,18 @@ def run_g7_solver(
             from factory.packager import generate_grade_py
             (tests_stage / "grade.py").write_text(generate_grade_py(), encoding="utf-8", newline="\n")
 
-            if sys.platform == "win32":
-                cmd = [
-                    "wsl", "docker", "run", "--rm", "--network", "none",
-                    "-e", "PYTHONDONTWRITEBYTECODE=1",
-                    "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
-                    "-v", f"{_to_wsl_path(eval_wt)}:/app",
-                    "-v", f"{_to_wsl_path(tests_stage)}:/tests",
-                    "-v", f"{_to_wsl_path(grade_parent / 'logs_verifier')}:/logs/verifier",
-                    docker_image,
-                    "bash", "-c", "PYTHONPATH=/app python /tests/grade.py",
-                ]
-            else:
-                cmd = ["docker", "run", "--rm", "--network", "none"]
-                if hasattr(os, "getuid") and hasattr(os, "getgid"):
-                    cmd.extend(["-u", f"{os.getuid()}:{os.getgid()}"])
-                cmd.extend([
-                    "-e", "PYTHONDONTWRITEBYTECODE=1",
-                    "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
-                    "-v", f"{eval_wt.resolve()}:/app",
-                    "-v", f"{tests_stage.resolve()}:/tests",
-                    "-v", f"{(grade_parent / 'logs_verifier').resolve()}:/logs/verifier",
-                    docker_image,
-                    "bash", "-c", "PYTHONPATH=/app python /tests/grade.py",
-                ])
-
             from factory.llm import normalize_prompt_for_cache
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            proc = docker_run(
+                docker_image,
+                ["bash", "-c", "PYTHONPATH=/app python /tests/grade.py"],
+                mounts=[
+                    Mount(eval_wt, "/app", read_only=False),
+                    Mount(tests_stage, "/tests"),
+                    Mount(grade_parent / "logs_verifier", "/logs/verifier", read_only=False),
+                ],
+                env={"PYTHONDONTWRITEBYTECODE": "1", "PYTEST_ADDOPTS": "-p no:cacheprovider"},
+                timeout_s=180,
+            )
             raw_out = (proc.stdout + ("\n" + proc.stderr if proc.stderr.strip() else "")).strip()
             # Keep feature test output (above VERIFIER GRADING / regression dots) normalized BEFORE slicing
             feat_part = raw_out.split("VERIFIER GRADING:")[0]
@@ -991,6 +949,13 @@ def classify_task_shape(
     )
     changes_multi_feature_or_module = bool(multi_file or multi_feature_single_file)
 
+    # scoped_context_pattern: the feature is a temporary rule active inside a `with` block
+    # (adds a context manager or context-local state), a recurring pattern worth capping per batch.
+    scoped_context_pattern = any(
+        re.match(r"^\+.*(?:@(?:contextlib\.)?contextmanager\b|\bContextVar\b|def __enter__\b)", line)
+        for line in patch_text.replace("\r\n", "\n").splitlines()
+    )
+
     if is_single_kwarg and not multi_file:
         shape = "single_kwarg_validation"
     elif changes_multi_feature_or_module:
@@ -1007,4 +972,5 @@ def classify_task_shape(
         "added_kwargs": added_kwargs,
         "task_shape": shape,
         "changes_multi_feature_or_module": changes_multi_feature_or_module,
+        "scoped_context_pattern": scoped_context_pattern,
     }

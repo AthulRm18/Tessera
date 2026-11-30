@@ -19,7 +19,7 @@ SAMPLE_REPO = Path(__file__).parent / "fixtures" / "sample_repo"
 
 def _git(cmd: str, cwd: Path, check: bool = True) -> subprocess.CompletedProcess:  # type: ignore[type-arg]
     return subprocess.run(
-        cmd, shell=True, cwd=str(cwd), capture_output=True, text=True, check=check
+        cmd, shell=True, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", check=check
     )
 
 

@@ -80,3 +80,17 @@ def test_report_renders_committed_evidence_without_local_runs_dir(tmp_path: Path
     assert res.exit_code == 0, res.output
     assert "2026-11-30__01-25-29" in res.output
     assert "1.2745" in res.output
+
+
+def test_image_build_hint_points_at_a_committed_package_dockerfile(tmp_path: Path, monkeypatch) -> None:
+    from factory.cli import _image_build_hint
+    from factory.config import FactoryConfig
+
+    monkeypatch.chdir(tmp_path)
+    env_dir = tmp_path / "samples" / "task_a" / "environment"
+    env_dir.mkdir(parents=True)
+    (env_dir / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+    cfg = FactoryConfig()
+    cfg.output.samples_dir = "samples"
+    cfg.repo.docker_image = "img:tag"
+    assert _image_build_hint(cfg) == "Start Docker, then run: docker build -t img:tag samples/task_a/environment"

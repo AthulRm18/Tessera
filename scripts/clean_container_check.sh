@@ -1,0 +1,54 @@
+#!/bin/bash
+# Fresh-machine check: set up Tessera from nothing inside a bare python:3.12-slim
+# container and run doctor, the unit tests and Harbor nop/oracle on samples/.
+#
+# Run from the repository root on a Linux host with Docker:
+#   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+#     -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh
+#
+# The repository and /tmp are mounted at the same paths as on the host because
+# Tessera and Harbor start sibling containers through the host Docker daemon,
+# which resolves bind-mount paths on the host. Re-clones ./target_repo.
+set -euo pipefail
+T0=$(date +%s)
+step() { echo; echo "=== [$(( $(date +%s) - T0 ))s] $*"; }
+
+step "system packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl ca-certificates patch >/dev/null
+
+step "docker CLI + compose + buildx plugins"
+curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-29.3.1.tgz | tar xz --strip-components 1 -C /usr/local/bin docker/docker
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose https://github.com/docker/compose/releases/download/v5.1.0/docker-compose-linux-x86_64
+curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-buildx https://github.com/docker/buildx/releases/download/v0.32.1/buildx-v0.32.1.linux-amd64
+chmod +x /usr/local/lib/docker/cli-plugins/*
+docker version --format 'client {{.Client.Version}} / server {{.Server.Version}}'
+
+step "uv + harbor"
+pip install -q uv "harbor==0.25.*"
+harbor --version
+
+step "target_repo at pinned commit"
+git config --global --add safe.directory '*'
+rm -rf target_repo
+git clone -q https://github.com/pallets/click.git target_repo
+git -C target_repo checkout -q cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+git -C target_repo rev-parse HEAD
+
+step "build pinned Click image"
+docker build -q -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
+
+step "uv sync"
+uv sync --frozen --extra dev
+
+step "tessera doctor"
+uv run tessera doctor
+
+step "pytest"
+uv run pytest tests/ -q
+
+step "tessera verify samples/ (Harbor nop + oracle in Docker)"
+uv run tessera verify samples/
+
+step "done"

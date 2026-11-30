@@ -27,7 +27,7 @@ Tessera reads an open-source codebase and automatically **creates, tests, and pa
 | **Upstream Novelty (`N1`)** | **5 / 5** novel | Features do not already exist in Click's latest upstream branch |
 | **Cross-Task Distinctness** | **5 / 5** unique (`0` overlaps) | Each task's tests fail on every other task's solution |
 | **Blind AI Solver (`G7` with `gpt-6.1-sol`)** | **4 / 5** solved (`1.0`), **1 / 5** inconclusive | `task_012` is `solver inconclusive (patch application error; no tests were run against a solver patch)` |
-| **Pipeline Unit Tests & Secret Scan** | **72 / 72** offline passed · **0** secrets | Verified across `tests/` + staged tree/git history scan |
+| **Pipeline Unit Tests & Secret Scan** | **120 / 120** offline passed · **0** secrets | Verified across `tests/` + staged tree/git history scan |
 | **Total Run Cost & Time** | **\$1.2745** est. (`523,237` tok · `3,066.51s`) | `56` calls (`1` hit); accepted tasks `$0.6917` (`283,893` tok) |
 
 ---
@@ -47,11 +47,11 @@ flowchart LR
 ```
 
 ### What the checks mean in plain English
-- **Fast Early Reject (`Prechecks`):** Immediately drops empty patches or features that already pass most tests on the untouched repo (saving time and API cost).
+- **Fast Early Reject (`Prechecks`):** Immediately drops empty patches or features that already pass most tests on the untouched repo (saving time and API cost), and tests that rely on private helpers which only the reference solution introduces and `instruction.md` never declares (`Precheck_interface`, added after Batch 2).
 - **Harbor `nop` vs `oracle`:** Runs inside a clean Docker container — `nop` (no changes) must score **0.0**, and `oracle` (reference patch applied) must score **1.0**.
 - **Mutation Testing (`G6`):** Deliberately breaks lines in our reference fix inside Docker (`--network none`) to prove the new tests catch broken code.
 - **Blind AI Solver + Inconclusive Guard (`G7`):** A separate model tries to solve the task seeing *only* `instruction.md`. Under the post-Batch-2 pipeline fix, empty/synthesis-error solver results are classified `inconclusive` (never `solver_error` or `hard`), skip the fairness audit, and retry once before rejecting (or marking `solver inconclusive` per config); concrete test failures run `G7_audit` (`gpt-6.1-terra`).
-- **Task Variety Rules:** Enforces distinct feature axes, max 2 tasks per `src/` file, and at least 3 tasks spanning 2+ modules or features.
+- **Task Variety Rules:** Enforces distinct feature axes, max 2 tasks per `src/` file, at least 3 tasks spanning 2+ modules or features, and (added after Batch 2) at most 2 tasks built as a scoped `with`-block rule. Known overlap in the submitted set is explained in [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md#3-variation--anti-homogeneity-strategy).
 
 Target repo and thresholds come from [config.yaml](config.yaml) and [configs/click.yaml](configs/click.yaml); Click-specific prompts and a Dockerfile template are defaults for Track 1.
 
@@ -73,10 +73,11 @@ Each folder is a complete Harbor `0.25.x` task (`schema_version = "1.4"`): `inst
 
 ## Quickstart & Judge Verification
 
-Prerequisites: Python `3.11+`, `uv`, `git`, `Docker`, and `Harbor 0.25.0` (resolved from `PATH`, or via optional `TESSERA_HARBOR_CMD`, e.g. `TESSERA_HARBOR_CMD="wsl harbor"`).
+Prerequisites: Python `3.11+` for Tessera (Harbor `0.25.0` itself needs Python `3.12+`), `uv`, `git`, `Docker`, and `Harbor 0.25.0` (resolved from `PATH`, or via optional `TESSERA_HARBOR_CMD`, e.g. `TESSERA_HARBOR_CMD="wsl harbor"`).
 
-- **Network note:** Building task containers via `environment/Dockerfile` downloads `pallets/click` at commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` from GitHub, so **network access is needed at Docker build time**. All feature, regression, and mutation tests then run **offline (`--network none`)**.
+- **Network note:** Building task containers via `environment/Dockerfile` downloads `pallets/click` at commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` from GitHub, so **network access is needed at Docker build time**. All feature, regression, and mutation tests then run **offline (`--network none`)**. Each `task.toml` keeps Harbor's default `network_mode = "public"` because Harbor 0.25's local Docker driver refuses `no-network` ([D-017](docs/DECISIONS.md)); no test needs the network, and the agent cannot fetch the solution because the features are not upstream (`N1`).
 - **API key note:** `tessera doctor`, `pytest`, `tessera verify samples/`, `tessera report`, Harbor `nop`/`oracle`, and `tessera run -n 1 --replay` of `task_001` (using bundled `evidence/demo_cache_task001/`, recorded at commit `3b45a54`) all work out of the box with **no `.env` and `OPENAI_API_KEY` empty (`$0`)** (a full 5-task offline replay is not claimed). Live generation (`tessera doctor --live` / `tessera run`) requires your own API key in `.env`.
+- **Windows note:** `.gitattributes` keeps task files LF so they run in Linux containers. Committed evidence paths reach 170 characters, so clone into a short folder or use `git clone -c core.longpaths=true ...`.
 
 ```bash
 # 1. Clone Tessera and prepare target_repo at the pinned Click commit
@@ -85,27 +86,45 @@ cd Tessera
 git clone https://github.com/pallets/click.git target_repo
 git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
 
-# 2. Install locked dependencies and verify environment ($0, no .env needed)
+# 2. Build the pinned Click image used by the G2-G6 and N1 checks (same Dockerfile as every task package)
+docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
+
+# 3. Install locked dependencies and verify environment ($0, no .env needed)
 uv sync --frozen --extra dev
 uv run tessera doctor
 
-# 3. Run offline pipeline unit tests ($0)
+# 4. Run offline pipeline unit tests ($0)
 uv run pytest tests/ -v
 
-# 4. Verify all 5 sample packages in clean Docker containers in one command (nop=0.0, oracle=1.0)
+# 5. Verify all 5 sample packages in clean Docker containers in one command (nop=0.0, oracle=1.0)
 uv run tessera verify samples/
 
-# 5. View committed real validation metrics & per-task evidence ($0)
+# 6. View committed real validation metrics & per-task evidence ($0)
 uv run tessera report
 
-# 6. Offline replay of the first accepted task (task_001, cached at commit 3b45a54) into a fresh dir ($0)
+# 7. Offline replay of the first accepted task (task_001, cached at commit 3b45a54) into a fresh dir ($0)
 uv run tessera run -n 1 --replay -o jobs/demo_replay
 
-# 7. Full live generation (requires your own API key in .env copied from .env.example)
+# 8. Full live generation (requires your own API key in .env copied from .env.example)
 cp .env.example .env
 uv run tessera doctor --live
 uv run tessera run -n 5
 ```
+
+### Run in a fresh Linux container
+
+To check the setup from nothing (no Python packages, Harbor or Docker CLI preinstalled), run [scripts/clean_container_check.sh](scripts/clean_container_check.sh) inside a bare `python:3.12-slim` container from the repository root on a Linux host with Docker:
+
+```bash
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock   -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh
+```
+
+The script installs `git`, the Docker CLI with the Compose and Buildx plugins, `uv` and `harbor==0.25.*`; clones Click at `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` into `target_repo`; builds the pinned image; then runs `tessera doctor`, `pytest` and `tessera verify samples/`. It needs network access for setup only.
+
+- Use Python `3.12+`: `harbor==0.25.*` has no release for Python 3.11.
+- Mount the repository and `/tmp` at the **same paths** as on the host. Tessera and Harbor start sibling containers through the host Docker daemon, which resolves bind-mount paths on the host.
+
+Verified on 30 Nov 2026 (Docker `29.3.1`, WSL2 Ubuntu host): `doctor` all PASS, `120 passed`, and `nop=0.0` / `oracle=1.0` for all 5 samples in `497s` ([evidence/clean_container/](evidence/clean_container/)).
 
 ---
 

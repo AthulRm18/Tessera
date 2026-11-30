@@ -4,7 +4,7 @@ schema_version = "1.4"
 name = "tessera/task_012_types_option_inter"
 description = "Add a choice_availability context manager in click.globals that temporarily restricts a specific Choice instance to a subset of its original"
 authors = [
-  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }
+  { name = "Tessera Factory" }
 ]
 
 [metadata]

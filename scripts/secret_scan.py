@@ -38,7 +38,7 @@ def main():
 
     # 1. Check git ls-files (plus staged files)
     print("1. Checking git ls-files for forbidden tracked/staged paths...")
-    res = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True)
+    res = subprocess.run(["git", "ls-files"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     tracked = res.stdout.splitlines()
 
     forbidden_patterns = [
@@ -75,6 +75,8 @@ def main():
             ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
         )
         staged_paths = [Path(p) for p in st_res.stdout.splitlines() if p.strip()]
@@ -113,7 +115,7 @@ def main():
 
     # 3. Secret scan on full git history
     print("\n3. Scanning full git log history (git log -p)...")
-    git_log_res = subprocess.run(["git", "log", "-p"], capture_output=True, text=True, check=True)
+    git_log_res = subprocess.run(["git", "log", "-p"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     git_findings = scan_text(git_log_res.stdout, "git-history")
 
     if git_findings:

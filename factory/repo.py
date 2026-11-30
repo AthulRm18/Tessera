@@ -47,6 +47,8 @@ def run_cmd(
             cwd=str(cwd),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_s,
             env=merged,
         )
@@ -55,6 +57,121 @@ def run_cmd(
         return -1, "", f"[TIMEOUT] Command exceeded {timeout_s}s: {cmd}"
     except Exception as exc:
         return -2, "", f"[ERROR] {exc}"
+
+
+def run_argv(
+    argv: list[str],
+    cwd: str | Path,
+    timeout_s: int = 120,
+    env: dict[str, str] | None = None,
+) -> tuple[int, str, str]:
+    """Like run_cmd, but without a shell: use it whenever an argument comes from model output."""
+    merged = {**os.environ, **(env or {})}
+    try:
+        result = subprocess.run(
+            argv,
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+            env=merged,
+        )
+        return result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired:
+        return -1, "", f"[TIMEOUT] Command exceeded {timeout_s}s: {argv}"
+    except Exception as exc:
+        return -2, "", f"[ERROR] {exc}"
+
+
+# Model-chosen repo paths and test file names: plain characters only, no traversal.
+_SAFE_RELPATH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-/]*$")
+_SAFE_TEST_FILENAME_RE = re.compile(r"^test_[A-Za-z0-9_]+\.py$")
+
+
+def is_safe_relpath(rel: str) -> bool:
+    """True if `rel` is a plain relative POSIX path with no `..` segments or shell metacharacters."""
+    return bool(_SAFE_RELPATH_RE.match(rel)) and ".." not in rel.split("/")
+
+
+def safe_test_filename(name: str, fallback: str) -> str:
+    """Return `name` normalised to `test_<word>.py`, or `fallback` if it has any other character."""
+    base = Path(name.replace("\\", "/")).name
+    if not base.startswith("test_"):
+        base = f"test_{base}"
+    if not base.endswith(".py"):
+        base += ".py"
+    return base if _SAFE_TEST_FILENAME_RE.match(base) else fallback
+
+
+def to_wsl_path(path: Path) -> str:
+    """Convert a Windows path to its WSL2 mount path (POSIX paths pass through)."""
+    p = path.resolve().as_posix()
+    if len(p) >= 2 and p[1] == ":":
+        return f"/mnt/{p[0].lower()}{p[2:]}"
+    return p
+
+
+# Every container that runs model-written code gets these limits.
+DOCKER_SANDBOX_ARGS = [
+    "--network", "none",
+    "--pids-limit", "1024",
+    "--memory", "4g",
+    "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges",
+]
+
+
+@dataclass
+class Mount:
+    host: Path
+    container: str
+    read_only: bool = True
+
+
+def docker_run_argv(
+    image: str,
+    command: list[str],
+    mounts: list[Mount],
+    env: dict[str, str],
+    name: str,
+) -> list[str]:
+    """Build a sandboxed `docker run` argv (through WSL2 on Windows)."""
+    import sys
+
+    on_windows = sys.platform == "win32"
+    argv = ["wsl", "docker"] if on_windows else ["docker"]
+    argv += ["run", "--rm", "--name", name, *DOCKER_SANDBOX_ARGS]
+    if not on_windows and hasattr(os, "getuid") and hasattr(os, "getgid"):
+        argv += ["-u", f"{os.getuid()}:{os.getgid()}"]
+    for m in mounts:
+        host = to_wsl_path(m.host) if on_windows else str(m.host.resolve())
+        argv += ["-v", f"{host}:{m.container}{':ro' if m.read_only else ''}"]
+    for key, value in env.items():
+        argv += ["-e", f"{key}={value}"]
+    return [*argv, image, *command]
+
+
+def docker_run(
+    image: str,
+    command: list[str],
+    mounts: list[Mount],
+    env: dict[str, str],
+    timeout_s: float,
+) -> subprocess.CompletedProcess[str]:
+    """Run `command` in a sandboxed container; on timeout remove the container, then re-raise."""
+    import sys
+    import uuid
+
+    name = f"tessera-{uuid.uuid4().hex[:12]}"
+    argv = docker_run_argv(image, command, mounts, env, name)
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        docker = ["wsl", "docker"] if sys.platform == "win32" else ["docker"]
+        subprocess.run([*docker, "rm", "-f", name], capture_output=True, timeout=60)
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -648,8 +765,6 @@ def capture_baseline_pass_to_pass(
     timeout_s: int = 180,
 ) -> list[str]:
     """Derive pass_to_pass.json node IDs automatically from a real baseline test run."""
-    import sys
-
     py_snippet = (
         "import json, subprocess; "
         "p = subprocess.run(['pytest', '-v', '--tb=no', '--no-header'], capture_output=True, text=True); "
@@ -658,21 +773,13 @@ def capture_baseline_pass_to_pass(
         "print(json.dumps(passed))"
     )
     if docker_image:
-        if sys.platform == "win32":
-            args = [
-                "wsl", "docker", "run", "--rm", "--network", "none",
-                "-e", "PYTHONDONTWRITEBYTECODE=1",
-                "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
-                docker_image, "python", "-c", py_snippet,
-            ]
-        else:
-            args = [
-                "docker", "run", "--rm", "--network", "none",
-                "-e", "PYTHONDONTWRITEBYTECODE=1",
-                "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
-                docker_image, "python", "-c", py_snippet,
-            ]
-        proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
+        proc = docker_run(
+            docker_image,
+            ["python", "-c", py_snippet],
+            mounts=[],
+            env={"PYTHONDONTWRITEBYTECODE": "1", "PYTEST_ADDOPTS": "-p no:cacheprovider"},
+            timeout_s=timeout_s,
+        )
         if proc.returncode == 0 and proc.stdout.strip():
             last_line = proc.stdout.strip().splitlines()[-1]
             return json.loads(last_line)
@@ -793,9 +900,11 @@ def synthesize_patch_from_response(
         wt = create_worktree(repo_path, base_commit, "edit_synth", parent_dir=wt_parent)
         for rel_file, find_str, repl_str in edit_blocks:
             rel_norm = rel_file.strip().lstrip("/")
-            if not rel_norm.startswith("src/"):
+            if not rel_norm.startswith("src/") or not is_safe_relpath(rel_norm):
                 return False, "", f"Edit attempted outside src/: {rel_norm}"
             target = wt / rel_norm
+            if not target.resolve().is_relative_to((wt / "src").resolve()):
+                return False, "", f"Edit attempted outside src/: {rel_norm}"
             if not target.exists():
                 return False, "", f"Target file does not exist: {rel_norm}"
             content = target.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")

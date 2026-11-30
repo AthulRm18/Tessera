@@ -1,0 +1,96 @@
+=== [0s] system packages
+=== [24s] docker CLI + compose + buildx plugins
+client 29.3.1 / server 29.3.1
+=== [42s] uv + harbor
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+0.25.0
+=== [123s] target_repo at pinned commit
+cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+=== [125s] build pinned Click image
+sha256:2aae6734acaab90bdfe1ff5822048c6076711e3c8f8f6450ba85ebe17a1b7681
+=== [127s] uv sync
+Checked 49 packages in 4ms
+=== [127s] tessera doctor
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+                                 Tessera Doctor                                 
+┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+┃ Check               ┃ Status     ┃ Details             ┃ Fix Hint            ┃
+┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+│ Python >= 3.11      │ ✓ PASS     │ 3.12.16             │                     │
+│ Git & target repo   │ ✓ PASS     │ ./target_repo @     │                     │
+│                     │            │ cf19179e8e2f        │                     │
+│ Docker & target     │ ✓ PASS     │ daemon ok, image    │                     │
+│ image               │            │ tessera-click-hard… │                     │
+│                     │            │ ready               │                     │
+│ Harbor 0.25.x       │ ✓ PASS     │ 0.25.0              │                     │
+│ Disk space (>=2 GB) │ ✓ PASS     │ 950.2 GB free       │                     │
+│ Env vars (live LLM) │ ℹ OPTIONAL │ provider=?,         │ Copy .env.example   │
+│                     │            │ LLM_MODEL=?,        │ to .env only for    │
+│                     │            │ LLM_SOLVER_MODEL=?, │ live 'tessera run'  │
+│                     │            │ not set (optional   │                     │
+│                     │            │ for                 │                     │
+│                     │            │ verify/--replay;    │                     │
+│                     │            │ needed only for     │                     │
+│                     │            │ live generation)    │                     │
+└─────────────────────┴────────────┴─────────────────────┴─────────────────────┘
+✓ Environment ready.
+=== [130s] pytest
+........................................................................ [ 60%]
+................................................                         [100%]
+120 passed in 10.01s
+=== [142s] tessera verify samples/ (Harbor nop + oracle in Docker)
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+Container verifying package: task_001_types_parameter_va
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+✓ Package task_001_types_parameter_va successfully CONTAINER-VERIFIED
+Container verifying package: task_002_termui_custom_param
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+✓ Package task_002_termui_custom_param successfully CONTAINER-VERIFIED
+Container verifying package: task_006_utils_threshold_or
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+✓ Package task_006_utils_threshold_or successfully CONTAINER-VERIFIED
+Container verifying package: task_007_termui_context_or_c
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+✓ Package task_007_termui_context_or_c successfully CONTAINER-VERIFIED
+Container verifying package: task_012_types_option_inter
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+✓ Package task_012_types_option_inter successfully CONTAINER-VERIFIED
+                       Verification Summary (5 packages)                        
+┏━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┓
+┃ Task               ┃ Mode          ┃ Structure ┃ Checks             ┃ Result ┃
+┡━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━┩
+│ task_001_types_pa… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_002_termui_c… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_006_utils_th… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_007_termui_c… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_012_types_op… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+└────────────────────┴───────────────┴───────────┴────────────────────┴────────┘
+=== [497s] done
+exit=0

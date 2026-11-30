@@ -27,6 +27,23 @@ app = typer.Typer(
 console = Console()
 
 
+@app.callback()
+def _force_utf8_output() -> None:
+    """Emit UTF-8 so status glyphs print on legacy Windows consoles (cp1252)."""
+    import sys
+
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _image_build_hint(cfg: FactoryConfig) -> str:
+    """Return the command that builds cfg.repo.docker_image from a committed package Dockerfile."""
+    dockerfiles = sorted(Path(cfg.output.samples_dir).glob("*/environment/Dockerfile"))
+    context = dockerfiles[0].parent.as_posix() if dockerfiles else f"{cfg.output.samples_dir}/<task>/environment"
+    return f"Start Docker, then run: docker build -t {cfg.repo.docker_image} {context}"
+
+
 def _resolve_config_path(config: str) -> str:
     if Path(config).exists():
         return config
@@ -154,8 +171,8 @@ def doctor(
 
     # 3. Docker running + target image present
     try:
-        dp = _run_container_cmd("docker ps --format '{{.ID}}' >/dev/null && docker image inspect " + cfg.repo.docker_image + " >/dev/null 2>&1", timeout_s=15.0)
-        docker_daemon = _run_container_cmd("docker info >/dev/null 2>&1", timeout_s=15.0).returncode == 0
+        dp = _run_container_cmd("docker ps --format '{{.ID}}' >/dev/null && docker image inspect " + cfg.repo.docker_image + " >/dev/null 2>&1", timeout_s=60.0)
+        docker_daemon = _run_container_cmd("docker info >/dev/null 2>&1", timeout_s=60.0).returncode == 0
         image_ok = dp.returncode == 0 if cfg.repo.docker_image else docker_daemon
         docker_detail = (
             f"daemon ok, image {cfg.repo.docker_image} ready"
@@ -169,7 +186,7 @@ def doctor(
         "Docker & target image",
         docker_daemon and image_ok,
         docker_detail,
-        "Start Docker Desktop / WSL2 Docker and build the pinned target image",
+        _image_build_hint(cfg) if cfg.repo.docker_image else "Start Docker Desktop / WSL2 Docker",
     ))
 
     # 4. Harbor 0.25.x on PATH or via TESSERA_HARBOR_CMD
@@ -301,6 +318,7 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
             "Precheck_patch": "Patch✗",
             "Precheck_shape": "Shape✗",
             "Precheck_hygiene": "Hyg✗",
+            "Precheck_interface": "Iface✗",
             "Precheck_base_ratio": "Base✗",
             "G1": "G1✗",
             "G2": "G1✓ G2✗",
@@ -455,6 +473,11 @@ def run(
     cache_dir: str = typer.Option("", "--cache-dir", help="Override LLM disk cache directory (useful with --replay)"),
     output_dir: str = typer.Option("", "--output-dir", "-o", help="Write runs, packages, samples, and evidence into a fresh isolated directory"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show temp worktree paths and raw LLM debug lines"),
+    unsafe_native: bool = typer.Option(
+        False,
+        "--unsafe-native",
+        help="Allow running model-written code directly on this machine when repo.docker_image is empty",
+    ),
 ) -> None:
     """Plan, generate, validate (G1–G7, N1, Harbor nop/oracle), and package N accepted tasks."""
     import shutil
@@ -492,6 +515,12 @@ def run(
 
     start_time = time.time()
     cfg = _load(config)
+    if not cfg.repo.docker_image and not unsafe_native:
+        console.print(
+            "[red]repo.docker_image is empty, so generated patches and tests would run directly on this "
+            "machine. Set repo.docker_image (see `tessera doctor`) or pass --unsafe-native to accept that.[/red]"
+        )
+        raise typer.Exit(1)
     if cache_dir:
         cfg.output.cache_dir = cache_dir
     elif replay:
@@ -596,6 +625,8 @@ def run(
             accepted_single_kwarg = 0
             accepted_multi_feature = 0
             max_single_kwarg = 2
+            accepted_scoped_context = 0
+            max_scoped_context = 2
             min_interactions = 2 if n >= 5 else (1 if n >= 3 else 0)
             min_multi_feature = 3 if n >= 5 else max(0, n - 2)
             used_cells: set[tuple[str, str, str | None]] = set()
@@ -672,6 +703,7 @@ def run(
                         repo_path=cfg.repo.path,
                         require_multi_feature=need_multi_feature_now,
                         disallow_single_kwarg=disallow_kwarg,
+                        disallow_scoped_context=accepted_scoped_context >= max_scoped_context,
                     )
                     collisions = _find_existing_proposed_symbols(
                         Path(cfg.repo.path), module.path, pl.proposed_symbols, repo_map=repo_map
@@ -737,6 +769,8 @@ def run(
                                 quota_err = f"Actual module '{act_mod}' already reached max 2 tasks"
                             elif is_kw and accepted_single_kwarg >= max_single_kwarg:
                                 quota_err = f"Single-kwarg validation quota ({max_single_kwarg}) already filled"
+                            elif rep.scoped_context_pattern and accepted_scoped_context >= max_scoped_context:
+                                quota_err = f"Scoped-context pattern quota ({max_scoped_context}) already filled"
                             elif slots_left_after < needed_multi_after:
                                 quota_err = (
                                     f"Insufficient remaining slots ({slots_left_after}) to reach "
@@ -770,6 +804,8 @@ def run(
                                 accepted_interactions += 1
                             if is_kw:
                                 accepted_single_kwarg += 1
+                            if rep.scoped_context_pattern:
+                                accepted_scoped_context += 1
                             if is_multi:
                                 accepted_multi_feature += 1
                         else:
@@ -912,7 +948,7 @@ def verify(
     package_path: Path = typer.Argument(..., help="Path to a Harbor task package folder or parent directory (e.g. samples/)"),
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
     quick: bool = typer.Option(False, "--quick", help="Skip 3-run determinism check (1 run only)"),
-    native: bool = typer.Option(False, "--native", help="Run native verification instead of container verification"),
+    native: bool = typer.Option(False, "--native", help="Verify natively instead of in Docker (runs the package's patch and tests on this machine)"),
 ) -> None:
     """Clean-room re-validation of one Harbor task package or all packages inside a directory."""
     from rich.table import Table

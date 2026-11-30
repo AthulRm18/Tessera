@@ -4,7 +4,7 @@ schema_version = "1.4"
 name = "tessera/task_006_utils_threshold_or"
 description = "Add a context manager that sets a cumulative output budget for echo calls within its scope. Count the length of each final payload after col"
 authors = [
-  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }
+  { name = "Tessera Factory" }
 ]
 
 [metadata]

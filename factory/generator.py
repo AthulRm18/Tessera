@@ -15,6 +15,7 @@ hard run/task budget guards, and automatic `fail_to_pass.json` / `pass_to_pass.j
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import shutil
@@ -31,6 +32,7 @@ from factory.gates import GateContext, run_g1, run_g2, run_g3, run_g4
 from factory.gates_advanced import (
     classify_g7_inconclusive,
     classify_task_shape,
+    extract_patch_src_files,
     run_g5_traceability,
     run_g6_mutation,
     run_g7_fairness_audit,
@@ -43,14 +45,14 @@ from factory.packager import (
     package_task,
     update_task_toml_difficulty_label,
 )
-from factory.repo import TestResult
+from factory.repo import TestResult, safe_test_filename
 from factory.schemas import (
     AcceptanceCriterion,
     TaskMetadata,
     TaskPlan,
     ValidationReport,
 )
-from factory.verify import build_harbor_subprocess_cmd, harbor_uses_wsl
+from factory.verify import HARBOR_BUILD_HEADROOM_S, build_harbor_subprocess_cmd, harbor_uses_wsl
 
 console = Console()
 
@@ -324,6 +326,11 @@ def generate_requirements(
             "\nShape Requirement: Do NOT design this as simply adding a single keyword parameter with validation. "
             "Focus on behavioural interactions across existing APIs/features.\n"
         )
+    if getattr(plan, "disallow_scoped_context", False):
+        shape_notes += (
+            "\nPattern Requirement: Do NOT design this as a scoped rule activated inside a `with` block "
+            "(context manager or context-local state). Change direct, always-on behaviour of existing APIs.\n"
+        )
     if getattr(plan, "require_multi_feature", False):
         shape_notes += (
             "\nMulti-Feature Requirement: Ensure the contract spans 2 or more existing features or source modules.\n"
@@ -392,6 +399,8 @@ def generate_implementation_and_tests(
     shape_notes = ""
     if getattr(plan, "disallow_single_kwarg", False):
         shape_notes += "SHAPE RULE: Do NOT implement a single keyword-parameter validator alone; implement behavioural interaction changes across existing features/APIs.\n"
+    if getattr(plan, "disallow_scoped_context", False):
+        shape_notes += "PATTERN RULE: Do NOT add a context manager, ContextVar, or other scoped `with`-block state; change direct behaviour of existing APIs.\n"
     if getattr(plan, "require_multi_feature", False):
         shape_notes += (
             "MULTI-MODULE/FEATURE RULE: Modify behaviour across 2 or more existing features or src/ modules "
@@ -436,12 +445,8 @@ def generate_implementation_and_tests(
     if test_code.startswith("```"):
         tlines = test_code.splitlines()
         test_code = "\n".join(tlines[1:-1] if tlines and tlines[-1].startswith("```") else tlines[1:]) + "\n"
-    if "/" in test_filename or "\\" in test_filename:
-        test_filename = Path(test_filename).name
-    if not test_filename.startswith("test_"):
-        test_filename = f"test_{test_filename}"
-    if not test_filename.endswith(".py"):
-        test_filename += ".py"
+    # The name reaches shell commands and file paths: allow only test_<word>.py.
+    test_filename = safe_test_filename(test_filename, fallback=default_fname)
 
     patch_file.write_text(patch, encoding="utf-8", newline="\n")
     test_path = task_dir / test_filename
@@ -466,6 +471,106 @@ def check_test_hygiene(test_code: str) -> tuple[bool, list[str]]:
         if re.search(pat, test_code):
             violations.append(f"Disallowed non-hermetic pattern ({label}) matched /{pat}/")
     return (len(violations) == 0), violations
+
+
+def patch_package_names(patch_text: str) -> set[str]:
+    """Top-level package names (e.g. ``click`` for ``src/click/types.py``) touched by a patch."""
+    return {
+        parts[1]
+        for path in extract_patch_src_files(patch_text)
+        if len(parts := path.split("/")) > 2
+    }
+
+
+def _is_private_name(name: str) -> bool:
+    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
+
+
+def _root_name(node: ast.expr) -> str | None:
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _patch_introduced_names(patch_text: str) -> set[str]:
+    """Private identifiers that appear only on added lines of a patch (i.e. new in the reference solution)."""
+    added: set[str] = set()
+    existing: set[str] = set()
+    for line in patch_text.replace("\r\n", "\n").splitlines():
+        if line.startswith(("+++", "---", "diff ", "@@", "index ")):
+            continue
+        bucket = added if line.startswith("+") else existing
+        bucket.update(n for n in re.findall(r"\b_\w+", line) if _is_private_name(n))
+    return added - existing
+
+
+def check_private_api_usage(
+    test_code: str, instruction_md: str, patch_text: str
+) -> tuple[bool, list[str], list[str]]:
+    """Check that feature tests do not rely on private library names the instruction never declares.
+
+    A solver only sees ``instruction.md`` and the base repository. An undeclared
+    ``_private`` name that only the reference patch introduces cannot be known
+    by a solver, so it is a violation. An undeclared private name that already
+    exists in the base repository is visible to a solver but couples the test to
+    internals, so it is reported as a warning.
+
+    Returns (passed, violations, warnings).
+    """
+    package_names = patch_package_names(patch_text)
+    try:
+        tree = ast.parse(test_code)
+    except SyntaxError:
+        return True, [], []  # G1 reports syntax errors.
+
+    def in_package(dotted: str) -> bool:
+        return dotted.split(".")[0] in package_names
+
+    library_names: set[str] = set()
+    used: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if in_package(alias.name):
+                    used.update(p for p in alias.name.split(".") if _is_private_name(p))
+                    library_names.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module and in_package(node.module):
+            used.update(p for p in node.module.split(".") if _is_private_name(p))
+            for alias in node.names:
+                if _is_private_name(alias.name):
+                    used.add(alias.name)
+                library_names.add(alias.asname or alias.name)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and _is_private_name(node.attr) and _root_name(node.value) in library_names:
+            used.add(node.attr)
+        elif isinstance(node, ast.Call) and node.args:
+            target = node.args[0]
+            # monkeypatch.setattr("pkg.mod._name", ...)
+            if isinstance(target, ast.Constant) and isinstance(target.value, str) and in_package(target.value):
+                used.update(p for p in target.value.split(".") if _is_private_name(p))
+            # getattr/setattr/delattr/monkeypatch.*attr(module, "_name", ...)
+            elif len(node.args) >= 2 and _root_name(target) in library_names:
+                name_arg = node.args[1]
+                if isinstance(name_arg, ast.Constant) and isinstance(name_arg.value, str) and _is_private_name(name_arg.value):
+                    used.add(name_arg.value)
+
+    undeclared = sorted(
+        name for name in used if not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", instruction_md)
+    )
+    introduced = _patch_introduced_names(patch_text)
+    violations = [
+        f"Feature tests use private name `{name}` that only the reference patch introduces "
+        "and instruction.md does not declare"
+        for name in undeclared
+        if name in introduced
+    ]
+    warnings = [
+        f"Feature tests use existing private name `{name}` of the base repository"
+        for name in undeclared
+        if name not in introduced
+    ]
+    return (len(violations) == 0), violations, warnings
 
 
 def run_preflight_early_checks(
@@ -652,7 +757,18 @@ def _run_official_harbor_check(
             ["run", "-p", pkg_arg, "-a", agent, "-k", "1", "-o", out_arg, "--no-delete", "-y"],
             cwd_posix=cwd_arg,
         )
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s + 180)
+        harbor_timeout_s = timeout_s + HARBOR_BUILD_HEADROOM_S
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=harbor_timeout_s)
+        except subprocess.TimeoutExpired:
+            return {
+                "agent": agent,
+                "returncode": None,
+                "reward": None,
+                "reward_file": None,
+                "grading_summary": {},
+                "error": f"harbor {agent} run timed out after {harbor_timeout_s:.0f}s",
+            }
         rewards = list(out_dir.glob("**/reward.txt"))
         summaries = list(out_dir.glob("**/grading_summary.json"))
         reward_val: float | None = None
@@ -815,6 +931,8 @@ def generate_and_validate_task(
             shape_errs: list[str] = []
             if plan.disallow_single_kwarg and shape_info["task_shape"] == "single_kwarg_validation":
                 shape_errs.append("task matches disallowed 'single_kwarg_validation' shape")
+            if plan.disallow_scoped_context and shape_info["scoped_context_pattern"]:
+                shape_errs.append("task matches disallowed 'scoped_context' pattern (context manager / context-local state)")
             if plan.require_multi_feature and not shape_info["changes_multi_feature_or_module"]:
                 shape_errs.append("task must change behaviour across >=2 existing features or src/ modules")
             validation_report.gates["Precheck_shape"] = {
@@ -850,6 +968,26 @@ def generate_and_validate_task(
                     continue
                 validation_report.reject_reason = f"Test hygiene check failed: {'; '.join(hyg_err)}"
                 validation_report.first_failing_gate = "Precheck_hygiene"
+                break
+
+            iface_ok, iface_err, iface_warn = check_private_api_usage(test_code, requirements_md, patch_text)
+            validation_report.gates["Precheck_interface"] = {
+                "passed": iface_ok,
+                "violations": iface_err,
+                "warnings": iface_warn,
+            }
+            if not iface_ok:
+                if allow_repairs and repairs < max_repairs:
+                    repairs += 1
+                    patch_text, test_code = repair_task(
+                        plan, requirements_md, "Precheck_interface",
+                        "Feature tests must exercise only the public interface declared in instruction.md. "
+                        f"Rewrite the tests without these private names: {'; '.join(iface_err)}",
+                        patch_text, test_code, test_filename, module_code, cfg, ledger, task_dir, repairs,
+                    )
+                    continue
+                validation_report.reject_reason = f"Private interface check failed: {'; '.join(iface_err)}"
+                validation_report.first_failing_gate = "Precheck_interface"
                 break
 
             ctx = GateContext(
@@ -1056,6 +1194,7 @@ def generate_and_validate_task(
         validation_report.actual_files_changed = list(shape_info.get("actual_files_changed") or [])
         validation_report.task_shape = str(shape_info.get("task_shape") or "")
         validation_report.changes_multi_feature_or_module = bool(shape_info.get("changes_multi_feature_or_module", False))
+        validation_report.scoped_context_pattern = bool(shape_info.get("scoped_context_pattern", False))
 
         if not preflight_ok:
             return False, None, None, shape_info
@@ -1075,6 +1214,7 @@ def generate_and_validate_task(
             actual_files_changed=validation_report.actual_files_changed,
             task_shape=validation_report.task_shape,
             changes_multi_feature_or_module=validation_report.changes_multi_feature_or_module,
+            scoped_context_pattern=validation_report.scoped_context_pattern,
         )
 
         pkg_path = package_task(

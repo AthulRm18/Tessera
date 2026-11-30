@@ -121,6 +121,7 @@ def plan_task_with_llm(
     repo_path: Path | str = "target_repo",
     require_multi_feature: bool = False,
     disallow_single_kwarg: bool = False,
+    disallow_scoped_context: bool = False,
 ) -> TaskPlan:
     """Ground a (module, axis, partner) grid cell into a concrete TaskPlan using LLM."""
     existing_symbols = [
@@ -141,6 +142,11 @@ def plan_task_with_llm(
         shape_guidance += (
             "- SHAPE CONSTRAINT: Do NOT propose 'add one keyword parameter with validation'. "
             "Instead change runtime interaction, precedence, formatting, state transition, or chaining behaviour on existing APIs/features.\n"
+        )
+    if disallow_scoped_context:
+        shape_guidance += (
+            "- PATTERN CONSTRAINT: Do NOT propose a scoped rule that is active only inside a `with` block "
+            "(context manager, ContextVar or similar context-local state); enough accepted tasks already use that pattern.\n"
         )
     if require_multi_feature:
         shape_guidance += (
@@ -212,6 +218,7 @@ def plan_task_with_llm(
         proposed_symbols=proposed_symbols,
         require_multi_feature=require_multi_feature,
         disallow_single_kwarg=disallow_single_kwarg,
+        disallow_scoped_context=disallow_scoped_context,
     )
 
 

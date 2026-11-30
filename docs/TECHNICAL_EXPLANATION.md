@@ -64,7 +64,15 @@ Generating 5 tasks from one repository risks producing 5 cosmetic variations of 
    - At least **2** interaction-axis tasks (`option_interaction_or_precedence`, `context_or_command_chaining`).
    - At most **2** tasks of shape `single_kwarg_validation` (only **1** in the final Batch 2 set).
    - At least **3** tasks modifying behaviour across **2 or more existing features or `src/` modules**, classified deterministically from the actual `reference.patch` files and symbol hunks (`task_006`: 3 files; `task_007`: 2 files; `task_012`: 2 files).
+   - At most **2** tasks using the **scoped-context pattern** (a rule that applies only inside a `with` block: the reference patch adds a context manager, `ContextVar` or `__enter__`). Once 2 are accepted, the planner and generator are told not to propose the pattern and a further one is rejected as `PortfolioQuota`. *This quota was added after Batch 2 and has not yet run in a live batch* (see below).
 3. **N×N Behavioural Distinctness Matrix:** Every accepted task's feature test suite is executed against every other accepted task's reference patch on clean base worktrees. Any off-diagonal pass rejects the later overlapping task immediately. In Batch 2, the 5×5 matrix is the exact identity matrix (`diagonal = True`, 20/20 off-diagonal `False`).
+
+**Known overlap in the submitted Batch 2 set.** Two resemblances are visible on inspection:
+
+- `task_001` (choice aliases) and `task_012` (scoped choice availability) both change `click.Choice` in `types.py`, which the 2-per-module quota allows. They change different behaviour: `task_001` adds new *accepted input tokens* that map onto existing choices (conversion only; help and completion still show canonical values), while `task_012` *removes* choices temporarily and must keep conversion, help/metavar, error messages and shell completion consistent, across threads and async tasks. Neither task's tests pass against the other's patch (distinctness matrix).
+- `task_006` (output budget for `echo`), `task_007` (scripted prompt answers) and `task_012` all use the scoped-context pattern. The shared part is the activation mechanism; the rules underneath differ: a cumulative byte limit across streams that must not block exception rendering (`task_006`), FIFO answer queues feeding `prompt`/`confirm` conversion, validation and abort (`task_007`), and a set intersection applied to every `Choice` surface (`task_012`). They touch different modules (`utils`/`exceptions`, `termui`/`core`, `types`/`globals`).
+
+The pipeline classifies this pattern from `reference.patch` (`scoped_context_pattern` in `classify_task_shape`), which flags exactly `task_006`, `task_007` and `task_012` and none of the five Batch 1 tasks. The quota above caps it at 2 per batch for future runs. The submitted samples were **not** regenerated, because that needs a live, paid API run.
 
 ---
 

@@ -4,7 +4,7 @@ schema_version = "1.4"
 name = "tessera/task_001_types_parameter_va"
 description = "Add an optional aliases keyword to Choice, mapping alternate string tokens to members of choices. Conversion accepts aliases using the same"
 authors = [
-  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }
+  { name = "Tessera Factory" }
 ]
 
 [metadata]

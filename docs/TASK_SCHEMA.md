@@ -56,7 +56,7 @@ schema_version = "1.4"
 name = "tessera/<task_id>"
 description = "<task summary>"
 authors = [
-  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }
+  { name = "Tessera Factory" }
 ]
 
 [metadata]

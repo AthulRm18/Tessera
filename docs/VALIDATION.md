@@ -9,6 +9,7 @@ Under the post-Batch-2 `inconclusive` pipeline fix (`classify_g7_inconclusive`),
 
 ## Gate definitions
 - **Precheck_patch / Precheck_hygiene / Precheck_shape:** Require `>= 1` executable line added under `src/`, ban non-hermetic patterns (network/sleep/tty/unordered sets), and enforce shape diversity quotas (`<= 2` single-kwarg tasks, `>= 3` multi-feature/module tasks).
+- **Precheck_interface:** Parses feature tests (AST) and rejects any use of a private `_name` of the target package that only the reference patch introduces and `instruction.md` does not declare (imports, attribute access, `getattr`/`monkeypatch` by name). Private names that already exist at the base commit are recorded as warnings. Added after Batch 2: it rejects the pre-audit `task_012` tests and accepts all 5 submitted samples, with one warning for `task_006` (`click.utils._default_text_stdout`, monkeypatched to simulate a missing stdout). See `tests/test_private_api.py`.
 - **Precheck_base_ratio:** Run feature tests on unmodified base (`>= 0.80` fail ratio and `>= 5` `fail_to_pass` tests required; `< 0.50` immediate reject with zero repair).
 - **G1 Clean apply:** `git apply --check` + `py_compile` syntax check.
 - **G5 Traceability & Completeness:** Every AC maps to tagged tests, zero orphan tests, asserted signatures/error matches appear in `instruction.md`, zero solution leakage.

@@ -88,7 +88,7 @@ def generate_task_toml(
         f'name = "{task_name}"',
         f'description = "{desc}"',
         "authors = [",
-        '  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }',
+        '  { name = "Tessera Factory" }',
         "]",
         "",
         "[metadata]",

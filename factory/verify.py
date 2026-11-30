@@ -167,6 +167,23 @@ def _extract_reward(out_dir: Path) -> str | None:
     return reward_files[0].read_text(encoding="utf-8").strip()
 
 
+# Headroom on top of repo.timeout_s for a Harbor trial: a cold image build can take several minutes.
+HARBOR_BUILD_HEADROOM_S = 480.0
+
+
+def _run_harbor_agent(cmd: list[str], timeout_s: float, agent: str, res: VerifyResult) -> bool:
+    """Run one `harbor run` trial, storing its output in `res.evidence`; return False on timeout."""
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        res.errors.append(f"Harbor {agent} run timed out after {timeout_s:.0f}s")
+        console.print(f"  [red]✗ Harbor {agent} run timed out after {timeout_s:.0f}s[/red]")
+        return False
+    res.evidence[f"harbor_{agent}_stdout"] = proc.stdout
+    res.evidence[f"harbor_{agent}_stderr"] = proc.stderr
+    return True
+
+
 def verify_package_container(
     package_path: str | Path,
     cfg: FactoryConfig,
@@ -222,9 +239,9 @@ def verify_package_container(
         ["run", "-p", pkg_arg, "-a", "nop", "-k", "1", "-o", nop_out_arg, "--no-delete", "-y"],
         cwd_posix=wsl_root if use_wsl else None,
     )
-    nop_proc = subprocess.run(nop_cmd, capture_output=True, text=True, timeout=cfg.repo.timeout_s + 120.0)
-    res.evidence["harbor_nop_stdout"] = nop_proc.stdout
-    res.evidence["harbor_nop_stderr"] = nop_proc.stderr
+    harbor_timeout_s = cfg.repo.timeout_s + HARBOR_BUILD_HEADROOM_S
+    if not _run_harbor_agent(nop_cmd, harbor_timeout_s, "nop", res):
+        return res
 
     nop_reward = _extract_reward(nop_out_dir)
     if nop_reward in ("0", "0.0"):
@@ -240,9 +257,8 @@ def verify_package_container(
         ["run", "-p", pkg_arg, "-a", "oracle", "-k", "1", "-o", oracle_out_arg, "--no-delete", "-y"],
         cwd_posix=wsl_root if use_wsl else None,
     )
-    oracle_proc = subprocess.run(oracle_cmd, capture_output=True, text=True, timeout=cfg.repo.timeout_s + 120.0)
-    res.evidence["harbor_oracle_stdout"] = oracle_proc.stdout
-    res.evidence["harbor_oracle_stderr"] = oracle_proc.stderr
+    if not _run_harbor_agent(oracle_cmd, harbor_timeout_s, "oracle", res):
+        return res
 
     oracle_reward = _extract_reward(oracle_out_dir)
     if oracle_reward in ("1", "1.0"):

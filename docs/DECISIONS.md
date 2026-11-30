@@ -136,3 +136,27 @@ Context: Post-run audit found (1) two assertions on private `_effective_choices`
 Decision: Remove those private assertions in `task_012` (`6/8` = `75%` mutation kill rate, logged in `MANUAL_STEPS.md`); add `classify_g7_inconclusive` (retry once, skip audit, never label `solver_error` or `hard`); resolve `harbor` from `PATH` or `TESSERA_HARBOR_CMD`; commit curated `evidence/` plus the 6 non-secret `task_001` replay cache files (`41.5 KB`); make `tessera doctor`, `tessera verify samples/`, and `tessera report` work cleanly out-of-the-box at `$0`.
 Alternatives: Leave `evidence/` and `--replay` cache untracked, or weaken `task_012` / overfit new tests to chase `M02`/`M03` fallback mutants.
 Consequences: Any judge can run `doctor`, `pytest`, `verify samples/`, `report`, and `tessera run -n 1 --replay` on a clean clone at `$0` with zero `.env` setup.
+
+### D-022 · Keep model output inside the sandbox · 2026-11-30
+Context: A security review found two host escapes for model output: a file name in a generated patch was interpolated into a `shell=True` command in G1 (command execution on Linux hosts), and SEARCH/REPLACE edit synthesis accepted `src/../..` paths (writes outside the worktree). Generated test file names reached shell strings, `run` silently executed generated code natively when `repo.docker_image` was empty, and containers had writable input mounts, no resource limits, and survived client timeouts.
+Decision: Run any command carrying a model-chosen argument without a shell (`run_argv`); allow only plain relative paths (`is_safe_relpath`) and `test_<word>.py` test names (`safe_test_filename`); require edit targets to resolve inside `src/`; start every container through `docker_run` (`--network none`, `--cap-drop ALL`, `no-new-privileges`, `--pids-limit 1024`, `--memory 4g`, read-only input mounts, named container removed on timeout); make `tessera run` refuse native execution without `--unsafe-native`.
+Alternatives: Quote paths with `shlex.quote` (not portable to `cmd.exe`); trust the model.
+Consequences: Covered by accept/reject tests in `tests/test_security.py`; the `task_001` replay gives identical results under the hardened containers.
+
+### D-023 · Reject tests that use private names only the reference patch introduces · 2026-11-30
+Context: The `task_012` manual edit (MANUAL_STEPS.md) was needed because generated tests imported or patched `_effective_choices` and `_choice_availability_var`, helpers that exist only in the reference solution and are not declared in `instruction.md`. A solver cannot know them. `G7` missed it because the solver failed at edit synthesis.
+Decision: Add `Precheck_interface` (`check_private_api_usage` in `factory/generator.py`), run after `Precheck_hygiene` with 1 repair slot. It parses the feature tests with `ast` and collects private (`_x`, not dunder) names of the patched package used through imports, attribute access on imported names, `getattr`/`setattr`/`monkeypatch.*attr(obj, "_x")` and `monkeypatch.setattr("pkg.mod._x", ...)`. An undeclared name that appears only on added patch lines is a violation; an undeclared name that already exists in the base repository is a warning in `validation_report.json`.
+Alternatives: Reject every private name (would also reject `task_006`, which stubs Click's existing `_default_text_stdout` to simulate a missing stdout; a solver can see that helper); rely on `G7`/`G7_audit` only (already missed this case).
+Consequences: Accept/reject tests in `tests/test_private_api.py`, including the real pre-audit `task_012` file (rejected) and all 5 submitted samples (accepted, 1 warning on `task_006`). Not yet exercised in a live batch.
+
+### D-024 · Cap the scoped-context pattern at 2 per batch · 2026-11-30
+Context: Batch 2 passed every diversity quota, but 3 of 5 tasks (`task_006`, `task_007`, `task_012`) share the activation mechanism "a rule that applies inside a `with` block". Judges score meaningful variation, so a repeated pattern is a risk even when the rules differ.
+Decision: `classify_task_shape` sets `scoped_context_pattern` when added patch lines define a context manager, `ContextVar` or `__enter__`. `tessera run` accepts at most 2 such tasks; once 2 are accepted, the planner, requirements and implementation prompts forbid the pattern, `Precheck_shape` rejects it, and a further one fails `PortfolioQuota`. The prompt text changes only when the flag is set, so existing LLM cache keys (e.g. the `task_001` replay) are unchanged.
+Alternatives: Leave it to the prior-titles hint (did not prevent it in Batch 2); cap modules at 1 per batch (would starve the grid on a 12-candidate budget).
+Consequences: Tests in `tests/test_scoped_context_quota.py`; the classifier flags exactly the 3 Batch 2 tasks above and none of Batch 1. The submitted samples were not regenerated.
+
+### D-025 · Drop the placeholder author email from `task.toml` · 2026-11-30
+Context: Generated `task.toml` files listed `tessera@frontier-ai.org`, an address the team does not control. Harbor 0.25's `Author.email` is optional.
+Decision: Emit `authors = [{ name = "Tessera Factory" }]` from `factory/packager.py`, and apply the same one-line metadata change to the 5 submitted `samples/*/task.toml` (logged in MANUAL_STEPS.md). Archived Batch 1 evidence is left as recorded.
+Alternatives: Put a personal address in every package.
+Consequences: No grading inputs change (`instruction.md`, `solution/`, `tests/`, `environment/` untouched).

@@ -4,7 +4,7 @@ schema_version = "1.4"
 name = "tessera/task_007_termui_context_or_c"
 description = "Add Context.with_prompt_answers(answers), a context manager that supplies FIFO answer sequences keyed by the exact prompt text. Both prompt"
 authors = [
-  { name = "Tessera Factory", email = "tessera@frontier-ai.org" }
+  { name = "Tessera Factory" }
 ]
 
 [metadata]

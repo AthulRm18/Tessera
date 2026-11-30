@@ -27,7 +27,11 @@ from factory.repo import (
     RepoProfile,
     TestResult,
     apply_patch,
+    Mount,
+    docker_run,
+    is_safe_relpath,
     reverse_patch,
+    run_argv,
     run_cmd,
     run_tests,
     _print_test_result,
@@ -93,26 +97,27 @@ def run_g1(ctx: GateContext) -> GateResult:
 def _check_syntax(wt: Path, ctx: GateContext) -> tuple[bool, str]:
     """Quick syntax check: for Python, run `python -m py_compile` on changed files."""
     # Determine changed files from the patch
-    rc, stdout, _ = run_cmd(f"git apply --stat {ctx.patch_path}", cwd=ctx.repo_path)
+    rc, stdout, _ = run_argv(["git", "apply", "--numstat", str(ctx.patch_path)], cwd=ctx.repo_path)
     changed: list[str] = []
     for line in stdout.splitlines():
-        # lines like " jwt/api_jwt.py | 10 +++--"
-        parts = line.split("|")
-        if len(parts) >= 2:
-            fname = parts[0].strip()
-            if fname:
-                changed.append(fname)
+        # lines like "10\t2\tsrc/click/types.py" (full path; unusual names arrive quoted)
+        parts = line.split("\t", 2)
+        if len(parts) == 3 and parts[2].strip():
+            changed.append(parts[2].strip())
 
     for fname in changed:
+        if not is_safe_relpath(fname):
+            return False, f"Unsafe file path in patch: {fname!r}"
         fpath = wt / fname
         if not fpath.exists():
             continue
         if fpath.suffix == ".py":
-            rc, _, stderr = run_cmd(f'python -m py_compile "{fpath}"', cwd=wt)
+            rc, _, stderr = run_argv(["python", "-m", "py_compile", str(fpath)], cwd=wt)
             if rc != 0:
                 return False, f"{fname}: {stderr.strip()}"
         elif fpath.suffix in (".js", ".ts", ".mjs"):
-            rc, _, stderr = run_cmd(f'node --check "{fpath}"', cwd=wt)
+            node = shutil.which("node") or "node"
+            rc, _, stderr = run_argv([node, "--check", str(fpath)], cwd=wt)
             if rc != 0:
                 return False, f"{fname}: {stderr.strip()}"
 
@@ -304,48 +309,29 @@ def run_g2(
     )
 
 
-def _to_wsl_path(win_path: Path) -> str:
-    p = win_path.resolve().as_posix()
-    if len(p) >= 2 and p[1] == ":":
-        return f"/mnt/{p[0].lower()}{p[2:]}"
-    return p
-
-
 def _run_docker_pytest(wt: Path, docker_image: str, pytest_cmd: str, timeout_s: int, extra_mounts: list[tuple[Path, str]] | None = None) -> tuple[int, str, str]:
-    import os
-    import subprocess
-    import sys
-
-    mounts = [(wt, "/app")]
-    if extra_mounts:
-        mounts.extend(extra_mounts)
-
-    if sys.platform == "win32":
-        args = ["wsl", "docker", "run", "--rm", "--network", "none"]
-        for host_p, cont_p in mounts:
-            args.extend(["-v", f"{_to_wsl_path(host_p)}:{cont_p}"])
-    else:
-        args = ["docker", "run", "--rm", "--network", "none"]
-        if hasattr(os, "getuid") and hasattr(os, "getgid"):
-            args.extend(["-u", f"{os.getuid()}:{os.getgid()}"])
-        for host_p, cont_p in mounts:
-            args.extend(["-v", f"{host_p.resolve()}:{cont_p}"])
-
-    args.extend([
-        "-e", "PYTHONPATH=/app/src:/app",
-        "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "-e", "PYTEST_ADDOPTS=-p no:cacheprovider",
+    """Run `pytest_cmd` in a sandboxed container: worktree at /app, extra mounts read-only."""
+    mounts = [Mount(wt, "/app", read_only=False)]
+    mounts += [Mount(host_p, cont_p) for host_p, cont_p in (extra_mounts or [])]
+    proc = docker_run(
         docker_image,
-        "bash", "-c", pytest_cmd,
-    ])
-
-    proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
+        ["bash", "-c", pytest_cmd],
+        mounts=mounts,
+        env={
+            "PYTHONPATH": "/app/src:/app",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTEST_ADDOPTS": "-p no:cacheprovider",
+        },
+        timeout_s=timeout_s,
+    )
     return proc.returncode, proc.stdout, proc.stderr
 
 
 def _run_feature_tests(ctx: GateContext, wt: Path) -> TestResult:
     """Run the task's feature tests from within a worktree (in Docker if configured)."""
-    from factory.repo import parse_test_output, run_cmd as _run
+    import shlex
+
+    from factory.repo import parse_test_output
 
     if ctx.docker_image and ctx.result_format == "pytest":
         # Mount each feature test file's parent directory under /tests_mount_i
@@ -354,28 +340,26 @@ def _run_feature_tests(ctx: GateContext, wt: Path) -> TestResult:
         for idx, p in enumerate(ctx.feature_test_paths):
             abs_p = Path(p).resolve()
             mounts.append((abs_p.parent, f"/tests_m{idx}"))
-            target_args.append(f"/tests_m{idx}/{abs_p.name}")
+            target_args.append(shlex.quote(f"/tests_m{idx}/{abs_p.name}"))
         cmd = f"pytest {' '.join(target_args)} -v --tb=short --no-header --rootdir=/tests_m0 --import-mode=importlib"
         rc, stdout, stderr = _run_docker_pytest(wt, ctx.docker_image, cmd, ctx.timeout_s, extra_mounts=mounts)
         combined = stdout + ("\n" + stderr if stderr.strip() else "")
         return parse_test_output(combined, rc, ctx.result_format)
 
-    test_files = " ".join(f'"{p}"' for p in ctx.feature_test_paths)
+    test_files = [str(p) for p in ctx.feature_test_paths]
     if ctx.result_format == "pytest":
         # --import-mode=importlib avoids sys.path conflicts; wt is the rootdir
-        cmd = (
-            f"python -m pytest {test_files} -v --tb=short --no-header "
-            f"--rootdir={wt} --import-mode=importlib"
-        )
-        env = {"PYTHONPATH": str(wt)}
+        argv = [
+            "python", "-m", "pytest", *test_files, "-v", "--tb=short", "--no-header",
+            f"--rootdir={wt}", "--import-mode=importlib",
+        ]
+        rc, stdout, stderr = run_argv(argv, cwd=wt, timeout_s=ctx.timeout_s, env={"PYTHONPATH": str(wt)})
     elif ctx.result_format in ("mocha", "jest"):
-        cmd = f"npx mocha {test_files}"
-        env = {"NODE_PATH": str(wt)}
+        npx = shutil.which("npx") or "npx"
+        rc, stdout, stderr = run_argv([npx, "mocha", *test_files], cwd=wt, timeout_s=ctx.timeout_s, env={"NODE_PATH": str(wt)})
     else:
-        cmd = ctx.test_cmd
-        env = {"PYTHONPATH": str(wt)}
+        rc, stdout, stderr = run_cmd(ctx.test_cmd, cwd=wt, timeout_s=ctx.timeout_s, env={"PYTHONPATH": str(wt)})
 
-    rc, stdout, stderr = _run(cmd, cwd=wt, timeout_s=ctx.timeout_s, env=env)
     combined = stdout + ("\n" + stderr if stderr.strip() else "")
     return parse_test_output(combined, rc, ctx.result_format)
 
