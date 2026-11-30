@@ -5,7 +5,7 @@
   </picture>
 </p>
 
- **Automated Coding Task Factory**
+<h3 align="center">Automated Coding Task Factory</h3>
 
 **Innodata Frontier AI Hackathon 2026 · Track 1 (`pallets/click` `8.5.1` · Harbor `0.25.0`)**  
 **Team:** Infinite Loops
