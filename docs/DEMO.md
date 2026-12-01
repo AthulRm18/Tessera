@@ -6,6 +6,7 @@ Judging weight: 15% impact and communication. Rehearse this twice and keep termi
 - [ ] Fresh terminal, `target_repo` checked out at `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, `OPENAI_API_KEY` empty for `$0` replay/verify steps (or `.env` loaded only if running live)
 - [ ] `uv run tessera doctor` passes (Docker image `tessera-click-hardened:cf19179`, Harbor `0.25.0`, git, Python `3.11+`)
 - [ ] Sample packages (`samples/task_*`) and [MANUAL_STEPS.md](../MANUAL_STEPS.md) ready to show
+- [ ] Optional: `uv run tessera ui` offers the same `$0` steps (setup check, recorded results, sample browser, verify, offline replay) from one menu and prints each equivalent command
 
 ## Script
 

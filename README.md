@@ -27,7 +27,7 @@ Tessera reads an open-source codebase and automatically **creates, tests, and pa
 | **Upstream Novelty (`N1`)** | **5 / 5** novel | Features do not already exist in Click's latest upstream branch |
 | **Cross-Task Distinctness** | **5 / 5** unique (`0` overlaps) | Each task's tests fail on every other task's solution |
 | **Blind AI Solver (`G7` with `gpt-6.1-sol`)** | **4 / 5** solved (`1.0`), **1 / 5** inconclusive | `task_012` is `solver inconclusive (patch application error; no tests were run against a solver patch)` |
-| **Pipeline Unit Tests & Secret Scan** | **120 / 120** offline passed · **0** secrets | Verified across `tests/` + staged tree/git history scan |
+| **Pipeline Unit Tests & Secret Scan** | **127 / 127** offline passed · **0** secrets | Verified across `tests/` + staged tree/git history scan |
 | **Total Run Cost & Time** | **\$1.2745** est. (`523,237` tok · `3,066.51s`) | `56` calls (`1` hit); accepted tasks `$0.6917` (`283,893` tok) |
 
 ---
@@ -133,6 +133,7 @@ Verified on 30 Nov 2026 (Docker `29.3.1`, WSL2 Ubuntu host): `doctor` all PASS, 
 
 | Command | Purpose |
 |---|---|
+| `uv run tessera ui` | Interactive menu: setup check, recorded results, sample browser (gates, instructions, diff), verify and offline replay. Each action shows its equivalent command. |
 | `uv run tessera doctor` | Check Docker, target image, Harbor `0.25.x`, git, Python, disk space (use `--live` to require API keys) |
 | `uv run tessera profile` | Run baseline suite and map repository symbols |
 | `uv run tessera run -n N` | Generate, validate (`G1–G7`, `N1`, Harbor), and package `N` tasks |

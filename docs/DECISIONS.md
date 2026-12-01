@@ -160,3 +160,9 @@ Context: Generated `task.toml` files listed `tessera@frontier-ai.org`, an addres
 Decision: Emit `authors = [{ name = "Tessera Factory" }]` from `factory/packager.py`, and apply the same one-line metadata change to the 5 submitted `samples/*/task.toml` (logged in MANUAL_STEPS.md). Archived Batch 1 evidence is left as recorded.
 Alternatives: Put a personal address in every package.
 Consequences: No grading inputs change (`instruction.md`, `solution/`, `tests/`, `environment/` untouched).
+
+### D-026 · Add a lightweight `tessera ui` menu built on Rich · 2026-12-01
+Context: Judges benefit from one entry point that shows what works without Docker and what each step needs.
+Decision: `factory/ui.py` renders a numbered menu with plain Rich output and line input. Each action runs an existing `tessera` command as a subprocess with a timeout and prints the equivalent command. The sample browser reads only `samples/*` and the recorded `evidence/<task>/validation_report.json`, and flags a `POST_AUDIT_NOTE.md` instead of recomputing numbers. Without an interactive terminal it prints the commands and exits. The look borrows from agent terminal UIs (rounded header, `●` / `⎿` result lines) in Tessera's violet. The same change passes `unsafe_native=False` from `tessera demo` to `run`, which previously received an unset Typer default that evaluated as true and skipped the native-execution guard.
+Alternatives: Textual (full-screen, new dependency); arrow-key prompt libraries (unreliable in Git Bash on Windows); termcn / Ink (adds a Node toolchain); brainless (browser components, and a web UI is out of scope).
+Consequences: No new dependencies. Existing commands are unchanged; live generation is deliberately not in the menu.
