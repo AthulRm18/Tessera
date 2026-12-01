@@ -26,6 +26,15 @@ index 111..222 100644
      tail = 4
 """
 
+def test_logo_rows_stay_aligned_when_centred() -> None:
+    console = Console(width=40, file=io.StringIO(), color_system=None)
+    console.print(ui.render_logo())
+    rows = console.file.getvalue().splitlines()  # type: ignore[attr-defined]
+    offset = (40 - 2 * len(ui.LOGO_HALF[0])) // 2
+    expected = [(" " * offset + h + h[::-1]).rstrip() for h in ui.LOGO_HALF]
+    assert [r.rstrip() for r in rows] == expected
+
+
 ACCEPTED_REPORT = {
     "accepted": True,
     "difficulty_label": "",
@@ -85,7 +94,7 @@ def test_non_interactive_prints_commands_and_never_reads_input(tmp_path: Path, m
     console, buf = _console()
     ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=False)
     out = buf.getvalue()
-    assert "Welcome to Tessera" in out
+    assert "Verified coding tasks for AI agents" in out and "Welcome" not in out
     assert "uv run tessera doctor" in out
     assert "uv run tessera run -n 1 --replay -o jobs/demo_replay" in out
 
@@ -102,15 +111,15 @@ def test_header_reads_latest_real_run_and_stacks_when_narrow(tmp_path: Path) -> 
 
     for width in (120, 60):
         console, buf = _console(width)
-        console.print(ui.render_header(_cfg(tmp_path), 5, summary, width))
+        console.print(ui.render_header(5, summary, width))
         out = buf.getvalue()
-        assert "5/5 accepted · 7 auto-rejected" in out
-        assert "browse the 5 sample tasks" in out
+        assert "5 of 5 tasks accepted · 7 rejected" in out
+        assert out.index("Check your setup") < out.index("View recorded results") < out.index("Browse the 5 sample tasks")
         assert max(len(line) for line in out.splitlines()) <= width
 
     console, buf = _console()
-    console.print(ui.render_header(_cfg(tmp_path), 0, None, 120))
-    assert "no run summaries found" in buf.getvalue()
+    console.print(ui.render_header(0, None, 120))
+    assert "No recorded runs yet." in buf.getvalue()
 
 
 def test_find_action_accepts_number_slash_name_and_unique_prefix(tmp_path: Path) -> None:
@@ -226,7 +235,7 @@ def test_sample_browser_reads_committed_files(tmp_path: Path, monkeypatch) -> No
     console, buf = _console()
     ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=True)
     out = buf.getvalue()
-    assert "browse the 2 sample tasks" in out
+    assert "Browse the 2 sample tasks" in out
     assert "9/9 mutants caught" in out
     assert "Add aliases" in out
     assert "extra = 3" in out

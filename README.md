@@ -172,6 +172,7 @@ Verified on 30 Nov 2026 (Docker `29.3.1`, WSL2 Ubuntu host): `doctor` all PASS, 
 | **pytest** | `>=7.0.0` | MIT | Pipeline unit tests and Click feature/regression grading |
 | **openai** | `>=3.0.0` | Apache-2.0 | OpenAI GPT-6 provider client |
 | **google-genai** | `>=1.0.0` | Apache-2.0 | Google Gemini provider client |
+| **Figtree** (font) | Bold 700 | SIL OFL 1.1 | Wordmark in [assets/](assets/), outlined to paths (no font file is shipped) |
 
 ---
 

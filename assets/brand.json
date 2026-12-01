@@ -1,0 +1,14 @@
+{
+ "name": "Tessera",
+ "direction": "Bloom tile",
+ "palette": {
+  "ink": "#101010",
+  "paper": "#F8F6F6",
+  "accent": "#FF3D7F",
+  "neutral": "#918A8C",
+  "tint": "#F8E0E8"
+ },
+ "fonts": [
+  "Figtree"
+ ]
+}

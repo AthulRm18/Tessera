@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from rich import box
+from rich.align import Align
 from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
 from rich.panel import Panel
@@ -29,18 +30,19 @@ from rich.text import Text
 
 from factory.config import FactoryConfig
 
-# Palette: Tessera violet (assets/tessera-mark.svg) in place of Claude's terracotta.
-ACCENT = "#6D5BFF"
-ACCENT_SOFT = "#a99dff"
-DIVIDER = "#3d3580"
-TILE = "#b8b8c4"
-FG = "#c0caf5"
-GRAY = "#949494"
-MUTED = "#565f89"
-RULE = "#808080"
+# Palette: Tessera pink and warm neutrals (assets/brand.json) in place of Claude's terracotta.
+ACCENT = "#FF3D7F"
+ACCENT_SOFT = "#FF8AB0"
+TINT = "#F8E0E8"
+DIVIDER = "#5C2A3E"
+PAPER = "#F8F6F6"
+FG = "#ECE6E8"
+GRAY = "#918A8C"
+MUTED = "#5E575A"
+RULE = "#6E6669"
 USER_BG = "on #3a3a3a"
 OK = "#87d787"
-BAD = "#f7768e"
+BAD = "#ff5f57"
 ADD_BG = "on #12301d"
 DEL_BG = "on #3a1820"
 
@@ -157,52 +159,66 @@ def _version() -> str:
 # ── header ─────────────────────────────────────────────────────────────────
 
 
-def render_logo() -> Text:
-    """Tessera mark: three tiles with the middle one violet, and one tile below it."""
-    logo = Text(justify="center")
-    for i, row in enumerate(("████ ████ ████", "▀▀▀▀ ▀▀▀▀ ▀▀▀▀", "     ▄▄▄▄     ", "     ████     ")):
-        for col, ch in enumerate(row):
-            logo.append(ch, style=ACCENT if 5 <= col < 9 else TILE)
-        if i < 3:
+LOGO_HALF = (
+    "      ██",
+    " ▄▄▄  ██",
+    "█████   ",
+    " ▀▀▀    ",
+    "    ▄██ ",
+    " ▄█████ ",
+    "█████▀  ",
+    "▀▀▀   ██",
+    "      ██",
+)
+LOGO_TILE_ROWS = (0, 1, 7, 8)
+
+
+def render_logo() -> Align:
+    """Tessera mark (assets/tessera-mark.svg) in half blocks: four petals, with the top and foot tiles in pink.
+
+    The block is centred as a whole; centring each line would strip its trailing spaces and shift rows apart.
+    """
+    logo = Text(justify="left", no_wrap=True)
+    for i, half in enumerate(LOGO_HALF):
+        for col, ch in enumerate(half + half[::-1]):
+            logo.append(ch, style=ACCENT if i in LOGO_TILE_ROWS and 6 <= col < 10 else PAPER)
+        if i < len(LOGO_HALF) - 1:
             logo.append("\n")
-    return logo
+    return Align.center(logo)
 
 
-def _header_left(cfg: FactoryConfig) -> Group:
+def _header_left() -> Group:
     return Group(
-        Text("Welcome to Tessera", style=f"bold {FG}", justify="center"),
-        Text(),
         render_logo(),
         Text(),
-        Text("coding task factory", style=GRAY, justify="center"),
-        Text(f"{cfg.repo.path} @ {cfg.repo.base_ref[:12]}", style=GRAY, justify="center"),
+        Text("Every task earns its place.", style=ACCENT_SOFT, justify="center"),
+        Text("Verified coding tasks for AI agents", style=GRAY, justify="center"),
     )
 
 
 def _header_right(n_samples: int, summary: dict[str, Any] | None) -> Group:
     lines: list[RenderableType] = [
-        Text("Getting started", style=f"bold {ACCENT_SOFT}"),
-        Text.assemble(("3  ", ACCENT), (f"browse the {n_samples} sample tasks", FG), (" · no Docker", GRAY)),
-        Text.assemble(("1  ", ACCENT), ("check your setup", FG)),
+        Text("Start here", style=f"bold {ACCENT_SOFT}"),
+        Text.assemble(("1  ", ACCENT), ("Check your setup", FG)),
+        Text.assemble(("2  ", ACCENT), ("View recorded results", FG)),
+        Text.assemble(("3  ", ACCENT), (f"Browse the {n_samples} sample tasks", FG), (" · no Docker", GRAY)),
         Rule(style=DIVIDER),
-        Text("Latest recorded run", style=f"bold {ACCENT_SOFT}"),
+        Text("Latest run", style=f"bold {ACCENT_SOFT}"),
     ]
     if summary is None:
-        lines.append(Text("no run summaries found", style=GRAY))
-    else:
-        lines.append(Text(str(summary["run_id"]), style=GRAY))
-        lines.append(
-            Text(f"{summary.get('accepted', 0)}/{summary.get('n_targeted', 0)} accepted · "
-                 f"{summary.get('rejected', 0)} auto-rejected", style=FG)
-        )
-        lines.append(Text.assemble(("2  ", ACCENT), ("view full results", GRAY)))
+        lines.append(Text("No recorded runs yet.", style=GRAY))
+        return Group(*lines)
+    accepted, targeted, rejected = (summary.get(k, 0) for k in ("accepted", "n_targeted", "rejected"))
+    lines.append(
+        Text.assemble((f"{accepted} of {targeted}", OK), (" tasks accepted · ", FG), (str(rejected), BAD), (" rejected", FG))
+    )
     return Group(*lines)
 
 
-def render_header(cfg: FactoryConfig, n_samples: int, summary: dict[str, Any] | None, width: int) -> Panel:
+def render_header(n_samples: int, summary: dict[str, Any] | None, width: int) -> Panel:
     version = _version()
     title = Text.assemble(("Tessera", f"bold {ACCENT}"), (f" v{version}" if version else "", GRAY))
-    left, right = _header_left(cfg), _header_right(n_samples, summary)
+    left, right = _header_left(), _header_right(n_samples, summary)
     body: RenderableType
     if width < NARROW:
         body = Group(left, Rule(style=DIVIDER), right)
@@ -233,8 +249,8 @@ def render_menu(actions: tuple[Action, ...]) -> Text:
 
 
 def ask_prompt(console: Console, hint: str) -> str:
-    """Claude-style composer: hint chip, rule, `>` input, rule."""
-    console.print(Text(hint, style=GRAY), justify="right")
+    """Claude-style composer: hint (left, in line with the menu), rule, `>` input, rule."""
+    console.print(Text(f"  {hint}", style=GRAY))
     console.print(Rule(style=RULE))
     value = console.input(Text("> ", style=FG))
     console.print(Rule(style=RULE))
@@ -252,7 +268,7 @@ def render_user_message(text: str, width: int) -> Text:
 
 
 def tool_line(name: str, arg: str, color: str = ACCENT) -> Text:
-    return Text.assemble(("⏺ ", color), (name, FG), ("(", MUTED), (arg, "#7dcfff"), (")", MUTED))
+    return Text.assemble(("⏺ ", color), (name, FG), ("(", MUTED), (arg, TINT), (")", MUTED))
 
 
 def result_line(message: str, ok: bool | None = None) -> Text:
@@ -414,7 +430,7 @@ def render_diff(patch: str, width: int) -> Group:
                 parts.append(Text(f"{'':>6}  ⋮", style=MUTED))
                 continue
             mark, mark_color, bg, text_color = marks[kind]
-            row = Text.assemble((f"{n:>6} ", "#3b3f52"), (f"{mark} ", mark_color), (text.expandtabs(4), text_color))
+            row = Text.assemble((f"{n:>6} ", MUTED), (f"{mark} ", mark_color), (text.expandtabs(4), text_color))
             row.truncate(width, overflow="ellipsis", pad=True)
             if bg:
                 row.stylize(bg)
@@ -481,7 +497,7 @@ def main(
     actions = build_actions(cfg)
     if interactive is None:
         interactive = sys.stdin.isatty() and console.is_terminal
-    console.print(render_header(cfg, len(list_samples(cfg)), latest_run_summary(cfg), console.width))
+    console.print(render_header(len(list_samples(cfg)), latest_run_summary(cfg), console.width))
 
     if not interactive:
         console.print("No interactive terminal. The same actions as commands:")
