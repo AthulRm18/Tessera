@@ -1,8 +1,10 @@
 """Lightweight interactive terminal UI for Tessera (`tessera ui`).
 
-Plain Rich output plus line input: no full-screen mode, no raw keys, no extra dependencies.
-Every action runs an existing `tessera` command as a subprocess with a timeout, and the
-sample browser only reads committed files (packages and their recorded validation reports).
+The layout borrows from Claude Code's terminal components (header, slash menu, prompt,
+tool call, todo list, diff, permission box) in Tessera's own colours. It stays light:
+plain Rich output and line input, no full-screen mode, no raw keys, no animation and
+no extra dependencies. Every action runs an existing `tessera` command as a subprocess
+with a timeout, and everything else only reads committed files.
 """
 
 from __future__ import annotations
@@ -10,24 +12,42 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 from rich import box
-from rich.console import Console, Group
+from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
 from rich.panel import Panel
-from rich.syntax import Syntax
+from rich.rule import Rule
+from rich.table import Table
 from rich.text import Text
 
 from factory.config import FactoryConfig
 
-ACCENT = "#6D5BFF"  # Tessera mark colour (assets/tessera-mark.svg)
+# Palette: Tessera violet (assets/tessera-mark.svg) in place of Claude's terracotta.
+ACCENT = "#6D5BFF"
+ACCENT_SOFT = "#a99dff"
+DIVIDER = "#3d3580"
+TILE = "#b8b8c4"
+FG = "#c0caf5"
+GRAY = "#949494"
+MUTED = "#565f89"
+RULE = "#808080"
+USER_BG = "on #3a3a3a"
+OK = "#87d787"
+BAD = "#f7768e"
+ADD_BG = "on #12301d"
+DEL_BG = "on #3a1820"
+
 EVIDENCE_DIR = Path("evidence")
 DEFAULT_CONFIG = "config.yaml"
-DETAIL_MAX = 64
+NARROW = 72
+DETAIL_MAX = 60
 
 GATE_LABELS = {
     "G1": "G1 apply",
@@ -49,27 +69,52 @@ Ask = Callable[[str], str]
 @dataclass(frozen=True)
 class Action:
     key: str
+    slash: str
     label: str
     needs: str
     args: tuple[str, ...]
     timeout_s: float
+    confirm: str = ""
 
 
 def build_actions(cfg: FactoryConfig) -> tuple[Action, ...]:
     """Menu entries; an empty args tuple means the in-process sample browser."""
     return (
-        Action("1", "Check my setup", "nothing", ("doctor",), 300),
-        Action("2", "View recorded results", "nothing", ("report",), 120),
-        Action("3", "Browse sample tasks", "nothing", (), 0),
-        Action("4", "Verify samples (nop / oracle)", "Docker, Harbor", ("verify", cfg.output.samples_dir), 3600),
+        Action("1", "/setup", "Check my setup", "", ("doctor",), 300),
+        Action("2", "/results", "View recorded results", "", ("report",), 120),
+        Action("3", "/samples", "Browse sample tasks", "", (), 0),
+        Action(
+            "4",
+            "/verify",
+            "Verify samples (nop / oracle)",
+            "Docker, Harbor",
+            ("verify", cfg.output.samples_dir),
+            3600,
+            "Runs every sample in clean Docker containers. "
+            "The recorded clean-container check took about 8 minutes for all 5.",
+        ),
         Action(
             "5",
+            "/replay",
             "Replay task_001 offline ($0)",
-            "Docker, Harbor, target_repo",
+            "Docker, Harbor",
             ("run", "-n", "1", "--replay", "-o", "jobs/demo_replay"),
             3600,
+            "Runs the full gate sequence for task_001 from the bundled LLM cache. No API key or cost.",
         ),
     )
+
+
+def find_action(actions: tuple[Action, ...], choice: str) -> Action | None:
+    """Match a number, a full slash name, or an unambiguous slash prefix such as `/ver`."""
+    for a in actions:
+        if choice in (a.key, a.slash, a.slash.lstrip("/")):
+            return a
+    if choice.startswith("/") and len(choice) > 1:
+        matches = [a for a in actions if a.slash.startswith(choice)]
+        if len(matches) == 1:
+            return matches[0]
+    return None
 
 
 def command_text(action: Action, config_path: str) -> str:
@@ -78,29 +123,187 @@ def command_text(action: Action, config_path: str) -> str:
     return f"uv run tessera {' '.join(action.args)}{extra}"
 
 
-# ── rendering ──────────────────────────────────────────────────────────────
+# ── data (read-only) ───────────────────────────────────────────────────────
 
 
-def render_header(cfg: FactoryConfig, n_samples: int) -> Panel:
-    title = Text.assemble(("◆ ", ACCENT), ("Tessera", "bold"), ("  coding task factory", "dim"))
-    meta = Text(f"repo {cfg.repo.path} @ {cfg.repo.base_ref[:12]} · {n_samples} sample tasks", style="dim")
-    hint = Text("type a number and press Enter · q to quit", style="dim italic")
-    return Panel(Group(title, Text(), meta, hint), box=box.ROUNDED, border_style=ACCENT, expand=False, padding=(0, 2))
+def list_samples(cfg: FactoryConfig) -> list[Path]:
+    root = Path(cfg.output.samples_dir)
+    if not root.is_dir():
+        return []
+    return sorted(d for d in root.iterdir() if d.is_dir() and not d.name.startswith("_") and (d / "task.toml").exists())
+
+
+def load_report(task_id: str, evidence_dir: Path = EVIDENCE_DIR) -> dict[str, Any] | None:
+    path = evidence_dir / task_id / "validation_report.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def latest_run_summary(cfg: FactoryConfig, evidence_dir: Path = EVIDENCE_DIR) -> dict[str, Any] | None:
+    """Most recent non-replay run summary from local runs/ or committed evidence/runs/."""
+    paths = list(Path(cfg.output.runs_dir).glob("*/run_summary.json"))
+    paths += list((evidence_dir / "runs").glob("**/run_summary.json"))
+    summaries = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
+    real = [s for s in summaries if not s.get("replay") and s.get("run_id")]
+    return max(real, key=lambda s: str(s["run_id"])) if real else None
+
+
+def _version() -> str:
+    try:
+        return metadata.version("tessera")
+    except metadata.PackageNotFoundError:
+        return ""
+
+
+# ── header ─────────────────────────────────────────────────────────────────
+
+
+def render_logo() -> Text:
+    """Tessera mark: three tiles with the middle one violet, and one tile below it."""
+    logo = Text(justify="center")
+    for i, row in enumerate(("████ ████ ████", "▀▀▀▀ ▀▀▀▀ ▀▀▀▀", "     ▄▄▄▄     ", "     ████     ")):
+        for col, ch in enumerate(row):
+            logo.append(ch, style=ACCENT if 5 <= col < 9 else TILE)
+        if i < 3:
+            logo.append("\n")
+    return logo
+
+
+def _header_left(cfg: FactoryConfig) -> Group:
+    return Group(
+        Text("Welcome to Tessera", style=f"bold {FG}", justify="center"),
+        Text(),
+        render_logo(),
+        Text(),
+        Text("coding task factory", style=GRAY, justify="center"),
+        Text(f"{cfg.repo.path} @ {cfg.repo.base_ref[:12]}", style=GRAY, justify="center"),
+    )
+
+
+def _header_right(n_samples: int, summary: dict[str, Any] | None) -> Group:
+    lines: list[RenderableType] = [
+        Text("Getting started", style=f"bold {ACCENT_SOFT}"),
+        Text.assemble(("3  ", ACCENT), (f"browse the {n_samples} sample tasks", FG), (" · no Docker", GRAY)),
+        Text.assemble(("1  ", ACCENT), ("check your setup", FG)),
+        Rule(style=DIVIDER),
+        Text("Latest recorded run", style=f"bold {ACCENT_SOFT}"),
+    ]
+    if summary is None:
+        lines.append(Text("no run summaries found", style=GRAY))
+    else:
+        lines.append(Text(str(summary["run_id"]), style=GRAY))
+        lines.append(
+            Text(f"{summary.get('accepted', 0)}/{summary.get('n_targeted', 0)} accepted · "
+                 f"{summary.get('rejected', 0)} auto-rejected", style=FG)
+        )
+        lines.append(Text.assemble(("2  ", ACCENT), ("view full results", GRAY)))
+    return Group(*lines)
+
+
+def render_header(cfg: FactoryConfig, n_samples: int, summary: dict[str, Any] | None, width: int) -> Panel:
+    version = _version()
+    title = Text.assemble(("Tessera", f"bold {ACCENT}"), (f" v{version}" if version else "", GRAY))
+    left, right = _header_left(cfg), _header_right(n_samples, summary)
+    body: RenderableType
+    if width < NARROW:
+        body = Group(left, Rule(style=DIVIDER), right)
+    else:
+        grid = Table(box=box.SQUARE, show_header=False, show_edge=False, border_style=DIVIDER, expand=True, padding=(0, 2))
+        grid.add_column(ratio=10)
+        grid.add_column(ratio=11)
+        grid.add_row(left, right)
+        body = grid
+    return Panel(body, title=title, title_align="left", box=box.ROUNDED, border_style=ACCENT, padding=(1, 1))
+
+
+# ── slash menu, prompt, message ────────────────────────────────────────────
 
 
 def render_menu(actions: tuple[Action, ...]) -> Text:
     menu = Text()
     for a in actions:
-        menu.append(f"  {a.key}  ", style=f"bold {ACCENT}")
-        menu.append(f"{a.label:<34}")
-        menu.append(f"needs {a.needs}\n", style="dim")
-    menu.append("  q  ", style=f"bold {ACCENT}")
-    menu.append("Quit")
+        menu.append(f"  {a.slash:<11}", style=ACCENT_SOFT)
+        menu.append(f"{a.key}  ", style=ACCENT)
+        menu.append(f"{a.label:<32}", style=FG)
+        menu.append(f"needs {a.needs}" if a.needs else "", style=GRAY)
+        menu.append("\n")
+    menu.append(f"  {'/quit':<11}", style=ACCENT_SOFT)
+    menu.append("q  ", style=ACCENT)
+    menu.append("Quit", style=FG)
     return menu
 
 
-def _result_line(ok: bool, message: str) -> Text:
-    return Text.assemble(("  ⎿  ", "dim"), ("✓ " if ok else "✗ ", "green" if ok else "red"), message)
+def ask_prompt(console: Console, hint: str) -> str:
+    """Claude-style composer: hint chip, rule, `>` input, rule."""
+    console.print(Text(hint, style=GRAY), justify="right")
+    console.print(Rule(style=RULE))
+    value = console.input(Text("> ", style=FG))
+    console.print(Rule(style=RULE))
+    return value.strip().lower()
+
+
+def render_user_message(text: str, width: int) -> Text:
+    line = Text.assemble(("> ", "#4e4e4e"), (text, "#ffffff"))
+    line.truncate(width, overflow="ellipsis", pad=True)
+    line.stylize(USER_BG)
+    return line
+
+
+# ── tool call ──────────────────────────────────────────────────────────────
+
+
+def tool_line(name: str, arg: str, color: str = ACCENT) -> Text:
+    return Text.assemble(("⏺ ", color), (name, FG), ("(", MUTED), (arg, "#7dcfff"), (")", MUTED))
+
+
+def result_line(message: str, ok: bool | None = None) -> Text:
+    mark = "" if ok is None else ("✓ " if ok else "✗ ")
+    color = GRAY if ok is None else (OK if ok else BAD)
+    return Text.assemble(("  ⎿  ", MUTED), (mark, color), (message, GRAY if ok is None else color))
+
+
+def run_action(console: Console, action: Action, config_path: str) -> int:
+    """Run one tessera command in a child process; failures return to the menu."""
+    console.print(tool_line("Bash", command_text(action, config_path)))
+    argv = [sys.executable, "-m", "factory.cli", *action.args, "--config", config_path]
+    start = time.monotonic()
+    try:
+        code = subprocess.run(argv, timeout=action.timeout_s, check=False).returncode
+    except subprocess.TimeoutExpired:
+        console.print(result_line(f"timed out after {action.timeout_s:.0f}s", False))
+        return 124
+    except KeyboardInterrupt:
+        console.print(result_line("stopped with Ctrl+C", False))
+        return 130
+    took = f"{time.monotonic() - start:.1f}s"
+    if code == 0:
+        console.print(result_line(f"done in {took}", True))
+    else:
+        console.print(result_line(f"exited with code {code} after {took}", False))
+    return code
+
+
+# ── permission ─────────────────────────────────────────────────────────────
+
+
+def render_permission(action: Action, config_path: str) -> Panel:
+    body = Group(
+        Text(command_text(action, config_path), style=FG),
+        Text(action.confirm, style=GRAY),
+        Text(),
+        Text("Do you want to proceed?", style=FG),
+        Text.assemble(("> ", ACCENT), ("1. Yes", f"bold {FG}")),
+        Text.assemble(("  ", ""), ("2. No, go back", GRAY)),
+    )
+    title = Text(action.label, style=ACCENT)
+    return Panel(body, title=title, title_align="left", box=box.ROUNDED, border_style=ACCENT, padding=(0, 2))
+
+
+def confirm(console: Console, action: Action, config_path: str, ask: Ask) -> bool:
+    console.print(render_permission(action, config_path))
+    return ask("1 or Enter: yes · 2: no") in ("", "1", "y", "yes")
+
+
+# ── todo list (gates) ──────────────────────────────────────────────────────
 
 
 def _short(value: Any) -> str:
@@ -136,93 +339,133 @@ def _gate_rows(gates: dict[str, Any]) -> list[tuple[str, bool | None, str]]:
 
 
 def render_task(task_id: str, report: dict[str, Any] | None, evidence_dir: Path = EVIDENCE_DIR) -> Text:
-    """Gate tree for one task, built only from its recorded validation_report.json."""
-    out = Text.assemble(("● ", ACCENT), (task_id, "bold"))
+    """Gate checklist for one task, built only from its recorded validation_report.json."""
     if report is None:
-        out.append("\n  ⎿  no recorded validation report in evidence/", style="yellow")
+        out = tool_line("Checks", task_id, GRAY)
+        out.append("\n")
+        out.append(result_line("no recorded validation report in evidence/"))
         return out
     accepted = bool(report.get("accepted"))
-    out.append("  accepted" if accepted else "  rejected", style="green" if accepted else "red")
+    out = tool_line("Checks", task_id, OK if accepted else BAD)
+    out.append("  accepted" if accepted else "  rejected", style=OK if accepted else BAD)
     if report.get("difficulty_label"):
-        out.append(f" · {report['difficulty_label']}", style="dim")
-    rows = _gate_rows(report.get("gates") or {})
-    for i, (label, passed, detail) in enumerate(rows):
-        branch = "└" if i == len(rows) - 1 else "├"
-        mark, style = ("✓", "green") if passed is True else (("✗", "red") if passed is False else ("·", "dim"))
-        out.append(f"\n  {branch} {label:<17}", style="dim")
-        out.append(f"{mark} ", style=style)
-        out.append(detail)
+        out.append(f" · {report['difficulty_label']}", style=GRAY)
+    for i, (label, passed, detail) in enumerate(_gate_rows(report.get("gates") or {})):
+        icon, color = ("✔", OK) if passed is True else (("✘", BAD) if passed is False else ("◻", GRAY))
+        out.append("\n  ⎿ " if i == 0 else "\n    ", style=GRAY)
+        out.append(f"{icon} ", style=color)
+        out.append(f"{label:<17}", style=f"bold {FG}" if passed is False else FG)
+        out.append(detail, style=GRAY)
     note = evidence_dir / task_id / "POST_AUDIT_NOTE.md"
     if note.exists():
-        out.append(f"\n  ⚠ edited after this report; see {note.as_posix()}", style="yellow")
+        out.append(f"\n  ⚠ edited after this report; see {note.as_posix()}", style="#e0af68")
     return out
 
 
-# ── data ───────────────────────────────────────────────────────────────────
+# ── diff ───────────────────────────────────────────────────────────────────
 
 
-def list_samples(cfg: FactoryConfig) -> list[Path]:
-    root = Path(cfg.output.samples_dir)
-    if not root.is_dir():
-        return []
-    return sorted(d for d in root.iterdir() if d.is_dir() and not d.name.startswith("_") and (d / "task.toml").exists())
+@dataclass
+class FileDiff:
+    path: str
+    rows: list[tuple[str, int | None, str]]  # (kind: add/del/ctx/gap, line number, text)
+    added: int = 0
+    removed: int = 0
 
 
-def load_report(task_id: str, evidence_dir: Path = EVIDENCE_DIR) -> dict[str, Any] | None:
-    path = evidence_dir / task_id / "validation_report.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+def parse_patch(patch: str) -> list[FileDiff]:
+    """Split a unified diff into per-file rows with new-file (or old-file for removals) line numbers."""
+    files: list[FileDiff] = []
+    old_n = new_n = 0
+    for line in patch.splitlines():
+        if line.startswith("diff --git"):
+            files.append(FileDiff(path=line.split(" b/", 1)[-1], rows=[]))
+        elif not files or line.startswith(("---", "+++", "index ", "new file", "deleted file", "\\")):
+            continue
+        elif line.startswith("@@"):
+            old_part, new_part = line.split()[1:3]
+            old_n = int(old_part[1:].split(",")[0])
+            new_n = int(new_part[1:].split(",")[0])
+            if files[-1].rows:
+                files[-1].rows.append(("gap", None, "⋮"))
+        elif line.startswith("+"):
+            files[-1].rows.append(("add", new_n, line[1:]))
+            files[-1].added += 1
+            new_n += 1
+        elif line.startswith("-"):
+            files[-1].rows.append(("del", old_n, line[1:]))
+            files[-1].removed += 1
+            old_n += 1
+        else:
+            files[-1].rows.append(("ctx", new_n, line[1:]))
+            old_n += 1
+            new_n += 1
+    return files
 
 
-# ── actions ────────────────────────────────────────────────────────────────
+def render_diff(patch: str, width: int) -> Group:
+    parts: list[RenderableType] = []
+    marks = {"add": ("+", OK, ADD_BG, FG), "del": ("-", BAD, DEL_BG, FG), "ctx": (" ", MUTED, "", GRAY)}
+    for fd in parse_patch(patch):
+        parts.append(tool_line("Update", fd.path, OK))
+        parts.append(result_line(f"{fd.added} additions, {fd.removed} removals"))
+        for kind, n, text in fd.rows:
+            if kind == "gap":
+                parts.append(Text(f"{'':>6}  ⋮", style=MUTED))
+                continue
+            mark, mark_color, bg, text_color = marks[kind]
+            row = Text.assemble((f"{n:>6} ", "#3b3f52"), (f"{mark} ", mark_color), (text.expandtabs(4), text_color))
+            row.truncate(width, overflow="ellipsis", pad=True)
+            if bg:
+                row.stylize(bg)
+            parts.append(row)
+        parts.append(Text())
+    return Group(*parts)
 
 
-def run_action(console: Console, action: Action, config_path: str) -> int:
-    """Run one tessera command in a child process; failures return to the menu."""
-    console.print(Text.assemble(("● ", ACCENT), (command_text(action, config_path), "bold")))
-    argv = [sys.executable, "-m", "factory.cli", *action.args, "--config", config_path]
-    try:
-        code = subprocess.run(argv, timeout=action.timeout_s, check=False).returncode
-    except subprocess.TimeoutExpired:
-        console.print(_result_line(False, f"timed out after {action.timeout_s:.0f}s"))
-        return 124
-    except KeyboardInterrupt:
-        console.print(_result_line(False, "stopped with Ctrl+C"))
-        return 130
-    console.print(_result_line(code == 0, "done" if code == 0 else f"exited with code {code}"))
-    return code
+# ── sample browser ─────────────────────────────────────────────────────────
 
 
 def show_task(console: Console, pkg: Path, ask: Ask) -> None:
     console.print(render_task(pkg.name, load_report(pkg.name)))
     while True:
         choice = ask("i instructions · d reference diff · b back")
-        if choice == "i":
-            console.print(Markdown((pkg / "instruction.md").read_text(encoding="utf-8")))
-        elif choice == "d":
-            patch = (pkg / "solution" / "reference.patch").read_text(encoding="utf-8")
-            console.print(Syntax(patch, "diff", theme="ansi_dark", word_wrap=True))
-        elif choice in ("b", ""):
+        if choice in ("i", "/i"):
+            path = pkg / "instruction.md"
+            text = path.read_text(encoding="utf-8")
+            console.print(tool_line("Read", path.as_posix()))
+            console.print(result_line(f"{len(text.splitlines())} lines"))
+            console.print(Markdown(text))
+        elif choice in ("d", "/d"):
+            console.print(render_diff((pkg / "solution" / "reference.patch").read_text(encoding="utf-8"), console.width))
+        elif choice in ("b", "/b", ""):
             return
+        else:
+            console.print(result_line("unknown choice"))
 
 
 def browse_samples(console: Console, cfg: FactoryConfig, ask: Ask) -> None:
     samples = list_samples(cfg)
     if not samples:
-        console.print(_result_line(False, f"no task packages in {cfg.output.samples_dir}/"))
+        console.print(result_line(f"no task packages in {cfg.output.samples_dir}/", False))
         return
     while True:
-        console.print()
+        rows = Text()
         for i, pkg in enumerate(samples, 1):
             report = load_report(pkg.name)
             status = "no report" if report is None else ("accepted" if report.get("accepted") else "rejected")
-            console.print(Text.assemble((f"  {i}  ", f"bold {ACCENT}"), f"{pkg.name:<36}", (status, "dim")))
+            rows.append(f"  {i}  ", style=ACCENT)
+            rows.append(f"{pkg.name:<36}", style=FG)
+            rows.append(f"{status}\n", style=GRAY)
+        console.print(rows, end="")
         choice = ask("task number · b back")
-        if choice in ("b", ""):
+        if choice in ("b", "/b", ""):
             return
         if choice.isdigit() and 1 <= int(choice) <= len(samples):
+            console.print(render_user_message(samples[int(choice) - 1].name, console.width))
             show_task(console, samples[int(choice) - 1], ask)
         else:
-            console.print("  ⎿  unknown choice", style="dim")
+            console.print(result_line("unknown choice"))
 
 
 # ── entry ──────────────────────────────────────────────────────────────────
@@ -238,7 +481,7 @@ def main(
     actions = build_actions(cfg)
     if interactive is None:
         interactive = sys.stdin.isatty() and console.is_terminal
-    console.print(render_header(cfg, len(list_samples(cfg))))
+    console.print(render_header(cfg, len(list_samples(cfg)), latest_run_summary(cfg), console.width))
 
     if not interactive:
         console.print("No interactive terminal. The same actions as commands:")
@@ -248,21 +491,25 @@ def main(
         return
 
     def ask(hint: str) -> str:
-        return console.input(Text.assemble(("› ", f"bold {ACCENT}"), (hint, "dim"), " ")).strip().lower()
+        return ask_prompt(console, hint)
 
     try:
         while True:
             console.print()
             console.print(render_menu(actions))
-            choice = ask("choose")
-            if choice in ("q", "quit", "exit"):
+            choice = ask("number or /name · q to quit")
+            if choice in ("q", "/q", "/quit", "quit", "exit"):
                 return
-            action = next((a for a in actions if a.key == choice), None)
+            action = find_action(actions, choice)
             if action is None:
-                console.print("  ⎿  unknown choice", style="dim")
-            elif action.args:
+                console.print(result_line("unknown choice"))
+                continue
+            console.print(render_user_message(action.label, console.width))
+            if not action.args:
+                browse_samples(console, cfg, ask)
+            elif not action.confirm or confirm(console, action, config_path, ask):
                 run_action(console, action, config_path)
             else:
-                browse_samples(console, cfg, ask)
+                console.print(result_line("cancelled"))
     except (EOFError, KeyboardInterrupt):
         console.print()
