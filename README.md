@@ -61,21 +61,34 @@ We ran it on [`pallets/click`](https://github.com/pallets/click), a popular Pyth
 
 ## 🚀 Try it in one command
 
-You only need **Linux and Docker**. No Python, no Harbor, no API key. From the repository root:
+You only need **Linux (or WSL2) and Docker**. No Python, no Harbor, no API key.
 
 ```bash
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" \
+# Get a fresh copy and go into it
+cd ~
+git clone https://github.com/AthulRm18/Tessera.git tessera-check
+cd tessera-check
+
+# Run the whole check (about 10 minutes)
+docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" \
   python:3.12-slim bash scripts/clean_container_check.sh
 ```
+
+> [!WARNING]
+> Run it in a fresh clone, not a copy you work in: the check re-downloads `target_repo/` and replaces `.venv/`. On WSL2, keep the clone in your Linux home folder (`~`), not under `/mnt/c`.
+
+> [!NOTE]
+> **Running it from a script or CI?** Leave out `-it`. The check then runs the same steps and ends without opening the menu, so it never waits for input. (With `-it` but no terminal attached, Docker refuses to start with "the input device is not a TTY".)
 
 This starts from an empty container, installs everything, and then:
 
 1. checks the setup (`tessera doctor`),
 2. runs our own test suite (`pytest`),
 3. runs the official Harbor `nop` and `oracle` checks on all 5 tasks,
-4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost).
+4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost),
+5. opens the Tessera menu, so you can browse the accepted and rejected tasks, their tests and the recorded results (press `q` to quit).
 
-**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026 on a fresh clone of `main` (`9f0800a`): `151 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `719s` ([log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log)).
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026 on a fresh clone of the `fixes-atharv` branch (`0341fb8`): `175 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `545s` ([log](evidence/clean_container/verify_2026-12-01_fixes-atharv_0341fb8.log)). The previous run on `main` (`9f0800a`, `151 passed`) is kept in [its log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log).
 
 ---
 
@@ -205,7 +218,7 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 **You need:** Python `3.12+` (needed by Harbor `0.25.0`; Tessera itself also runs on `3.11`), [`uv`](https://docs.astral.sh/uv/), `git`, Docker, and Harbor `0.25.0`.
 
 > [!TIP]
-> **No API key is needed to check our work.** Steps 1–7 cost nothing and need no `.env` file. You only need an API key to generate brand-new tasks (step 8).
+> **No API key is needed to check our work.** Everything except generating brand-new tasks costs nothing and needs no `.env` file.
 
 ```bash
 # 1. Get the code and the target repo at the pinned commit
@@ -218,29 +231,42 @@ git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
 # 2. Build the Docker image the tasks run in
 docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
 
-# 3. Install and check the setup
+# 3. Install
 uv sync --frozen --extra dev
-uv run tessera doctor
 
-# 4. Run our own tests
-uv run pytest tests/ -v
+# 4. Open the Tessera menu
+uv run tessera
+```
 
-# 5. Re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
-uv run tessera verify samples/
+From the menu you can do everything below without typing commands:
 
-# 6. Show the recorded results
-uv run tessera report
+| Menu | What it does |
+|---|---|
+| `/setup` | Check Docker, Harbor, git, Python and disk space |
+| `/results` | Show the recorded results tables |
+| `/samples` | Browse the 5 accepted tasks: gate checklist, instructions, tests, reference diff, package files |
+| `/rejected` | Browse the 4 rejected tasks: which check failed and why, their requirements and diff |
+| `/tests` | Run our own test suite |
+| `/verify` | Re-check all 5 tasks in Docker (`nop = 0.0`, `oracle = 1.0`) |
+| `/replay` | Replay a past run offline from saved AI answers (no API calls) |
+| `/generate` | Generate new tasks for real (needs your own API key) |
 
-# 7. Replay a past run offline from saved AI answers (no API calls)
-uv run tessera run -n 1 --replay -o jobs/demo_replay
+Every menu action prints the command it runs, so you can repeat it by hand. Press `q` to quit.
 
-# 8. Generate new tasks for real (needs your own API key)
+**Prefer plain commands?** These do the same things:
+
+```bash
+uv run tessera doctor                                   # check the setup
+uv run pytest tests/ -v                                 # run our own tests
+uv run tessera verify samples/                          # re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
+uv run tessera report                                   # show the recorded results
+uv run tessera run -n 1 --replay -o jobs/demo_replay    # replay a past run offline from saved AI answers
+
+# Generate new tasks for real (needs your own API key)
 cp .env.example .env          # then add your key
 uv run tessera doctor --live
 uv run tessera run -n 5 -o jobs/my_batch
 ```
-
-Prefer a menu? Run `uv run tessera ui` for an interactive version of the same actions.
 
 <details>
 <summary><b>Good to know</b></summary>
@@ -248,7 +274,8 @@ Prefer a menu? Run `uv run tessera ui` for an interactive version of the same ac
 - **Internet:** only needed to build the Docker image (it downloads Click). All tests then run with the network turned off (`--network none`). `task.toml` keeps Harbor's default network setting because Harbor 0.25's local Docker driver refuses `no-network` ([D-017](docs/DECISIONS.md)).
 - **Harbor location:** Tessera finds `harbor` on your `PATH`, or you can set `TESSERA_HARBOR_CMD` (for example `TESSERA_HARBOR_CMD="wsl harbor"` on Windows).
 - **Windows:** clone into a short folder path, or use `git clone -c core.longpaths=true ...`, because some evidence file paths are long.
-- **Replay (step 7):** replays the first task of the earlier Batch 2 run from [`evidence/demo_cache_task001/`](evidence/demo_cache_task001/). It is a single-task demo, not a full 5-task replay.
+- **Menu:** `uv run tessera` opens the menu only in a real terminal. In a script, a pipe or CI it prints the command list instead, so it never waits for input.
+- **Replay:** replays the first task of the earlier Batch 2 run from [`evidence/demo_cache_task001/`](evidence/demo_cache_task001/). It is a single-task demo, not a full 5-task replay.
 - **One-command check:** the container must mount the repo and `/tmp` at the same paths as on the host, because Tessera starts sibling containers through the host's Docker.
 
 </details>
@@ -257,7 +284,8 @@ Prefer a menu? Run `uv run tessera ui` for an interactive version of the same ac
 
 | Command | What it does |
 |---|---|
-| `tessera ui` | Interactive menu for setup, results, samples, verify and replay |
+| `tessera` | Opens the interactive menu (in a real terminal; prints this list otherwise) |
+| `tessera ui` | Opens the interactive menu by name |
 | `tessera doctor` | Checks Docker, Harbor, git, Python and disk space (`--live` also checks API keys) |
 | `tessera profile` | Runs Click's own tests and maps the code |
 | `tessera run -n N` | Generates, checks and packages `N` tasks (`-o DIR` to choose the output folder) |

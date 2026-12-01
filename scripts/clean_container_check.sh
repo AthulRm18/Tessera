@@ -4,8 +4,9 @@
 # offline replay of the pipeline from the bundled LLM cache.
 #
 # Run from the repository root on a Linux host with Docker:
-#   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+#   docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock \
 #     -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh
+# With -it the Tessera menu opens after the checks pass; from a script or CI, leave out -it.
 #
 # The repository and /tmp are mounted at the same paths as on the host because
 # Tessera and Harbor start sibling containers through the host Docker daemon,
@@ -63,3 +64,10 @@ step "tessera run --replay (whole pipeline on task_001 from saved LLM answers, n
 uv run tessera run -n 1 --replay -o jobs/clean_container_replay
 
 step "done"
+
+# With `docker run -it` a person is watching: open the menu to explore the results (q quits).
+# Without a terminal (scripts, CI) the check ends here and never waits for input.
+if [ -t 0 ] && [ -t 1 ]; then
+    step "opening the Tessera menu (q to quit)"
+    uv run tessera
+fi
