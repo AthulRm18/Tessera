@@ -33,7 +33,7 @@ Status of questions against official organizer communications. Updated: 25 Nov 2
 
 5. **Organizer Credit Availability:**
    - *Question:* Will Claude Code or model API access credits be issued before submission, or should teams rely entirely on their own API keys?
-   - *Impact on Tessera:* We use our own environment-variable driven LLM providers (Gemini/Claude) with strict budget guards.
+   - *Impact on Tessera:* We use our own environment-variable driven LLM providers with strict budget guards. All recorded runs used OpenAI (`gpt-6.1-terra` for generation, `gpt-6.1-sol` for the G7 solver); Gemini and Anthropic are supported alternatives via `LLM_PROVIDER` (see `.env.example`).
 
 6. **Video & Deck Specifics:**
    - *Question:* Are there strict length limits on the walkthrough video (e.g., max 5 minutes)? Is the submission deck restricted to a specific slide count in the organizer template?

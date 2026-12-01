@@ -8,12 +8,12 @@
 <h3 align="center">Automated Coding Task Factory</h3>
 
 <p align="center">
-  Turn an open-source codebase into <b>validated, Harbor-ready coding tasks</b> for evaluating AI coding agents.
+  Point it at an open-source codebase. Get back <b>tested, ready-to-use coding tasks</b> for evaluating AI coding agents.
 </p>
 
 <p align="center">
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-918A8C?style=flat-square&logo=python&logoColor=white">
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
   <img alt="Pipeline tests 151 passed" src="https://img.shields.io/badge/pipeline%20tests-151%20passed-2ea44f?style=flat-square">
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
@@ -24,238 +24,300 @@
 </p>
 
 <p align="center">
-  <a href="#check-everything-in-one-command">One-command check</a> ·
-  <a href="#verified-results">Results</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#generated-sample-tasks">Samples</a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#cli-commands">CLI</a> ·
-  <a href="#documentation">Docs</a> ·
-  <a href="#team">Team</a>
+  <a href="#-at-a-glance">At a glance</a> ·
+  <a href="#-try-it-in-one-command">Try it</a> ·
+  <a href="#-results">Results</a> ·
+  <a href="#-how-it-works">How it works</a> ·
+  <a href="#-the-5-tasks">The 5 tasks</a> ·
+  <a href="#-how-we-meet-the-judging-criteria">Judging criteria</a> ·
+  <a href="#-step-by-step-setup">Setup</a> ·
+  <a href="#-team">Team</a>
 </p>
 
 ---
 
-Tessera reads an open-source codebase and automatically **creates, tests, and packages realistic coding tasks** for evaluating AI coding agents in [Harbor](https://harborframework.com) (`0.25.0`). Instead of trusting whatever an AI generates, Tessera runs every task through strict automated checks (from fast syntax checks up to Docker containers and a second blind AI solver) and automatically rejects any candidate that fails.
+## 💡 The idea
 
-## Check Everything in One Command
+To test an AI coding agent, you need good coding tasks: a clear request, a working reference solution, and tests that prove whether the job was done. Writing these by hand is slow, and tasks written by AI are often broken.
 
-On any Linux host with Docker (no Python, Harbor or API key needed), from the repository root:
+**Tessera writes the tasks with AI, then refuses to trust them.** Every task goes through a series of automatic checks. If a task fails any check, it is thrown away. Only tasks that pass everything are kept.
+
+We ran it on [`pallets/click`](https://github.com/pallets/click), a popular Python library. It produced **9 candidate tasks, rejected 4, and kept 5**. Every kept task passes the official Harbor checks, and nobody edited them by hand.
+
+## ⚡ At a glance
+
+| | |
+|---|---|
+| **What it is** | A Python command-line tool (`tessera`) that turns a codebase into coding tasks |
+| **Target repo** | `pallets/click` 8.5.1, pinned at commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` |
+| **Output format** | [Harbor](https://harborframework.com) `0.25.x` task packages |
+| **Tasks delivered** | **5 accepted**, all in [`samples/`](samples/), **zero manual edits** |
+| **Official check** | Every task: `nop = 0.0` and `oracle = 1.0` |
+| **Test quality** | Tests catch **35 of 36** deliberately broken solutions (97.2%) |
+| **Solvable?** | A separate AI solved **all 5** tasks from the instructions alone |
+| **Cost of the run** | About **\$0.98** and **45 minutes** for the whole batch |
+
+---
+
+## 🚀 Try it in one command
+
+You only need **Linux and Docker**. No Python, no Harbor, no API key. From the repository root:
 
 ```bash
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" \
   python:3.12-slim bash scripts/clean_container_check.sh
 ```
 
-It installs everything into a bare `python:3.12-slim` container, clones Click at `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`, builds the pinned task image, then runs `tessera doctor`, the pipeline unit tests and the official Harbor `nop` / `oracle` checks on all 5 packages in [`samples/`](samples/). Expected: `doctor` all PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task. Network is used for setup only. Details and caveats: [Run in a fresh Linux container](#quickstart).
+This starts from an empty container, installs everything, and then:
 
-## Verified Results
+1. checks the setup (`tessera doctor`),
+2. runs our own test suite (`pytest`),
+3. runs the official Harbor `nop` and `oracle` checks on all 5 tasks,
+4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost).
 
-> [!NOTE]
-> **`pallets/click` @ `cf19179e8e2f` · Batch 3, run `2026-12-01__10-07-37`.** All metrics below come from `evidence/task_*/validation_report.json` and [`evidence/runs/batch3/run_summary.json`](evidence/runs/batch3/run_summary.json). The 5 packages in `samples/` are exactly what the pipeline produced: **zero manual edits**. Earlier batches are archived under [`evidence/runs/`](evidence/runs/) (Batch 2 needed one manual test edit; see [MANUAL_STEPS.md](MANUAL_STEPS.md)).
-
-| Metric | Result | What It Proves |
-|---|---|---|
-| **Accepted Tasks** | **5 / 5** (`9` candidates, `4` auto-rejected) | Only tasks passing every gate ship ([docs/VALIDATION.md](docs/VALIDATION.md)) |
-| **Harbor Container Checks (`nop` / `oracle`)** | **5 / 5** (`0.0` / `1.0`) | Untouched repo fails (`0.0`); reference fix passes (`1.0`). Re-verified independently with `tessera verify` |
-| **Mutation Testing (`G6`)** | **`35 / 36` (`97.2%` overall, `98.3%` mean)** | `11/11`, `4/4`, `11/12`, `3/3`, `6/6` |
-| **Existing Suite Safety (`G3`)** | **2,434 / 2,434** passing | None of the 5 tasks break existing Click features |
-| **Upstream Novelty (`N1`)** | **5 / 5** novel | Features do not already exist in Click's latest upstream branch |
-| **Cross-Task Distinctness** | **5 / 5** unique (`0` overlaps) | Each task's tests fail on every other task's solution |
-| **Blind AI Solver (`G7` with `gpt-6.1-sol`)** | **5 / 5** solved (`1.0`, all on the first attempt) | The instructions alone are enough to solve every task |
-| **Variety** | **5** behaviour axes · **3** multi-module tasks · **0** scoped `with`-block tasks | Tasks differ in behaviour, not wording |
-| **Pipeline Unit Tests & Secret Scan** | **151 / 151** offline passed · **0** secrets | Verified across `tests/` + working tree/git history scan |
-| **Total Run Cost & Time** | **\$0.9832** est. (`446,215` tok · `2,673s`) | `46` calls (`2` hits); accepted tasks `$0.4735` (`203,228` tok) |
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026: `151 passed` and all 5 tasks correct in `480s` ([log](evidence/clean_container/verify_2026-12-01_batch3.log)).
 
 ---
 
-## How It Works
+## 📊 Results
+
+These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-37`). Each one links back to saved files in [`evidence/`](evidence/): [`run_summary.json`](evidence/runs/batch3/run_summary.json) and each task's `validation_report.json`.
+
+| What we measured | Result | What it means |
+|---|---|---|
+| **Tasks accepted** | **5 / 5** (9 tried, 4 rejected) | Only tasks that pass every check are shipped |
+| **Harbor `nop` / `oracle`** | **5 / 5** (`0.0` / `1.0`) | The original code fails the tests; the reference solution passes them |
+| **Mutation testing** | **35 / 36** caught (97.2%) | When we break the solution on purpose, the tests notice |
+| **Existing Click tests** | **2,434 / 2,434** pass | The new features don't break anything already in Click |
+| **Not already in Click** | **5 / 5** new | None of the features exist in Click's latest code |
+| **Tasks are different** | **5 / 5** unique, 0 overlaps | Each task's tests fail on every other task's solution |
+| **Blind AI solver** | **5 / 5** solved on first try | The instructions are clear enough to solve the task |
+| **Our own test suite** | **151 / 151** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
+| **Cost and time** | **\$0.9832** (est.), `446,215` tokens, `2,673s` | Cheap enough to run again and again |
+
+Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full numbers: [docs/VALIDATION.md](docs/VALIDATION.md).
+
+---
+
+## 🔧 How it works
 
 ```mermaid
 flowchart LR
-    A["1. Scan Codebase<br/>(target_repo)"] --> B["2. Pick Diverse Ideas<br/>(Module + Feature Type)"]
-    B --> C["3. Write Spec, Fix & Tests<br/>(instruction.md + patch + pytest)"]
-    C --> D["4. Fast Early Checks<br/>(Real code? >=80% fail on base?)"]
-    D --> E["5. Core Proof Gates<br/>(Apply, Traceability, 2434 Tests, 3x Run)"]
-    E --> F["6. Break & Test (G6)<br/>(Deliberate bugs inside Docker)"]
-    F --> G["7. Harbor + Upstream (N1)<br/>(nop=0.0, oracle=1.0, not upstream)"]
-    G --> H["8. Blind AI Solver + Guard/Audit<br/>(Retry on inconclusive; audit test failures)"]
-    H --> I["9. Distinctness & Variety Rules<br/>(0 overlaps, >=3 multi-module)"]
+    A["1. Read the<br/>codebase"] --> B["2. Pick varied<br/>feature ideas"]
+    B --> C["3. AI writes request,<br/>solution and tests"]
+    C --> D["4. Quick<br/>sanity checks"]
+    D --> E["5. Proof checks<br/>(tests, old suite, repeats)"]
+    E --> F["6. Break the solution<br/>on purpose"]
+    F --> G["7. Official Harbor check<br/>+ not already in Click"]
+    G --> H["8. Blind AI<br/>tries to solve it"]
+    H --> I["9. Make sure tasks<br/>are all different"]
+    I --> J["✅ Package"]
 ```
 
-### What the checks mean in plain English
+### The checks, in plain words
 
-| Check | What it does |
+| Check | Question it answers |
 |---|---|
-| **Fast Early Reject** (`Prechecks`) | Immediately drops empty patches or features that already pass most tests on the untouched repo (saving time and API cost), and tests that rely on private helpers which only the reference solution introduces and `instruction.md` never declares (`Precheck_interface`). |
-| **Harbor `nop` vs `oracle`** | Runs inside a clean Docker container: `nop` (no changes) must score **0.0**, and `oracle` (reference patch applied) must score **1.0**. |
-| **Mutation Testing** (`G6`) | Deliberately breaks lines in our reference fix inside Docker (`--network none`) to prove the new tests catch broken code. |
-| **Blind AI Solver + Inconclusive Guard** (`G7`) | A separate model tries to solve the task seeing *only* `instruction.md`. Empty/synthesis-error solver results are classified `inconclusive` (never `solver_error` or `hard`), skip the fairness audit, and retry once before rejecting (or marking `solver inconclusive` per config); concrete test failures run `G7_audit` (`gpt-6.1-terra`). |
-| **Task Variety Rules** | Enforces distinct feature axes, max 2 tasks per `src/` file, at least 3 tasks spanning 2+ modules or features, and at most 2 tasks built as a scoped `with`-block rule. See [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md#3-variation--anti-homogeneity-strategy). |
+| **Quick sanity checks** | Is there real code? Do the new tests actually fail before the feature exists? Do the tests only use things the instructions mention? |
+| **Proof checks** (`G1`–`G5`) | Does the solution apply cleanly? Does every requirement have a test? Do all 2,434 existing Click tests still pass? Are results the same when run 3 times? |
+| **Mutation testing** (`G6`) | If we put small bugs into the solution, do the tests catch them? (Runs in Docker with no internet.) |
+| **Harbor `nop` / `oracle`** | The official hackathon check. Unchanged code must score `0.0`; the reference solution must score `1.0`. |
+| **Upstream novelty** (`N1`) | Does the feature already exist in Click's newest code? If yes, reject it. |
+| **Blind AI solver** (`G7`) | A different AI model sees **only** the instructions. Can it solve the task? If it fails on a real test, a second model checks whether the instructions were unfair. |
+| **Variety rules** | Are the tasks about different behaviours and different files? At least 3 tasks must touch more than one module. |
 
-Target repo and thresholds come from [config.yaml](config.yaml) and [configs/click.yaml](configs/click.yaml); Click-specific prompts and a Dockerfile template are defaults for Track 1.
+All settings (which repo, which thresholds) live in [config.yaml](config.yaml) and [configs/click.yaml](configs/click.yaml), not in the code.
 
 ---
 
-## Generated Sample Tasks
+## 📦 The 5 tasks
 
-All five accepted packages live in [`samples/`](samples/).
+All five are in [`samples/`](samples/), exactly as the pipeline produced them.
 
-| Package | What Feature It Adds | Files Changed (`src/`) | Feature Type | Mutants Caught | `nop` / `oracle` | Blind AI Result |
-|---|---|---|---|---:|:---:|---|
-| [`task_001_types_parameter_va`](samples/task_001_types_parameter_va/) | `aliases=` for `click.Choice`: extra input words that map to existing choices | `types.py` | Validation rules | `11/11` (100%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
-| [`task_002_termui_custom_param`](samples/task_002_termui_custom_param/) | `max_invalid_attempts=` for `click.prompt`: stop re-asking after N rejected values | `termui.py` | Custom parameter type | `4/4` (100%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
-| [`task_003_decorators_option_inter`](samples/task_003_decorators_option_inter/) | `@exclusive_options(...)` decorator for mutually exclusive options | `decorators.py`, `core.py`, `__init__.py` | Option interaction (multi-module) | `11/12` (92%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
-| [`task_007_globals_idempotency`](samples/task_007_globals_idempotency/) | `get_context_chain()` plus help text written once per key and context chain | `globals.py`, `formatting.py` | Idempotency (multi-module) | `3/3` (100%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
-| [`task_009_exceptions_context_or_c`](samples/task_009_exceptions_context_or_c/) | Type errors in chained subcommands name the failing command's path | `exceptions.py`, `types.py` | Context / command chaining (multi-module) | `6/6` (100%) | `0.0` / `1.0` | Solved `1.0` (1 try) |
+| Task | What the AI agent has to build | Files changed | Bugs caught | `nop` / `oracle` | Blind AI |
+|---|---|---|---:|:---:|:---:|
+| [`task_001`](samples/task_001_types_parameter_va/) | `aliases=` for `click.Choice`: extra words that map to existing choices | `types.py` | 11/11 | 0.0 / 1.0 | ✅ |
+| [`task_002`](samples/task_002_termui_custom_param/) | `max_invalid_attempts=` for `click.prompt`: stop asking after N bad answers | `termui.py` | 4/4 | 0.0 / 1.0 | ✅ |
+| [`task_003`](samples/task_003_decorators_option_inter/) | `@exclusive_options(...)`: options that can't be used together | `decorators.py`, `core.py`, `__init__.py` | 11/12 | 0.0 / 1.0 | ✅ |
+| [`task_007`](samples/task_007_globals_idempotency/) | `get_context_chain()`, plus help text written only once per key | `globals.py`, `formatting.py` | 3/3 | 0.0 / 1.0 | ✅ |
+| [`task_009`](samples/task_009_exceptions_context_or_c/) | Errors in chained subcommands say which command failed | `exceptions.py`, `types.py` | 6/6 | 0.0 / 1.0 | ✅ |
+
+Each task covers a different kind of behaviour: validation rules, custom parameter types, option interaction, idempotency, and command chaining.
 
 <details>
-<summary><b>What's inside each package</b></summary>
+<summary><b>What's inside each task folder</b></summary>
 
 Each folder is a complete Harbor `0.25.x` task (`schema_version = "1.4"`):
 
 ```text
 task_XXX_.../
-├── instruction.md
-├── task.toml
-├── environment/Dockerfile
+├── instruction.md          ← what the agent is asked to build
+├── task.toml               ← metadata (repo, commit, license)
+├── environment/Dockerfile  ← builds Click at the pinned commit
 ├── solution/
 │   ├── solve.sh
-│   └── reference.patch
+│   └── reference.patch     ← the working answer
 └── tests/
     ├── test.sh
     ├── grade.py
-    ├── fail_to_pass.json
-    ├── pass_to_pass.json
-    └── feature/
+    ├── fail_to_pass.json   ← new tests that must go from fail to pass
+    ├── pass_to_pass.json   ← existing tests that must keep passing
+    └── feature/            ← the new feature tests
 ```
 
 </details>
 
+### ❌ What got rejected (and why)
+
+Rejecting bad tasks is the point. These 4 were thrown out automatically in the same run:
+
+| Candidate | Why it was rejected |
+|---|---|
+| `task_004` | One requirement still had no test after 2 repair attempts (`G5`) |
+| `task_005` | Too simple: it only added one argument check, and our variety rules require broader changes |
+| `task_006` | The official Harbor `nop` check crashed instead of returning `0.0` |
+| `task_008` | The blind AI solver produced no usable answer, even after a retry |
+
+Their files are kept in [`evidence/rejected/`](evidence/rejected/).
+
 ---
 
-## Quickstart
+## 🏆 How we meet the judging criteria
 
-**Prerequisites:** Python `3.11+` for Tessera (Harbor `0.25.0` itself needs Python `3.12+`), `uv`, `git`, `Docker`, and `Harbor 0.25.0` (resolved from `PATH`, or via optional `TESSERA_HARBOR_CMD`, e.g. `TESSERA_HARBOR_CMD="wsl harbor"`).
+| Hackathon criterion | What we did | Where to check |
+|---|---|---|
+| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#-try-it-in-one-command), [clean container log](evidence/clean_container/verify_2026-12-01_batch3.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
+| **2. Validity & Validation Evidence** | All 5 tasks pass `nop = 0.0` / `oracle = 1.0`. Mutation testing 35/36. All 2,434 existing tests still pass. Rejections are logged, not hidden. | [`evidence/`](evidence/), [docs/VALIDATION.md](docs/VALIDATION.md) |
+| **3. Task Quality & Novelty** | Real new features (no bug fixes). Checked against Click's latest code. 5 different behaviour types, 3 tasks touching multiple modules. A blind AI solved each from the instructions alone. | [`samples/`](samples/), [distinctness matrix](evidence/distinctness_matrix.json) |
+
+**Required deliverables:**
+
+- ✅ Runnable source code with setup instructions: this README
+- ✅ At least 5 accepted tasks from `pallets/click`: [`samples/`](samples/)
+- ✅ Validation evidence, logs, failure cases and manual fixes: [`evidence/`](evidence/), [MANUAL_STEPS.md](MANUAL_STEPS.md)
+- ✅ Technical explanation: [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md)
+- ✅ All models and tools declared: [docs/MODELS.md](docs/MODELS.md)
+
+---
+
+## 🛠️ Step-by-step setup
+
+**You need:** Python `3.12+` (needed by Harbor `0.25.0`; Tessera itself also runs on `3.11`), [`uv`](https://docs.astral.sh/uv/), `git`, Docker, and Harbor `0.25.0`.
 
 > [!TIP]
-> **No API key needed to verify.** `tessera doctor`, `pytest`, `tessera verify samples/`, `tessera report`, Harbor `nop`/`oracle`, and `tessera run -n 1 --replay` of the archived Batch 2 `task_001` (using bundled `evidence/demo_cache_task001/`, recorded at commit `3b45a54`; verified again on 1 Dec, `Cache hits: 6/6`) all work out of the box with **no `.env` and `OPENAI_API_KEY` empty (`$0`)** (a full 5-task offline replay is not claimed). Live generation (`tessera doctor --live` / `tessera run`) requires your own API key in `.env`.
-
-> [!IMPORTANT]
-> **Network at Docker build time only.** Building task containers via `environment/Dockerfile` downloads `pallets/click` at commit `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` from GitHub. All feature, regression, and mutation tests then run **offline (`--network none`)**. Each `task.toml` keeps Harbor's default `network_mode = "public"` because Harbor 0.25's local Docker driver refuses `no-network` ([D-017](docs/DECISIONS.md)); no test needs the network, and the agent cannot fetch the solution because the features are not upstream (`N1`).
-
-> [!WARNING]
-> **Windows:** `.gitattributes` keeps task files LF so they run in Linux containers. Committed evidence paths reach 170 characters, so clone into a short folder or use `git clone -c core.longpaths=true ...`.
+> **No API key is needed to check our work.** Steps 1–7 cost nothing and need no `.env` file. You only need an API key to generate brand-new tasks (step 8).
 
 ```bash
-# 1. Start in your home folder (avoids read-only dirs such as /mnt/c/WINDOWS/system32), clone Tessera, and prepare target_repo
+# 1. Get the code and the target repo at the pinned commit
 cd ~
 git clone https://github.com/AthulRm18/Tessera.git
 cd Tessera
 git clone https://github.com/pallets/click.git target_repo
 git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
 
-# 2. Build the pinned Click image used by the G2-G6 and N1 checks (same Dockerfile as every task package)
+# 2. Build the Docker image the tasks run in
 docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
 
-# 3. Install locked dependencies and verify environment ($0, no .env needed)
+# 3. Install and check the setup
 uv sync --frozen --extra dev
 uv run tessera doctor
 
-# 4. Run offline pipeline unit tests ($0)
+# 4. Run our own tests
 uv run pytest tests/ -v
 
-# 5. Verify all 5 sample packages in clean Docker containers in one command (nop=0.0, oracle=1.0)
+# 5. Re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
 uv run tessera verify samples/
 
-# 6. View committed real validation metrics & per-task evidence ($0)
+# 6. Show the recorded results
 uv run tessera report
 
-# 7. Offline replay of archived Batch 2's first accepted task (task_001, cached at commit 3b45a54) into a fresh dir ($0)
+# 7. Replay a past run offline from saved AI answers (no API calls)
 uv run tessera run -n 1 --replay -o jobs/demo_replay
 
-# 8. Full live generation (requires your own API key in .env copied from .env.example)
-#    -o writes runs, packages, samples and evidence into a separate folder and leaves samples/ untouched
-#    (Batch 3: 9 candidates, 5 accepted, $0.98, ~45 min)
-cp .env.example .env
+# 8. Generate new tasks for real (needs your own API key)
+cp .env.example .env          # then add your key
 uv run tessera doctor --live
 uv run tessera run -n 5 -o jobs/my_batch
 ```
 
+Prefer a menu? Run `uv run tessera ui` for an interactive version of the same actions.
+
 <details>
-<summary><b>Run in a fresh Linux container</b></summary>
+<summary><b>Good to know</b></summary>
 
-To check the setup from nothing (no Python packages, Harbor or Docker CLI preinstalled), run [scripts/clean_container_check.sh](scripts/clean_container_check.sh) inside a bare `python:3.12-slim` container from the repository root on a Linux host with Docker:
-
-```bash
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock   -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh
-```
-
-The script installs `git`, the Docker CLI with the Compose and Buildx plugins, `uv` and `harbor==0.25.*`; clones Click at `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` into `target_repo`; builds the pinned image; then runs `tessera doctor`, `pytest` and `tessera verify samples/`. It needs network access for setup only.
-
-- Use Python `3.12+`: `harbor==0.25.*` has no release for Python 3.11.
-- Mount the repository and `/tmp` at the **same paths** as on the host. Tessera and Harbor start sibling containers through the host Docker daemon, which resolves bind-mount paths on the host.
-
-Verified on 1 Dec 2026 with the Batch 3 samples (Docker `29.3.1`, WSL2 Ubuntu host): `doctor` all PASS, `151 passed`, and `nop=0.0` / `oracle=1.0` for all 5 samples in `480s` ([evidence/clean_container/verify_2026-12-01_batch3.log](evidence/clean_container/verify_2026-12-01_batch3.log)). Earlier runs with the Batch 2 samples: `verify_2026-12-01.log` (`132 passed`, `333s`) and `verify_2026-11-30.log` (`120 passed`, `497s`).
+- **Internet:** only needed to build the Docker image (it downloads Click). All tests then run with the network turned off (`--network none`). `task.toml` keeps Harbor's default network setting because Harbor 0.25's local Docker driver refuses `no-network` ([D-017](docs/DECISIONS.md)).
+- **Harbor location:** Tessera finds `harbor` on your `PATH`, or you can set `TESSERA_HARBOR_CMD` (for example `TESSERA_HARBOR_CMD="wsl harbor"` on Windows).
+- **Windows:** clone into a short folder path, or use `git clone -c core.longpaths=true ...`, because some evidence file paths are long.
+- **Replay (step 7):** replays the first task of the earlier Batch 2 run from [`evidence/demo_cache_task001/`](evidence/demo_cache_task001/). It is a single-task demo, not a full 5-task replay.
+- **One-command check:** the container must mount the repo and `/tmp` at the same paths as on the host, because Tessera starts sibling containers through the host's Docker.
 
 </details>
 
----
+### All commands
 
-## CLI Commands
-
-| Command | Purpose |
+| Command | What it does |
 |---|---|
-| `uv run tessera ui` | Interactive menu (`/setup`, `/results`, `/samples`, `/verify`, `/replay`; type a number, name or prefix, then Enter): setup check, recorded results, sample browser (gates, instructions, diff), verify and offline replay. Each action shows its equivalent command; Docker actions ask first. Needs an interactive terminal, otherwise it prints the commands and exits. |
-| `uv run tessera doctor` | Check Docker, target image, Harbor `0.25.x`, git, Python, disk space (use `--live` to require API keys) |
-| `uv run tessera profile` | Run baseline suite and map repository symbols |
-| `uv run tessera run -n N [-o DIR]` | Generate, validate (`G1–G7`, `N1`, Harbor), and package `N` tasks (with `-o`, into `DIR` instead of `samples/`) |
-| `uv run tessera run -n 1 --replay -o DIR` | Offline replay of archived Batch 2 `task_001` using bundled `evidence/demo_cache_task001/` (`TESSERA_REPLAY=1`) |
-| `uv run tessera verify PATH` | Re-verify one package or an entire directory (`samples/`) inside Docker |
-| `uv run tessera report` | Render real metrics tables from local `runs/` and committed `evidence/` |
+| `tessera ui` | Interactive menu for setup, results, samples, verify and replay |
+| `tessera doctor` | Checks Docker, Harbor, git, Python and disk space (`--live` also checks API keys) |
+| `tessera profile` | Runs Click's own tests and maps the code |
+| `tessera run -n N` | Generates, checks and packages `N` tasks (`-o DIR` to choose the output folder) |
+| `tessera verify PATH` | Re-runs the Harbor checks on one task or a whole folder |
+| `tessera report` | Prints the results tables from saved evidence |
 
 ---
 
-## Documentation
+## 🤖 AI models used
 
-| Document | Contents |
+| Role | Model |
 |---|---|
-| [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md) | Full technical write-up: architecture, gates, mutation, variation, and results |
-| [docs/VALIDATION.md](docs/VALIDATION.md) | Batch 1, 2 and 3 numbers, rejected tasks, and reproduction steps |
-| [docs/MODELS.md](docs/MODELS.md) | Declared AI models, coding assistants, and system tools used |
-| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Honest engineering limits (mutant counts, the one surviving mutant, shared model vendor) and real failure modes |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log (`D-001`–`D-031`) |
-| [docs/TASK_SCHEMA.md](docs/TASK_SCHEMA.md) | Harbor `0.25.x` package layout and grading rules |
-| [docs/DEMO.md](docs/DEMO.md) | 5-minute walkthrough script and offline replay command (figures still from Batch 2) |
-| [MANUAL_STEPS.md](MANUAL_STEPS.md) | Operational log: no edits to the Batch 3 samples; Batch 2 history (one surgical `task_012` test edit, now archived) |
+| Plans tasks, writes instructions, solutions and tests, fixes failures | `gpt-6.1-terra` |
+| Checks whether a failed blind solve was the task's fault | `gpt-6.1-terra` |
+| Blind solver (sees only `instruction.md`) | `gpt-6.1-sol` |
+
+Model names come from environment variables, never from code. Every AI call is cached and its cost is logged. Full list, including tools used during development: [docs/MODELS.md](docs/MODELS.md).
 
 ---
 
-## Reused Open-Source Components
+## 📚 Documentation
 
-| Component | Version | License | Purpose |
+| Document | What's in it |
+|---|---|
+| [TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md) | Full technical write-up: design, checks, variety strategy and results |
+| [VALIDATION.md](docs/VALIDATION.md) | Numbers for every batch, rejected tasks, and how to reproduce them |
+| [MODELS.md](docs/MODELS.md) | Every AI model and tool we used |
+| [LIMITATIONS.md](docs/LIMITATIONS.md) | What doesn't work perfectly yet, stated honestly |
+| [DECISIONS.md](docs/DECISIONS.md) | Why we made each design choice (`D-001`–`D-031`) |
+| [TASK_SCHEMA.md](docs/TASK_SCHEMA.md) | The task folder format and grading rules |
+| [DEMO.md](docs/DEMO.md) | 5-minute walkthrough script (figures from Batch 2) |
+| [MANUAL_STEPS.md](MANUAL_STEPS.md) | Log of every manual step. None were made to the submitted tasks |
+
+---
+
+## 🧩 Open-source we reused
+
+| Component | Version | License | Used for |
 |---|---|---|---|
-| **Harbor Framework** (`harbor`) | `0.25.0` | Apache-2.0 | Standardized task schema and `nop`/`oracle` Docker validation |
-| **pallets/click** | `8.5.1` (`cf19179e8e2f`) | BSD-3-Clause | Target open-source repository |
-| **flit_core** | `3.12.0` | BSD-3-Clause | PEP 517 build backend pinned in task Dockerfiles |
-| **Typer** | `>=0.9.0` | MIT | CLI entry points (`tessera` / `tess`) |
-| **Pydantic** | `>=2.0.0` | MIT | Typed config, metadata, and validation report contracts |
-| **Rich** | `>=13.0.0` | MIT | Terminal status, compact summary tables and the `tessera ui` menu |
-| **PyYAML** | `>=6.0` | MIT | Configuration loading ([config.yaml](config.yaml), [configs/click.yaml](configs/click.yaml)) |
-| **pytest** | `>=7.0.0` | MIT | Pipeline unit tests and Click feature/regression grading |
-| **openai** | `>=3.0.0` | Apache-2.0 | OpenAI GPT-6 provider client |
-| **google-genai** | `>=1.0.0` | Apache-2.0 | Google Gemini provider client |
-| **brainless** component registry | n/a (design reference) | MIT | Layout reference for `tessera ui` ([D-027](docs/DECISIONS.md)); layouts recreated in Rich, no code copied |
-| **Figtree** (font) | Bold 700 | SIL OFL 1.1 | Wordmark in [assets/](assets/), outlined to paths (no font file is shipped) |
+| Harbor Framework | `0.25.0` | Apache-2.0 | Task format and official `nop` / `oracle` checks |
+| pallets/click | `8.5.1` (`cf19179e8e2f`) | BSD-3-Clause | The target codebase |
+| flit_core | `3.12.0` | BSD-3-Clause | Building Click inside task containers |
+| Typer | `>=0.9.0` | MIT | Command-line interface |
+| Pydantic | `>=2.0.0` | MIT | Typed config and reports |
+| Rich | `>=13.0.0` | MIT | Terminal output and the `tessera ui` menu |
+| PyYAML | `>=6.0` | MIT | Reading config files |
+| pytest | `>=7.0.0` | MIT | Our tests and task grading |
+| openai | `>=3.0.0` | Apache-2.0 | OpenAI model client |
+| google-genai | `>=1.0.0` | Apache-2.0 | Google Gemini model client |
+| brainless component registry | design reference | MIT | Layout ideas for `tessera ui` (no code copied, [D-027](docs/DECISIONS.md)) |
+| Figtree font | Bold 700 | SIL OFL 1.1 | Logo wordmark (converted to shapes, no font file shipped) |
 
 ---
 
-## Team
+## 👥 Team
 
 **Infinite Loops**
 
-| Member | Contributions |
+| Member | What they built |
 |---|---|
-| **Athul R Mohan** | Core pipeline architecture (`factory/`), LLM cache & ledger, CLI (`tessera`), validation gates (`G1`–`G7`, `N1`), Batch 1 & Batch 2 runs/evidence, cross-platform Windows fixes, and README/assets (`Athul`, `Athul R Mohan`, and `AthulRm18`; `4` logo commits co-authored with `copilot-swe-agent[bot]`). |
-| **Atharv Remeshan** | Container & sandbox security hardening (`D-022`, `tests/test_security.py`), AST private-API gate `Precheck_interface` (`D-023`, `tests/test_private_api.py`), scoped-context quota (`D-024`, `tests/test_scoped_context_quota.py`), fresh-container verification ([scripts/clean_container_check.sh](scripts/clean_container_check.sh)), `.gitattributes` LF enforcement, `task.toml`/scaffold cleanup (`1c149af`), and the Batch 3 run (`2026-12-01__10-07-37`) promoted to `samples/` with its re-verification and the one-command check (D-029). |
-| **Gourinath Sunil** | Validation review, testing support, and presentation/demo preparation (collaborated alongside primary repository workstations; `0` separate git commits). |
+| **Athul R Mohan** | Core pipeline, AI call cache and cost ledger, the `tessera` CLI, validation checks (`G1`–`G7`, `N1`), Batch 1 and 2 runs, Windows support, README and logo |
+| **Atharv Remeshan** | Container security hardening, the check that blocks tests using hidden helpers, the variety quota, the one-command clean-container check, and the Batch 3 run that produced the submitted tasks |
+| **Gourinath Sunil** | Validation review, testing support, and presentation and demo preparation |
