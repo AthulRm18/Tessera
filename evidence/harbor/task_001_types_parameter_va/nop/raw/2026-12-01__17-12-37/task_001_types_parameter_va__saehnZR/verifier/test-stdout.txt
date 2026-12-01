@@ -1,0 +1,125 @@
+============================= test session starts ==============================
+collecting ... collected 11 items
+
+feature/test_choice_aliases.py::test_aliases_return_original_objects_and_capture_mapping FAILED [  9%]
+feature/test_choice_aliases.py::test_equal_target_resolves_to_first_original_choice FAILED [ 18%]
+feature/test_choice_aliases.py::test_case_and_context_normalization_apply_to_aliases FAILED [ 27%]
+feature/test_choice_aliases.py::test_subclass_normalization_applies_to_all_values FAILED [ 36%]
+feature/test_choice_aliases.py::test_invalid_alias_configuration_and_validation_order FAILED [ 45%]
+feature/test_choice_aliases.py::test_alias_collisions_are_checked_before_any_result FAILED [ 54%]
+feature/test_choice_aliases.py::test_collision_checks_every_canonical_choice FAILED [ 63%]
+feature/test_choice_aliases.py::test_context_collisions_are_rechecked_on_each_conversion FAILED [ 72%]
+feature/test_choice_aliases.py::test_no_aliases_preserve_canonical_collision_and_errors FAILED [ 81%]
+feature/test_choice_aliases.py::test_help_completion_introspection_repr_and_errors_hide_aliases FAILED [ 90%]
+feature/test_choice_aliases.py::test_single_consumption_and_single_choice_error FAILED [100%]
+
+=================================== FAILURES ===================================
+___________ test_aliases_return_original_objects_and_capture_mapping ___________
+feature/test_choice_aliases.py:18: in test_aliases_return_original_objects_and_capture_mapping
+    choice = click.Choice((c for c in Color), aliases=aliases)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+_____________ test_equal_target_resolves_to_first_original_choice ______________
+feature/test_choice_aliases.py:40: in test_equal_target_resolves_to_first_original_choice
+    choice = click.Choice([first, second], aliases={"r": target})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+_____________ test_case_and_context_normalization_apply_to_aliases _____________
+feature/test_choice_aliases.py:47: in test_case_and_context_normalization_apply_to_aliases
+    choice = click.Choice(
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+______________ test_subclass_normalization_applies_to_all_values _______________
+feature/test_choice_aliases.py:68: in test_subclass_normalization_applies_to_all_values
+    choice = CompactChoice(["red-color", "blue"], aliases={"r-short": "red-color"})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+____________ test_invalid_alias_configuration_and_validation_order _____________
+feature/test_choice_aliases.py:77: in test_invalid_alias_configuration_and_validation_order
+    click.Choice(["red"], aliases=[("r", "red")])
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+
+During handling of the above exception, another exception occurred:
+feature/test_choice_aliases.py:76: in test_invalid_alias_configuration_and_validation_order
+    with pytest.raises(TypeError, match="^aliases must be a mapping$"):
+E   AssertionError: 
+E   - Choice.__init__() got an unexpected keyword argument 'aliases'
+E   + aliases must be a mapping
+_____________ test_alias_collisions_are_checked_before_any_result ______________
+feature/test_choice_aliases.py:90: in test_alias_collisions_are_checked_before_any_result
+    alias_collision = click.Choice(
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+_________________ test_collision_checks_every_canonical_choice _________________
+feature/test_choice_aliases.py:111: in test_collision_checks_every_canonical_choice
+    choice = click.Choice(["red", "RED"], False, aliases={"Red": "red"})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+___________ test_context_collisions_are_rechecked_on_each_conversion ___________
+feature/test_choice_aliases.py:124: in test_context_collisions_are_rechecked_on_each_conversion
+    choice = click.Choice(["red", "blue"], aliases={"r-ed": "blue"})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+___________ test_no_aliases_preserve_canonical_collision_and_errors ____________
+feature/test_choice_aliases.py:145: in test_no_aliases_preserve_canonical_collision_and_errors
+    explicit_none = click.Choice(choices, False, aliases=None)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+_______ test_help_completion_introspection_repr_and_errors_hide_aliases ________
+feature/test_choice_aliases.py:159: in test_help_completion_introspection_repr_and_errors_hide_aliases
+    aliased = click.Choice(["red", "blue"], aliases={"shortcut": "red"})
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+_______________ test_single_consumption_and_single_choice_error ________________
+feature/test_choice_aliases.py:204: in test_single_consumption_and_single_choice_error
+    choice = click.Choice(choices(), aliases={"r": "red"})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Choice.__init__() got an unexpected keyword argument 'aliases'
+=========================== short test summary info ============================
+FAILED feature/test_choice_aliases.py::test_aliases_return_original_objects_and_capture_mapping
+FAILED feature/test_choice_aliases.py::test_equal_target_resolves_to_first_original_choice
+FAILED feature/test_choice_aliases.py::test_case_and_context_normalization_apply_to_aliases
+FAILED feature/test_choice_aliases.py::test_subclass_normalization_applies_to_all_values
+FAILED feature/test_choice_aliases.py::test_invalid_alias_configuration_and_validation_order
+FAILED feature/test_choice_aliases.py::test_alias_collisions_are_checked_before_any_result
+FAILED feature/test_choice_aliases.py::test_collision_checks_every_canonical_choice
+FAILED feature/test_choice_aliases.py::test_context_collisions_are_rechecked_on_each_conversion
+FAILED feature/test_choice_aliases.py::test_no_aliases_preserve_canonical_collision_and_errors
+FAILED feature/test_choice_aliases.py::test_help_completion_introspection_repr_and_errors_hide_aliases
+FAILED feature/test_choice_aliases.py::test_single_consumption_and_single_choice_error
+============================== 11 failed in 0.33s ==============================
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+....................................sssssssssssssssssssss............... [ 64%]
+...ss................................................................... [ 67%]
+........................................................................ [ 70%]
+........................................................................ [ 73%]
+.......s................................................................ [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+...........                                                              [100%]
+2434 passed, 24 skipped, 31000 deselected, 1 xfailed in 6.74s
+VERIFIER GRADING: reward=0.0 (feature=0/11, regressions_failed=0)

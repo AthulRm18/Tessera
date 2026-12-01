@@ -75,7 +75,7 @@ This starts from an empty container, installs everything, and then:
 3. runs the official Harbor `nop` and `oracle` checks on all 5 tasks,
 4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost).
 
-**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026: `151 passed` and all 5 tasks correct in `480s` ([log](evidence/clean_container/verify_2026-12-01_batch3.log)).
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026 on a fresh clone of `main` (`9f0800a`): `151 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `719s` ([log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log)).
 
 ---
 
@@ -186,9 +186,9 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 
 | Hackathon criterion | What we did | Where to check |
 |---|---|---|
-| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#-try-it-in-one-command), [clean container log](evidence/clean_container/verify_2026-12-01_batch3.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
+| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#-try-it-in-one-command), [clean container log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
 | **2. Validity & Validation Evidence** | All 5 tasks pass `nop = 0.0` / `oracle = 1.0`. Mutation testing 35/36. All 2,434 existing tests still pass. Rejections are logged, not hidden. | [`evidence/`](evidence/), [docs/VALIDATION.md](docs/VALIDATION.md) |
-| **3. Task Quality & Novelty** | Real new features (no bug fixes). Checked against Click's latest code. 5 different behaviour types, 3 tasks touching multiple modules. A blind AI solved each from the instructions alone. | [`samples/`](samples/), [distinctness matrix](evidence/distinctness_matrix.json) |
+| **3. Task Quality & Novelty** | Real new features (no bug fixes). Checked against Click's latest code. 5 different behaviour types, 3 tasks touching multiple modules. A blind AI solved each from the instructions alone. Why each feature is realistic, with real Click requests where they exist (and an honest note on the weakest one). | [`samples/`](samples/), [distinctness matrix](evidence/distinctness_matrix.json), [why these features are realistic](docs/TECHNICAL_EXPLANATION.md#why-these-features-are-realistic) |
 
 **Required deliverables:**
 

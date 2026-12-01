@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "samples/task_001_types_parameter_va"
+    },
+    "trial_name": "task_001_types_parameter_va__saehnZR",
+    "trials_dir": "jobs/raw_task001_nop/2026-12-01__17-12-37",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "1dfc9bb9-1553-4281-a5dd-06e0931006a9"
+}

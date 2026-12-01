@@ -1,0 +1,13 @@
+{
+    "job_name": "2026-12-01__17-13-20",
+    "jobs_dir": "jobs/raw_task001_oracle",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "tasks": [
+        {
+            "path": "samples/task_001_types_parameter_va"
+        }
+    ]
+}

@@ -25,6 +25,11 @@ Under the post-Batch-2 `inconclusive` pipeline fix (`classify_g7_inconclusive`),
 - **Cross-task distinctness (`5×5`):** Every accepted task's feature tests must fail against every other accepted task's patch (`diagonal = True`, `off-diagonal = False`).
 - **Clean-room verify (`tessera verify PACKAGE`):** Validates Harbor schema + runs `nop` (`0.0`) and `oracle` (`1.0`) in Docker from the package folder alone.
 
+## Raw Harbor output (task_001)
+`evidence/harbor/task_001_types_parameter_va/nop/raw/` and `.../oracle/raw/` hold Harbor's **untouched** job folders from running the two official commands in "How to reproduce" step 3 (Harbor `0.25.0`, Docker, 2026-12-01). Nothing in them was edited, and nothing was removed: the runs produced no build caches or other large files. Each holds Harbor's `result.json`, `lock.json` (Harbor version and task digest), the trial log, the oracle agent log, and `verifier/test-stdout.txt`, the full pytest output for the 11 feature tests and the 2,434 pass-to-pass regression tests.
+
+To check our summaries against Harbor: `nop/raw/*/*/verifier/reward.txt` is `0.0` and `oracle/raw/*/*/verifier/reward.txt` is `1.0`, matching `verifier_result.rewards.reward` in each trial `result.json`. Each `verifier/grading_summary.json` is byte-for-byte the same as the `grading_summary.json` one level up. The other four tasks keep only `reward.txt` and `grading_summary.json`, which come from the same verifier code path. `trial_uri` in each trial `result.json` shows the local WSL path the run used.
+
 ---
 
 ## Results (Recomputed from `evidence/task_*/validation_report.json` and `evidence/runs/batch*/run_summary.json`)

@@ -79,6 +79,18 @@ Generating 5 tasks from one repository risks producing 5 cosmetic variations of 
 
 `task_001` (Batch 3) and the archived Batch 2 `task_001` share a title prefix and both add `Choice` aliases; Batch 3 regenerated from the same coverage-grid cell. It is the only one of the 5 submitted tasks that overlaps an archived one.
 
+### Why these features are realistic
+
+The pipeline does not mine Click's issue tracker; it picks tasks from the coverage grid. To check whether the 5 features are things real users want, we searched `pallets/click` issues and pull requests on 1 Dec 2026, after the tasks were generated. We cite only issues we opened and read. Where we found none, we say so.
+
+| Task | Why a user would want it | Real Click request |
+|---|---|---|
+| `task_003` `@exclusive_options` | Many CLIs have options that must not be used together, like reading input from `--file` or `--stream`. Today each command has to check this by hand. | **Yes, often.** [#257](https://github.com/pallets/click/issues/257) (37 comments) asks for exactly this; [#509](https://github.com/pallets/click/issues/509), [#2252](https://github.com/pallets/click/issues/2252) and [#2342](https://github.com/pallets/click/issues/2342) ask again. Click's maintainers chose not to add it to core and point users to the extensions `cloup` and `click-option-group`. So the need is real; the task adds it to Click itself, which upstream declined. |
+| `task_001` `Choice(aliases=...)` | Users type short or alternate names (`dev` for `development`) and the program should still get the canonical value. | **Related, not direct.** Merged PR [#2796](https://github.com/pallets/click/pull/2796) made `Choice` accept friendlier typed forms of its values (for example `also-one` for `ALSO_ONE`). We found no issue asking for arbitrary aliases. |
+| `task_002` `prompt(max_invalid_attempts=N)` | `click.prompt` re-asks forever while input fails conversion. Interactive tools often give up after a few wrong answers instead. | **None found.** [#366](https://github.com/pallets/click/issues/366) asked for re-prompting on invalid input, which Click already does; it does not ask for a limit. |
+| `task_009` command path in chained errors | With `chain=True`, several subcommands run in one invocation. A type error that does not name the failing subcommand leaves the user guessing which one to fix. | **None found.** |
+| `task_007` `get_context_chain()` + `write_text_once` | Custom help formatters that are called more than once could avoid printing the same note twice. | **None found.** This is the least realistic of the five; see [LIMITATIONS.md](LIMITATIONS.md) item 17. |
+
 **History: the overlap in archived Batch 2.** Two resemblances were visible on inspection of Batch 2 (`evidence/runs/batch2/samples/`):
 
 - `task_001` (choice aliases) and `task_012` (scoped choice availability) both change `click.Choice` in `types.py`, which the 2-per-module quota allows. They change different behaviour: `task_001` adds new *accepted input tokens* that map onto existing choices (conversion only; help and completion still show canonical values), while `task_012` *removes* choices temporarily and must keep conversion, help/metavar, error messages and shell completion consistent, across threads and async tasks. Neither task's tests pass against the other's patch (distinctness matrix).
