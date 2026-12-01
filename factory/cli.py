@@ -1096,7 +1096,29 @@ def demo(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show verbose logs"),
 ) -> None:
     """Demo command (`--replay` runs task_001 offline at $0; live runs generate 1 task)."""
-    run(n=1, run_id="", config=config, replay=replay, cache_dir="", output_dir=output_dir, verbose=verbose)
+    run(
+        n=1,
+        run_id="",
+        config=config,
+        replay=replay,
+        cache_dir="",
+        output_dir=output_dir,
+        verbose=verbose,
+        unsafe_native=False,
+    )
+
+
+# ── ui ─────────────────────────────────────────────────────────────────────
+
+@app.command()
+def ui(
+    config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
+) -> None:
+    """Interactive menu: setup check, recorded results, sample browser, verify, offline replay."""
+    from factory.ui import main
+
+    resolved = _resolve_config_path(config)
+    main(load_config(resolved), resolved)
 
 
 # ── entry point ────────────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ target_repo ─▶ PROFILE ─▶ PLAN ─▶ GENERATE ─▶ PRECHECKS ─▶ G
 ## Stages & Actual Module Layout
 | Stage | Module | Input | Output |
 |---|---|---|---|
-| CLI & Run Loop | `factory/cli.py` | CLI flags, `config.yaml` | `doctor`, `profile`, `run`, `verify`, `report` |
+| CLI & Run Loop | `factory/cli.py` | CLI flags, `config.yaml` | `doctor`, `profile`, `run`, `demo`, `verify`, `report`, `ui` |
 | Config | `factory/config.py` | YAML + env var names | Typed `FactoryConfig` (gates, LLM, budget, output) |
 | Schemas | `factory/schemas.py` | Runtime models | `TaskPlan`, `TaskMetadata`, `ValidationReport`, `G2..G7Result` |
 | LLM Gateway | `factory/llm.py` | Prompts, env vars | Structured responses, SHA-256 disk cache, `UsageLedger` |
@@ -38,7 +38,7 @@ Tessera/
 ├── README.md  AGENTS.md  PLAN.md  MANUAL_STEPS.md
 ├── config.yaml  configs/click.yaml  configs/click_pass_to_pass.json
 ├── .env.example  pyproject.toml  uv.lock
-├── docs/                  # TECHNICAL_EXPLANATION, VALIDATION, MODELS, LIMITATIONS, DEMO, ARCHITECTURE, DECISIONS, TASK_SCHEMA, ORGANIZER_BRIEF, SUBMISSION_CHECKLIST
+├── docs/                  # TECHNICAL_EXPLANATION, VALIDATION, MODELS, LIMITATIONS, DEMO, ARCHITECTURE, DECISIONS, TASK_SCHEMA, ORGANIZER_BRIEF, OPEN_QUESTIONS, REQUIREMENTS, SUBMISSION_CHECKLIST
 ├── factory/
 │   ├── __init__.py
 │   ├── cli.py
@@ -51,6 +51,7 @@ Tessera/
 │   ├── gates.py
 │   ├── gates_advanced.py
 │   ├── packager.py
+│   ├── ui.py              # `tessera ui` menu over existing commands (D-026)
 │   └── verify.py
 ├── scripts/secret_scan.py
 ├── tests/                 # pipeline's own offline pytest suite and fixtures
@@ -69,4 +70,4 @@ Tessera/
 5. **Behavioural distinctness.** `N×N` cross-patch test execution drops overlapping tasks.
 6. **Disk caching.** All LLM prompts are normalized and SHA-256 cached for resumable runs and offline `--replay` of `task_001`.
 7. **Config-driven target.** Target repo and thresholds come from `config.yaml` / `configs/click.yaml`; Click-specific prompts and a Dockerfile template are defaults for Track 1.
-8. **Out of scope (deliberately).** Web UI, hosted service, database, queues, multi-language mutation frameworks, vector stores.
+8. **Out of scope (deliberately).** Web UI (the `tessera ui` terminal menu only wraps existing CLI commands), hosted service, database, queues, multi-language mutation frameworks, vector stores.

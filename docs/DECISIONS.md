@@ -160,3 +160,21 @@ Context: Generated `task.toml` files listed `tessera@frontier-ai.org`, an addres
 Decision: Emit `authors = [{ name = "Tessera Factory" }]` from `factory/packager.py`, and apply the same one-line metadata change to the 5 submitted `samples/*/task.toml` (logged in MANUAL_STEPS.md). Archived Batch 1 evidence is left as recorded.
 Alternatives: Put a personal address in every package.
 Consequences: No grading inputs change (`instruction.md`, `solution/`, `tests/`, `environment/` untouched).
+
+### D-026 · Add a lightweight `tessera ui` menu built on Rich · 2026-12-01
+Context: Judges benefit from one entry point that shows what works without Docker and what each step needs.
+Decision: `factory/ui.py` renders a numbered menu with plain Rich output and line input. Each action runs an existing `tessera` command as a subprocess with a timeout and prints the equivalent command. The sample browser reads only `samples/*` and the recorded `evidence/<task>/validation_report.json`, and flags a `POST_AUDIT_NOTE.md` instead of recomputing numbers. Without an interactive terminal it prints the commands and exits. The look borrows from agent terminal UIs (rounded header, `●` / `⎿` result lines) in Tessera's violet. The same change passes `unsafe_native=False` from `tessera demo` to `run`, which previously received an unset Typer default that evaluated as true and skipped the native-execution guard.
+Alternatives: Textual (full-screen, new dependency); arrow-key prompt libraries (unreliable in Git Bash on Windows); termcn / Ink (adds a Node toolchain); brainless (browser components, and a web UI is out of scope).
+Consequences: No new dependencies. Existing commands are unchanged; live generation is deliberately not in the menu.
+
+### D-027 · Restyle `tessera ui` after Claude Code's terminal components · 2026-12-01
+Context: The first `tessera ui` (D-026) read as a plain list. The team wanted the look of the Claude components in the MIT-licensed brainless registry (brainless.swerdlow.dev), which are React web components imitating Claude Code's terminal.
+Decision: Recreate their layouts in Rich, not their code: a two-column header with the title in the border and Tessera's tile mark; a slash menu (`/setup`, `/results`, `/samples`, `/verify`, `/replay`, accepting a number, name or unique prefix); a prompt between rules; the choice echoed on a grey bar; `⏺ Tool(arg)` / `⎿` result lines with elapsed time; each task's gates as a `✔`/`✘`/`◻` checklist; the reference patch as a numbered, tinted diff; and a permission box before the Docker actions (`/verify`, `/replay`). Violet replaces Claude's terracotta. The header's run numbers come from the latest non-replay `run_summary.json`.
+Alternatives: Port the arrow-key radio group, slash-menu filtering and the animated thinking line. Rejected: raw key input and animation are the parts most likely to break on a judge's terminal, and the spinner would interleave with subprocess output.
+Consequences: Still Rich only, no new dependencies. Input stays line-based (type, then Enter).
+
+### D-028 · Replace the violet tile logo with the pink bloom-tile mark · 2026-12-01
+Context: The team wanted a logo that reads as a tech brand. The old mark was four tiles with one in violet `#6D5BFF`.
+Decision: Use the "Bloom tile" direction: four rounded petals with a square tile at the top and the foot, and a lowercase Figtree Bold wordmark. The palette is ink `#101010`, paper `#F8F6F6`, accent `#FF3D7F`, neutral `#918A8C` and tint `#F8E0E8` (`assets/brand.json`). `assets/` holds the light and dark lockups, the mark (SVG and 512 px PNG), the presentation slide (SVG and PNG) and `favicon.ico`. `tessera ui` uses the same pink and warm neutrals, and its header draws the mark in half blocks with the two tiles in pink. The logo tooling ran outside the repository, so it adds no dependencies.
+Alternatives: Five other directions built from grid shapes.
+Consequences: The two upper petals were traced from a reference logo and changed, so the mark sits close to that logo on purpose. Run a trademark search before using it publicly; passing the tool's distance check is not a clearance.
