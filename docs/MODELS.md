@@ -25,8 +25,10 @@ This document declares all LLMs, coding assistants, and tools used in building a
 
 | Assistant / Tool | Model / Interface | Automated Pipeline Member? | Usage |
 |---|---|---|---|
-| **AI coding assistants** | IDE-integrated coding assistants | No (developer assistants) | Used during development for implementation, debugging, test authoring, verification runs, and documentation. |
-| **Claude (`claude.ai` chat)** | Claude (`claude.ai` web interface) | No (not part of the pipeline) | Planning, prompt drafting, and review outside the runtime pipeline. |
+| **Antigravity** | Google Antigravity (agentic IDE) | No (developer assistant) | Used during development for implementation, debugging, test authoring, verification runs, and documentation. |
+| **Claude Code** | Anthropic Claude Code (VS Code extension) | No (developer assistant) | Used during development for implementation, debugging, test authoring, verification runs, and documentation. |
+
+No other AI coding assistants were used.
 
 ---
 
@@ -46,5 +48,8 @@ This document declares all LLMs, coding assistants, and tools used in building a
 | **pytest** | `>=7.0.0` (`9.2.0` host / `9.0.2` container) | MIT | Test runner for Click tasks, fixture gates, and internal unit tests. |
 | **PyYAML** | `>=6.0` | MIT | Configuration loader (`config.yaml` / `configs/click.yaml`). |
 | **rich** | `>=13.0.0` | MIT | Terminal rendering and run reporting. |
+| **ruff** | `>=0.1.0` (`0.17.6` locked) | MIT | Dev only: linting. |
+| **mypy** | `>=1.0.0` (`2.4.1` locked) | MIT | Dev only: static type checking. |
+| **pytest-cov** | `>=4.0.0` (`7.1.0` locked) | MIT | Dev only: test coverage reporting. |
 | **google-genai** | `>=1.0.0` | Apache-2.0 | Official Google GenAI SDK for Gemini API integration. |
 | **openai** | `>=3.0.0` | Apache-2.0 | Official OpenAI Python SDK for GPT-6 (`gpt-6.1-terra`, `gpt-6.1-sol`) roles. |

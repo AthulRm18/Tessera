@@ -115,7 +115,7 @@ Consequences: Both `harbor run -a nop` and `harbor run -a oracle` execute cleanl
 
 ### D-018 · Add OpenAI SDK (`openai`) and GPT-6 role split · 2026-11-29
 Context: Free-tier Gemini quota (`20` requests/day) blocked multi-task runs. OpenAI API access is active with GPT-6 models.
-Decision: Install official `openai` SDK (`>=3.0.0`, installed `3.60.0`), support `max_completion_tokens` and `OPENAI_REASONING_EFFORT=low` in `factory/llm.py`, and use `gpt-6-luna` (planner), `gpt-6.1-terra` (generator/repair), and `gpt-6.1-sol` (independent G7 solver).
+Decision: Install official `openai` SDK (`>=3.0.0`, installed `3.60.0`), support `max_completion_tokens` and `OPENAI_REASONING_EFFORT=low` in `factory/llm.py`, and use `gpt-6.1-terra` (planner/generator/repair) and `gpt-6.1-sol` (independent G7 solver).
 Alternatives: Stay on free-tier Gemini (`limit: 20/day`) or single-model generator+solver.
 Consequences: Zero daily request cap, independent G7 verification, and low estimated token cost (`~$1–$2` across 5 tasks).
 

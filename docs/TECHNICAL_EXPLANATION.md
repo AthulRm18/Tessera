@@ -127,7 +127,7 @@ Gates execute **cheapest-first, fail-fast**:
 
 ## 5. Declared Models, Assistants & Reused Open-Source Components
 
-Full declarations are in [docs/MODELS.md](MODELS.md) (`gpt-6.1-terra` for planner/generator/repair/`G7_audit`; `gpt-6.1-sol` for blind G7 solving; AI coding assistants during development for implementation, debugging, testing and documentation; Claude `claude.ai` chat for planning/prompt drafting/review outside the pipeline).
+Full declarations are in [docs/MODELS.md](MODELS.md) (`gpt-6.1-terra` for planner/generator/repair/`G7_audit`; `gpt-6.1-sol` for blind G7 solving; Antigravity and Claude Code as coding assistants during development for implementation, debugging, testing and documentation).
 
 | Component | Version / Pin | License | Use in Tessera |
 |---|---|---|---|
