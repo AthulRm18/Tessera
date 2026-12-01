@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
-  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-918A8C?style=flat-square&logo=python&logoColor=white">
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
   <img alt="Pipeline tests 151 passed" src="https://img.shields.io/badge/pipeline%20tests-151%20passed-2ea44f?style=flat-square">
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
@@ -72,9 +72,10 @@ This starts from an empty container, installs everything, and then:
 
 1. checks the setup (`tessera doctor`),
 2. runs our own test suite (`pytest`),
-3. runs the official Harbor `nop` and `oracle` checks on all 5 tasks.
+3. runs the official Harbor `nop` and `oracle` checks on all 5 tasks,
+4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost).
 
-**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task. The internet is used only for installing. We last ran this on 1 Dec 2026: `151 passed` and all 5 tasks correct in `480s` ([log](evidence/clean_container/verify_2026-12-01_batch3.log)).
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026: `151 passed` and all 5 tasks correct in `480s` ([log](evidence/clean_container/verify_2026-12-01_batch3.log)).
 
 ---
 
@@ -201,7 +202,7 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 
 ## 🛠️ Step-by-step setup
 
-**You need:** Python `3.11+`, [`uv`](https://docs.astral.sh/uv/), `git`, Docker, and Harbor `0.25.0` (which needs Python `3.12+`).
+**You need:** Python `3.12+` (needed by Harbor `0.25.0`; Tessera itself also runs on `3.11`), [`uv`](https://docs.astral.sh/uv/), `git`, Docker, and Harbor `0.25.0`.
 
 > [!TIP]
 > **No API key is needed to check our work.** Steps 1–7 cost nothing and need no `.env` file. You only need an API key to generate brand-new tasks (step 8).

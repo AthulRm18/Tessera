@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fresh-machine check: set up Tessera from nothing inside a bare python:3.12-slim
-# container and run doctor, the unit tests and Harbor nop/oracle on samples/.
+# container and run doctor, the unit tests, Harbor nop/oracle on samples/ and an
+# offline replay of the pipeline from the bundled LLM cache.
 #
 # Run from the repository root on a Linux host with Docker:
 #   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
@@ -26,7 +27,7 @@ chmod +x /usr/local/lib/docker/cli-plugins/*
 docker version --format 'client {{.Client.Version}} / server {{.Server.Version}}'
 
 step "uv + harbor"
-pip install -q uv "harbor==0.25.*"
+pip install -q uv "harbor==0.25.0"
 harbor --version
 
 step "target_repo at pinned commit"
@@ -57,5 +58,8 @@ uv run pytest tests/ -q
 
 step "tessera verify samples/ (Harbor nop + oracle in Docker)"
 uv run tessera verify samples/
+
+step "tessera run --replay (whole pipeline on task_001 from saved LLM answers, no API key)"
+uv run tessera run -n 1 --replay -o jobs/clean_container_replay
 
 step "done"
