@@ -15,7 +15,7 @@
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
-  <img alt="Pipeline tests 151 passed" src="https://img.shields.io/badge/pipeline%20tests-151%20passed-2ea44f?style=flat-square">
+  <img alt="Pipeline tests 175 passed" src="https://img.shields.io/badge/pipeline%20tests-175%20passed-2ea44f?style=flat-square">
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
 </p>
 
@@ -92,7 +92,7 @@ These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-3
 | **Not already in Click** | **5 / 5** new | None of the features exist in Click's latest code |
 | **Tasks are different** | **5 / 5** unique, 0 overlaps | Each task's tests fail on every other task's solution |
 | **Blind AI solver** | **5 / 5** solved on first try | The instructions are clear enough to solve the task |
-| **Our own test suite** | **151 / 151** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
+| **Our own test suite** | **175 / 175** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
 | **Cost and time** | **\$0.9832** (est.), `446,215` tokens, `2,673s` | Cheap enough to run again and again |
 
 Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full numbers: [docs/VALIDATION.md](docs/VALIDATION.md).
