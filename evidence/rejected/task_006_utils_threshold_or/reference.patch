@@ -1,0 +1,183 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..a9e567f 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -340,7 +340,7 @@ class NoArgsIsHelpError(UsageError):
+ 
+ 
+ class FileError(ClickException):
+-    """Raised if a file cannot be opened."""
++    """Raised if a file cannot be opened or a configured read limit is exceeded."""
+ 
+     ui_filename: t.Final[str]
+     filename: t.Final[str]
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..0420189 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -237,6 +237,116 @@ class _KeepOpenFile:
+         return iter(self._file)
+ 
+ 
++class _LimitedReadFile:
++    """Count bytes delivered through the binary read interfaces."""
++
++    def __init__(
++        self, file: t.IO[t.Any], filename: str | os.PathLike[str], limit: int
++    ) -> None:
++        self._file = file
++        self._filename = os.fspath(filename)
++        self._limit = limit
++        self._count = 0
++        self._error: Exception | None = None
++
++    def _check_error(self) -> None:
++        if self._error is not None:
++            raise self._error
++
++    def _count_bytes(self, count: int) -> None:
++        if count > self._limit - self._count:
++            from .exceptions import FileError
++
++            self._error = FileError(
++                self._filename, hint=f"Read limit of {self._limit} bytes exceeded"
++            )
++            raise self._error
++
++        self._count += count
++
++    def __getattr__(self, name: str) -> t.Any:
++        if name == "read1":
++            method = getattr(self._file, name)
++
++            def read1(size: int = -1) -> bytes:
++                self._check_error()
++                data = method(size)
++                self._count_bytes(len(data))
++                return data
++
++            return read1
++
++        if name == "readinto1":
++            method = getattr(self._file, name)
++
++            def readinto1(buffer: t.Any) -> int:
++                return self._readinto(method, buffer)
++
++            return readinto1
++
++        return getattr(self._file, name)
++
++    def read(self, size: int = -1) -> bytes:
++        self._check_error()
++        data = self._file.read(size)
++        self._count_bytes(len(data))
++        return data
++
++    def readline(self, size: int = -1) -> bytes:
++        self._check_error()
++        data = self._file.readline(size)
++        self._count_bytes(len(data))
++        return data
++
++    def _readinto(self, method: t.Callable[..., int], buffer: t.Any) -> int:
++        self._check_error()
++        view = memoryview(buffer)
++
++        if view.readonly:
++            raise TypeError("readinto() argument must be read-write bytes-like object")
++
++        view = view.cast("B")
++        temporary = bytearray(view.nbytes)
++        count = method(temporary)
++        self._count_bytes(count)
++        view[:count] = temporary[:count]
++        return count
++
++    def readinto(self, buffer: t.Any) -> int:
++        self._check_error()
++        return self._readinto(self._file.readinto, buffer)
++
++    def readlines(self, hint: int = -1) -> list[bytes]:
++        self._check_error()
++        lines = self._file.readlines(hint)
++        self._count_bytes(sum(map(len, lines)))
++        return lines
++
++    def __iter__(self) -> _LimitedReadFile:
++        return self
++
++    def __next__(self) -> bytes:
++        line = self.readline()
++        if not line:
++            raise StopIteration
++        return line
++
++    def __enter__(self) -> _LimitedReadFile:
++        self._file.__enter__()
++        return self
++
++    def __exit__(
++        self,
++        exc_type: type[BaseException] | None,
++        exc_value: BaseException | None,
++        tb: TracebackType | None,
++    ) -> t.Any:
++        return self._file.__exit__(exc_type, exc_value, tb)
++
++    def __repr__(self) -> str:
++        return repr(self._file)
++
++
+ def echo(
+     message: object = None,
+     file: t.IO[t.Any] | None = None,
+@@ -385,6 +495,8 @@ def open_file(
+     errors: str | None = "strict",
+     lazy: bool = False,
+     atomic: bool = False,
++    *,
++    max_read_bytes: int | None = None,
+ ) -> t.IO[t.Any]:
+     """Open a file, with extra behavior to handle ``'-'`` to indicate
+     a standard stream, lazy open on write, and atomic write. Similar to
+@@ -411,18 +523,35 @@ def open_file(
+         early, then closed until it is read again.
+     :param atomic: Write to a temporary file and replace the given file
+         on close.
++    :param max_read_bytes: Maximum cumulative bytes returned by binary
++        read operations, or ``None`` for no limit. Only binary read-only
++        modes are supported. Exceeding the limit raises
++        :exc:`~click.FileError`. Lazy reads retain their early access check
++        and deferred opening. For ``'-'``, context exit still leaves
++        standard input open.
+ 
+     .. versionadded:: 3.0
+     """
++    if max_read_bytes is not None:
++        if isinstance(max_read_bytes, bool) or not isinstance(max_read_bytes, int):
++            raise TypeError("max_read_bytes must be an integer or None")
++        if max_read_bytes < 0:
++            raise ValueError("max_read_bytes must be nonnegative")
++        if mode not in {"rb", "br"}:
++            raise ValueError("max_read_bytes requires binary read-only mode")
++
+     if lazy:
+-        return t.cast(
++        f = t.cast(
+             "t.IO[t.Any]", _LazyFile(filename, mode, encoding, errors, atomic=atomic)
+         )
++    else:
++        f, should_close = open_stream(filename, mode, encoding, errors, atomic=atomic)
+ 
+-    f, should_close = open_stream(filename, mode, encoding, errors, atomic=atomic)
++        if not should_close:
++            f = t.cast("t.IO[t.Any]", _KeepOpenFile(f))
+ 
+-    if not should_close:
+-        f = t.cast("t.IO[t.Any]", _KeepOpenFile(f))
++    if max_read_bytes is not None:
++        f = t.cast("t.IO[t.Any]", _LimitedReadFile(f, filename, max_read_bytes))
+ 
+     return f
+ 

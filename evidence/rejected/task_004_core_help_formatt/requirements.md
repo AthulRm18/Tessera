@@ -1,47 +1,51 @@
-# Opt-in completion providers in command help
+# Show available completion shells in command help
 
 ## Problem Description
 
-Command help cannot currently display the registered shell completion providers. Add an opt-in help section controlled by `Context.meta` that reflects the current provider registry in `click.shell_completion`.
+Root command help should show which supported shell-completion backends are currently registered. Help rendering must consult the shell-completion registry each time, so registry changes are visible on the next rendering.
 
 ## Acceptance Criteria
 
-- **AC1**: When `ctx.meta["show_completion_providers"]` is truthy, the base `Command.get_help` appends a `Shell completion` section after the existing help text.
-- **AC2**: The section lists every currently registered provider name once, in Python string sort order. If the registry is empty, it displays `No completion providers registered.` instead.
-- **AC3**: Registrations and replacements through `add_completion_class` are reflected in subsequent help renders. Rendering help does not change the registry or instantiate providers.
-- **AC4**: When the metadata key is absent or falsey, help is unchanged from existing behavior.
-- **AC5**: The behavior applies through both direct help calls and the existing automatic help option, provided the metadata is set before help is rendered. Existing parent and child context metadata sharing remains intact.
-- **AC6**: Existing custom help formatting remains intact: the new section is appended to the text produced by the existing formatting path. A command that overrides `get_help` only receives this behavior if it delegates to the base implementation.
-- **AC7**: The entire existing repository test suite must continue to pass with zero regressions.
+- **AC1**: When the base `Command.format_help` implementation renders help for a root context, it appends an `Available shell completions` section after its existing help content. This applies to both commands and groups that use the base implementation.
+- **AC2**: Each rendering queries the registry for `bash`, `zsh`, and `fish`. The section lists only registered names, in that order, regardless of registration order. Other registry names are not displayed.
+- **AC3**: If none of those three names is registered, the section is omitted and the existing help output is unchanged.
+- **AC4**: A context is root when its `parent` is `None`. Help rendered with a context that has a parent remains unchanged, even if that command can also be invoked independently as a root command.
+- **AC5**: Registry changes, including registrations, replacements, and removals, are reflected on the next help rendering. Availability is not cached between renderings.
+- **AC6**: Direct `format_help` calls and `get_help` calls both produce the section under the same conditions, without duplication. The normal `--help` output reflects the same content.
+- **AC7**: Existing help content, ordering, formatter behavior, and subclass hooks remain unchanged apart from the specified section. A subclass that replaces `format_help` without calling the base implementation is not required to produce the section.
 
 ## Interface
 
 ### Symbols
 
-- `click.core.Command.get_help`
 - `click.core.Command.format_help`
-- `click.core.Context.meta`
-- `click.core.Context.get_help`
+- `click.core.Command.get_help`
+- `click.shell_completion.get_completion_class`
 - `click.shell_completion.add_completion_class`
 
 ### Contract Details
 
-- `Command.get_help(self, ctx: Context) -> str` retains its signature. First, its existing help formatting produces the baseline text, with trailing newline characters removed as before. The opt-in decision and provider names are evaluated for each render after that formatting.
-  - For a nonempty baseline, append `"\n\n"` followed by the section. For an empty baseline, return the section without a leading separator.
-  - The section starts with exactly `"Shell completion:\n"`.
-  - For a nonempty registry, append each registered name literally, prefixed by two spaces, with `"\n"` between entries. Add no trailing newline of its own.
-  - For an empty registry, append exactly `"  No completion providers registered."`.
-  - Names are registry keys, sorted using Python’s normal string ordering. Do not filter, translate, wrap, or otherwise alter them.
-- `Command.format_help(self, ctx: Context, formatter: HelpFormatter) -> None` retains its existing signature and behavior. Its output forms the baseline before the opt-in section is appended.
-- `Context.meta` remains a read-only property returning a mutable `dict[str, t.Any]`. The key `"show_completion_providers"` is evaluated using Python truthiness; a missing key is falsey. Help rendering does not modify the metadata.
-- `Context.get_help(self) -> str` retains its existing signature and delegates to the context’s command, so it exposes the same opt-in behavior.
-- `click.shell_completion.add_completion_class(cls: type[ShellComplete], name: str | None = None) -> None` retains its existing signature and registration semantics. A replacement under an existing name does not add a second entry to help.
-- The feature introduces no new validation errors or exception strings. Existing exceptions from formatting, metadata access, or registration retain their existing behavior.
-- For the existing automatic help option, the displayed help text follows the same format above, with the existing CLI output mechanism’s terminating newline.
+- `Command.format_help(self, ctx: Context, formatter: HelpFormatter) -> None`
+  - No parameter has a default. It writes help to `formatter` and returns `None`.
+  - For a root context, it queries `get_completion_class` once for each of `bash`, `zsh`, and `fish`, and appends the section when at least one query returns a class.
+  - With the default formatter and all three shells registered, the appended section is preceded by a blank line and has the exact text `Available shell completions:\n  bash\n  zsh\n  fish\n`. For a subset, omit the corresponding lines; keep the remaining order.
+  - The section uses the formatter's existing indentation and section conventions when those differ from the defaults.
+
+- `Command.get_help(self, ctx: Context) -> str`
+  - `ctx` has no default. It returns the formatted help with trailing newline characters removed, as before.
+  - For default formatting with all three shells registered, the returned string ends with `\n\nAvailable shell completions:\n  bash\n  zsh\n  fish`.
+
+- `get_completion_class(shell: str) -> type[ShellComplete] | None`
+  - `shell` has no default. This existing registry API returns the registered completion class for the name, or `None` if unavailable.
+
+- `add_completion_class(cls: type[ShellComplete], name: str | None = None) -> None`
+  - This existing registry API registers a completion class under `name`, or under the class's name when `name` is `None`. Its existing behavior is unchanged.
+
+No new error messages or exception types are introduced. Existing errors from the affected APIs retain their current behavior.
 
 ## Compatibility & Out of Scope
 
-- No new command parameter, CLI option, or public symbol is required.
-- Completion provider behavior, registration semantics, and help formatting outside the appended section are unchanged.
-- Importing `click.core` must not eagerly import `click.shell_completion` for this feature or add eager top-level standard-library imports. Opted-out help must not require importing `click.shell_completion` solely for this feature.
+- Do not add a new help option or change completion generation, shell detection, or registration semantics.
+- Only `bash`, `zsh`, and `fish` are listed, even if other completion classes are registered.
+- Preserve startup import behavior: importing `click.core` must not eagerly import the shell-completion module or introduce eager top-level standard-library imports that violate existing startup constraints.
 - The entire existing repository test suite must continue to pass with zero regressions.

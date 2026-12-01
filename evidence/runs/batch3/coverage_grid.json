@@ -1,0 +1,178 @@
+{
+  "plans": [
+    {
+      "plan_id": "task_001_types_parameter_va",
+      "module": "src/click/types.py",
+      "behaviour_axis": "parameter_validation_rules",
+      "interaction_partner": null,
+      "title": "Aliases for choice values",
+      "description": "Add an optional aliases keyword to Choice, mapping alternate input strings to existing choice values. During conversion, normalize aliases using the same rules as canonical choices, then return the mapped canonical value. Reject aliases whose targets are not choices, and reject normalized alias collisions that would map to different choices. Existing behavior remains unchanged when aliases is omitted.",
+      "target_symbols": [
+        "Choice",
+        "Choice.convert",
+        "Choice.normalize_choice"
+      ],
+      "quoted_excerpt": "    def __init__(self, choices, case_sensitive)",
+      "missing_behaviour": "Choice does not currently support alternate input strings that resolve to canonical choice values.",
+      "proposed_symbols": [
+        "aliases"
+      ],
+      "require_multi_feature": false,
+      "disallow_single_kwarg": false,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_002_termui_custom_param",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "custom_param_type",
+      "interaction_partner": "src/click/decorators.py",
+      "title": "Limit invalid custom-type prompt attempts",
+      "description": "Add an optional `max_invalid_attempts` keyword to `prompt`. When a custom parameter type or `value_proc` rejects input, count the failed conversion; after displaying the usual error for the specified number of failures, raise `click.Abort` instead of prompting again. Confirmation mismatches do not count as conversion failures. The default, `None`, preserves unlimited retries; non-positive values raise `ValueError` before prompting. This works when `prompt` is called directly or from a decorated command callback.",
+      "target_symbols": [
+        "prompt"
+      ],
+      "quoted_excerpt": "    if value_proc is None:\n        value_proc = convert_type(type, default)",
+      "missing_behaviour": "Prompt callers cannot currently limit the number of input attempts rejected by a custom parameter type or value processor.",
+      "proposed_symbols": [
+        "max_invalid_attempts"
+      ],
+      "require_multi_feature": false,
+      "disallow_single_kwarg": false,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_003_decorators_option_inter",
+      "module": "src/click/decorators.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/core.py",
+      "title": "Mutually exclusive command-line options",
+      "description": "Add an @exclusive_options(*names) decorator that declares groups of mutually exclusive option parameter names. It may be applied before or after @command and may be repeated for multiple groups. After parsing and before invoking the command callback, reject an invocation if two or more options in any group have ParameterSource.COMMANDLINE, even if their parsed values are false or equal. Defaults, environment variables, and default maps do not count as command-line selections. Raise a UsageError naming the conflicting parameters in declaration order; otherwise invoke the callback normally. Groups apply only to their own command context.",
+      "target_symbols": [
+        "command",
+        "option"
+      ],
+      "quoted_excerpt": "    \"\"\"Attaches an option to the command.  All positional arguments are",
+      "missing_behaviour": "Commands cannot currently declare option groups that reject simultaneous explicit command-line selections before the callback runs.",
+      "proposed_symbols": [
+        "exclusive_options"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_004_core_help_formatt",
+      "module": "src/click/core.py",
+      "behaviour_axis": "help_formatting_behaviour",
+      "interaction_partner": "src/click/shell_completion.py",
+      "title": "Show available completion shells in command help",
+      "description": "Append an 'Available shell completions' section to the root command's help. At help-rendering time, query the shell-completion registry for bash, zsh, and fish, and list registered shells in that order. Omit the section if none are registered. Nested command help remains unchanged. Registry changes must be reflected on the next help rendering, without caching.",
+      "target_symbols": [
+        "Command.get_help",
+        "Command.format_help"
+      ],
+      "quoted_excerpt": "        formatter = ctx.make_formatter()\n        self.format_help(ctx, formatter)\n        return formatter.getvalue().rstrip(\"\\n\")",
+      "missing_behaviour": "Command help does not currently display the available shell-completion backends from the completion registry.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_005_shell_completion_context_or_c",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/utils.py",
+      "title": "Prioritize unused commands in chain completion",
+      "description": "When completing a command name within a chain-enabled group, order eligible commands that have not yet been invoked in the chain before eligible commands that have. Preserve the original relative order within each group, and leave non-command completion items in their original positions. Repeated commands remain available. Determine previously invoked commands from the parsed chain context, not by matching raw argument strings, so option values are not mistaken for commands. Normalize completion values and help text supplied as bytes with click.utils.make_str before comparing or formatting them, consistently across supported shells.",
+      "target_symbols": [
+        "ShellComplete.get_completions",
+        "ShellComplete.complete"
+      ],
+      "quoted_excerpt": "        args, incomplete = self.get_completion_args()\n        completions = self.get_completions(args, incomplete)\n        out = [self.format_completion(item) for item in completions]\n        echo(\"\\n\".join(out))",
+      "missing_behaviour": "Completion does not prioritize unused commands in a chain or normalize byte-valued completion metadata before shell formatting.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_006_utils_threshold_or",
+      "module": "src/click/utils.py",
+      "behaviour_axis": "threshold_or_limit",
+      "interaction_partner": "src/click/exceptions.py",
+      "title": "Bounded binary file reads",
+      "description": "Extend open_file with an optional max_read_bytes keyword for binary read mode. When set, return a context-managed stream that counts bytes delivered across read, readline, and readinto calls. If an operation would deliver bytes beyond the limit, raise FileError with the filename and hint 'Read limit of N bytes exceeded' instead of returning partial data; subsequent reads raise the same error. Reading exactly the limit is allowed, including when the next read reaches EOF. The limit also applies to '-' input without closing the underlying standard stream. Reject negative limits and use with non-binary or non-read modes. Omitting the keyword preserves existing behavior.",
+      "target_symbols": [
+        "open_file"
+      ],
+      "quoted_excerpt": "    \"\"\"Open a file, with extra behavior to handle ``'-'`` to indicate",
+      "missing_behaviour": "open_file does not currently enforce a cumulative read limit or report a limit violation through FileError.",
+      "proposed_symbols": [
+        "max_read_bytes"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_007_globals_idempotency",
+      "module": "src/click/globals.py",
+      "behaviour_axis": "idempotency",
+      "interaction_partner": "src/click/formatting.py",
+      "title": "Context-scoped idempotent help text",
+      "description": "Add get_context_chain() in globals.py to return an immutable, bottom-to-top snapshot of the current context stack, or an empty tuple when no context is active. Add HelpFormatter.write_text_once(key, text) in formatting.py. On a given formatter, it writes text through write_text only on the first call for a key and context-chain identity; later calls for that pair do nothing, even if their text differs. Different chains have independent keys, and returning to a previously used chain preserves its recorded keys. Existing write_text behavior remains unchanged.",
+      "target_symbols": [
+        "get_current_context",
+        "push_context",
+        "pop_context"
+      ],
+      "quoted_excerpt": "    \"\"\"Pushes a new context to the current stack.\"\"\"",
+      "missing_behaviour": "Help formatters cannot currently suppress repeated text by key within a snapshot of the active context stack.",
+      "proposed_symbols": [
+        "get_context_chain",
+        "HelpFormatter.write_text_once"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_008_termui_context_or_c",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/core.py",
+      "title": "Share Confirmed Answers Across a Command Chain",
+      "description": "Add an opt-in cache for explicit yes/no answers shared by commands in a single invocation. A root command enables it with context_settings={\"cache_confirmations\": true}. While that root context is active, confirm caches explicit valid answers by exact question text. Later calls with the same text return the cached answer without prompting; abort=True still raises Abort for a cached negative answer. Answers selected by pressing Enter for a default are not cached. Invalid input continues to be retried normally. The cache is discarded when the root context closes, and confirm behaves as before outside an enabled root context.",
+      "target_symbols": [
+        "confirm"
+      ],
+      "quoted_excerpt": "    \"\"\"Prompts for confirmation (yes/no question).",
+      "missing_behaviour": "Confirmation answers cannot currently be reused across commands in the same context chain.",
+      "proposed_symbols": [
+        "cache_confirmations"
+      ],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    },
+    {
+      "plan_id": "task_009_exceptions_context_or_c",
+      "module": "src/click/exceptions.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/types.py",
+      "title": "Identify chained commands in type validation errors",
+      "description": "When ParamType.fail reports a conversion error for a parameter belonging to a command in a chain, mark the resulting BadParameter as a type-validation error. BadParameter.format_message should prefix that error with the failing command's full context command path, for example `pipeline import: Invalid value for '--count': ...`. Apply this only to chained subcommands; leave non-chain errors and BadParameter exceptions raised directly by application code unchanged. Preserve the existing parameter hint and validation message. Test errors from different commands in the same chain and nested command paths.",
+      "target_symbols": [
+        "BadParameter"
+      ],
+      "quoted_excerpt": "class BadParameter(UsageError):\n    \"\"\"An exception that formats out a standardized error message for a",
+      "missing_behaviour": "Type validation errors do not identify the failing chained command in their formatted error message.",
+      "proposed_symbols": [],
+      "require_multi_feature": true,
+      "disallow_single_kwarg": true,
+      "disallow_scoped_context": false
+    }
+  ],
+  "created_at": "2026-12-01T10:47:18.268441"
+}

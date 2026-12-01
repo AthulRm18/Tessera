@@ -1,46 +1,41 @@
 diff --git a/src/click/core.py b/src/click/core.py
-index e4b6b57..984e192 100644
+index e4b6b57..412c327 100644
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -1238,7 +1238,17 @@ class Command:
-         """
-         formatter = ctx.make_formatter()
-         self.format_help(ctx, formatter)
--        return formatter.getvalue().rstrip("\n")
-+        help_text = formatter.getvalue().rstrip("\n")
-+
-+        if ctx.meta.get("show_completion_providers"):
-+            from .shell_completion import _format_completion_providers
-+
-+            section = _format_completion_providers()
-+            if help_text:
-+                return f"{help_text}\n\n{section}"
-+            return section
-+
-+        return help_text
+@@ -1275,6 +1275,16 @@ class Command:
+         self.format_options(ctx, formatter)
+         self.format_epilog(ctx, formatter)
  
-     def get_short_help_str(self, limit: int = 45) -> str:
-         """Gets short help for the command or makes it by shortening the
++        if ctx.parent is None:
++            from .shell_completion import _available_help_shells
++
++            shells = _available_help_shells()
++
++            if shells:
++                with formatter.section("Available shell completions"):
++                    for shell in shells:
++                        formatter.write_text(shell)
++
+     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes the help text to the formatter if it exists."""
+         if self.help is not None:
 diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
-index 9cf2314..8296006 100644
+index 9cf2314..6f3d2f4 100644
 --- a/src/click/shell_completion.py
 +++ b/src/click/shell_completion.py
-@@ -595,6 +595,18 @@ def get_completion_class(shell: str) -> type[ShellComplete] | None:
-     return _available_shells.get(shell)
- 
- 
-+def _format_completion_providers() -> str:
-+    """Format the current provider names for the opt-in help section."""
-+    names = sorted(_available_shells)
-+
-+    if names:
-+        entries = "\n".join(f"  {name}" for name in names)
-+    else:
-+        entries = "  No completion providers registered."
-+
-+    return f"Shell completion:\n{entries}"
+@@ -584,6 +584,15 @@ def get_completion_class(shell: t.Literal["fish"]) -> type[FishComplete]: ...
+ @t.overload
+ def get_completion_class(shell: t.Literal["zsh"]) -> type[ZshComplete]: ...
+ @t.overload
++def _available_help_shells() -> list[str]:
++    """Return the registered shells displayed in command help."""
++    return [
++        shell
++        for shell in ("bash", "zsh", "fish")
++        if get_completion_class(shell) is not None
++    ]
 +
 +
- def split_arg_string(string: str) -> list[str]:
-     """Split an argument string as with :func:`shlex.split`, but don't
-     fail if the string is incomplete. Ignores a missing closing quote or
+ def get_completion_class(shell: str) -> type[ShellComplete] | None: ...
+ def get_completion_class(shell: str) -> type[ShellComplete] | None:
+     """Look up a registered :class:`ShellComplete` subclass by the name

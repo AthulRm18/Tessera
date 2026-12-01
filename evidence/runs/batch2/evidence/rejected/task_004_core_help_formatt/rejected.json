@@ -1,0 +1,81 @@
+{
+  "task_id": "task_004_core_help_formatt",
+  "title": "Opt-in completion providers in command help",
+  "module": "src/click/core.py",
+  "behaviour_axis": "help_formatting_behaviour",
+  "reason": "Insufficient base failure coverage: ratio=0.50 (min 0.80), failed=8 (min 5)",
+  "first_failing_gate": "Precheck_base_ratio",
+  "repairs": 2,
+  "gates": {
+    "Precheck_patch": {
+      "passed": true,
+      "added_executable_lines": 13,
+      "src_prefix": "src/"
+    },
+    "Precheck_shape": {
+      "passed": true,
+      "actual_files_changed": [
+        "src/click/core.py",
+        "src/click/shell_completion.py"
+      ],
+      "actual_module": "src/click/core.py",
+      "actual_partner": "src/click/shell_completion.py",
+      "actual_axis": "help_formatting_behaviour",
+      "modified_symbols": [
+        "Command",
+        "get_completion_class"
+      ],
+      "added_kwargs": [],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "violations": []
+    },
+    "Precheck_hygiene": {
+      "passed": true,
+      "violations": []
+    },
+    "G1": {
+      "passed": true,
+      "evidence": "Patch applied cleanly; syntax ok"
+    },
+    "Precheck_base_ratio": {
+      "total": 16,
+      "n_passed": 8,
+      "n_failed": 8,
+      "fail_ratio": 0.5,
+      "passed_ids": [
+        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[None]",
+        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[False]",
+        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[0]",
+        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[]",
+        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[value4]",
+        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[value5]",
+        "../tests_m0/test_completion_providers_help.py::test_formatter_can_disable_opt_in_before_decision",
+        "../tests_m0/test_completion_providers_help.py::test_formatting_exceptions_propagate"
+      ],
+      "failed_ids": [
+        "../tests_m0/test_completion_providers_help.py::test_opt_in_appends_exact_empty_section",
+        "../tests_m0/test_completion_providers_help.py::test_live_registry_is_sorted_literal_and_not_modified",
+        "../tests_m0/test_completion_providers_help.py::test_child_and_automatic_help_share_parent_metadata",
+        "../tests_m0/test_completion_providers_help.py::test_automatic_root_help_uses_metadata_from_context_creation",
+        "../tests_m0/test_completion_providers_help.py::test_opt_in_and_registry_are_evaluated_after_custom_formatting",
+        "../tests_m0/test_completion_providers_help.py::test_empty_formatted_help_has_no_leading_separator",
+        "../tests_m0/test_completion_providers_help.py::test_get_help_override_requires_delegation",
+        "../tests_m0/test_completion_providers_help.py::test_completion_import_remains_lazy"
+      ],
+      "failure_types": [
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion"
+      ],
+      "duration_s": 2.23
+    }
+  }
+}

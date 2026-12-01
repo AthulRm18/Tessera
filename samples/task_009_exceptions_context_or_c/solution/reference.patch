@@ -1,0 +1,57 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..07c31ce 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -142,6 +142,7 @@ class BadParameter(UsageError):
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self._type_validation_error = False
+ 
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+@@ -149,11 +150,25 @@ class BadParameter(UsageError):
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)
+         else:
+-            return _("Invalid value: {message}").format(message=self.message)
++            param_hint = None
+ 
+-        return _("Invalid value for {param_hint}: {message}").format(
+-            param_hint=_join_param_hints(param_hint), message=self.message
+-        )
++        if self.param_hint is None and self.param is None:
++            message = _("Invalid value: {message}").format(message=self.message)
++        else:
++            message = _("Invalid value for {param_hint}: {message}").format(
++                param_hint=_join_param_hints(param_hint), message=self.message
++            )
++
++        if self._type_validation_error and self.ctx is not None:
++            parent = self.ctx.parent
++
++            if parent is not None:
++                from .core import Group
++
++                if isinstance(parent.command, Group) and parent.command.chain:
++                    return f"{self.ctx.command_path}: {message}"
++
++        return message
+ 
+ 
+ class MissingParameter(BadParameter):
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..f86b9ce 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -219,7 +219,9 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         ctx: Context | None = None,
+     ) -> t.NoReturn:
+         """Helper method to fail with an invalid value message."""
+-        raise BadParameter(message, ctx=ctx, param=param)
++        error = BadParameter(message, ctx=ctx, param=param)
++        error._type_validation_error = True
++        raise error
+ 
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str

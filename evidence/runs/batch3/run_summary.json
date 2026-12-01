@@ -1,0 +1,222 @@
+{
+  "run_id": "2026-12-01__10-07-37",
+  "replay": false,
+  "repo": "./target_repo",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "n_targeted": 5,
+  "accepted": 5,
+  "rejected": 4,
+  "accepted_tasks": [
+    "task_001_types_parameter_va",
+    "task_002_termui_custom_param",
+    "task_003_decorators_option_inter",
+    "task_007_globals_idempotency",
+    "task_009_exceptions_context_or_c"
+  ],
+  "rejected_tasks": [
+    "task_004_core_help_formatt",
+    "task_005_shell_completion_context_or_c",
+    "task_006_utils_threshold_or",
+    "task_008_termui_context_or_c"
+  ],
+  "rejected_reasons": {
+    "task_004_core_help_formatt": "G5 failed after 2 repairs: uncovered=['AC2']",
+    "task_005_shell_completion_context_or_c": "Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules",
+    "task_006_utils_threshold_or": "Official Harbor check failed: Harbor nop reward=None, expected 0.0",
+    "task_008_termui_context_or_c": "G7 solver inconclusive after retry (empty solver patch; patch application/synthesis error: FIND block not matched verbatim in src/click/termui.py: '    while True:\\n        # Write the prompt separately so that ; empty failure_output; empty attempts_log)"
+  },
+  "coverage_table": [
+    {
+      "task_id": "task_001_types_parameter_va",
+      "module": "src/click/types.py",
+      "behaviour_axis": "parameter_validation_rules",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/types.py"
+      ],
+      "task_shape": "single_feature",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_002_termui_custom_param",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "custom_param_type",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/termui.py"
+      ],
+      "task_shape": "single_kwarg_validation",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_003_decorators_option_inter",
+      "module": "src/click/decorators.py",
+      "behaviour_axis": "option_interaction_or_precedence",
+      "interaction_partner": "src/click/__init__.py",
+      "actual_files_changed": [
+        "src/click/__init__.py",
+        "src/click/core.py",
+        "src/click/decorators.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_004_core_help_formatt",
+      "module": "src/click/core.py",
+      "behaviour_axis": "help_formatting_behaviour",
+      "interaction_partner": "src/click/shell_completion.py",
+      "actual_files_changed": [
+        "src/click/core.py",
+        "src/click/shell_completion.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (G5 failed after 2 repairs: uncovered=['AC2'])"
+    },
+    {
+      "task_id": "task_005_shell_completion_context_or_c",
+      "module": "src/click/shell_completion.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": null,
+      "actual_files_changed": [
+        "src/click/shell_completion.py"
+      ],
+      "task_shape": "single_kwarg_validation",
+      "changes_multi_feature_or_module": false,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules)"
+    },
+    {
+      "task_id": "task_006_utils_threshold_or",
+      "module": "src/click/utils.py",
+      "behaviour_axis": "threshold_or_limit",
+      "interaction_partner": "src/click/exceptions.py",
+      "actual_files_changed": [
+        "src/click/exceptions.py",
+        "src/click/utils.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": false,
+      "status": "REJECTED (Official Harbor check failed: Harbor nop reward=None, expected 0.0)"
+    },
+    {
+      "task_id": "task_007_globals_idempotency",
+      "module": "src/click/globals.py",
+      "behaviour_axis": "idempotency",
+      "interaction_partner": "src/click/formatting.py",
+      "actual_files_changed": [
+        "src/click/formatting.py",
+        "src/click/globals.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    },
+    {
+      "task_id": "task_008_termui_context_or_c",
+      "module": "src/click/termui.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/core.py",
+      "actual_files_changed": [
+        "src/click/core.py",
+        "src/click/termui.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "solver inconclusive (empty solver patch; patch application/synthesis error: FIND block not matched verbatim in src/click/termui.py: '    while True:\\n        # Write the prompt separately so that ; empty failure_output; empty attempts_log)",
+      "audit_verdict": "inconclusive",
+      "accepted": false,
+      "status": "REJECTED (G7 solver inconclusive after retry (empty solver patch; patch application/synthesis error: FIND block not matched verbatim in src/click/termui.py: '    while True:\\n        # Write the prompt separately so that ; empty failure_output; empty attempts_log))"
+    },
+    {
+      "task_id": "task_009_exceptions_context_or_c",
+      "module": "src/click/exceptions.py",
+      "behaviour_axis": "context_or_command_chaining",
+      "interaction_partner": "src/click/types.py",
+      "actual_files_changed": [
+        "src/click/exceptions.py",
+        "src/click/types.py"
+      ],
+      "task_shape": "multi_feature_or_module",
+      "changes_multi_feature_or_module": true,
+      "difficulty_label": "",
+      "audit_verdict": "",
+      "accepted": true,
+      "status": "ACCEPTED"
+    }
+  ],
+  "distinctness": {
+    "checked": true,
+    "distinct": true,
+    "matrix": {
+      "task_001_types_parameter_va": {
+        "task_001_types_parameter_va": true,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": false,
+        "task_007_globals_idempotency": false,
+        "task_009_exceptions_context_or_c": false
+      },
+      "task_002_termui_custom_param": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": true,
+        "task_003_decorators_option_inter": false,
+        "task_007_globals_idempotency": false,
+        "task_009_exceptions_context_or_c": false
+      },
+      "task_003_decorators_option_inter": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": true,
+        "task_007_globals_idempotency": false,
+        "task_009_exceptions_context_or_c": false
+      },
+      "task_007_globals_idempotency": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": false,
+        "task_007_globals_idempotency": true,
+        "task_009_exceptions_context_or_c": false
+      },
+      "task_009_exceptions_context_or_c": {
+        "task_001_types_parameter_va": false,
+        "task_002_termui_custom_param": false,
+        "task_003_decorators_option_inter": false,
+        "task_007_globals_idempotency": false,
+        "task_009_exceptions_context_or_c": true
+      }
+    }
+  },
+  "packages_dir": "jobs/batch3/packages",
+  "samples_dir": "jobs/batch3/samples",
+  "wall_time_s": 2673.07,
+  "total_calls": 46,
+  "cache_hits": 2,
+  "total_input_tokens": 332297,
+  "total_output_tokens": 113918,
+  "total_tokens": 446215,
+  "estimated_cost_usd": 0.983171
+}

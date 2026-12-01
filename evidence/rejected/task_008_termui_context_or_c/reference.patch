@@ -1,0 +1,75 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..cab1285 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,8 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param cache_confirmations: Cache explicit confirmation answers for
++        the context chain. Only the root context's setting is used.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -360,9 +362,12 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        cache_confirmations: bool = False,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
++        self._cache_confirmations = cache_confirmations
++        self._confirmation_cache: dict[str, bool] = {}
+         #: the :class:`Command` for this context.
+         self.command = command
+         #: the descriptive information name
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..dda3552 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -309,6 +309,9 @@ def confirm(
+     :param err: if set to true the file defaults to ``stderr`` instead of
+                 ``stdout``, the same as with echo.
+ 
++    An enabled root context shares explicit answers with its descendants.
++    Answers selected using a default are not cached.
++
+     .. versionchanged:: 8.3.1
+         A space is no longer appended to the prompt.
+ 
+@@ -318,6 +321,22 @@ def confirm(
+     .. versionadded:: 4.0
+         Added the ``err`` parameter.
+     """
++    from .globals import get_current_context
++
++    ctx = get_current_context(silent=True)
++    root = ctx.find_root() if ctx is not None else None
++    cache = (
++        root._confirmation_cache
++        if root is not None and root._cache_confirmations
++        else None
++    )
++
++    if cache is not None and text in cache:
++        rv = cache[text]
++        if abort and not rv:
++            raise Abort()
++        return rv
++
+     prompt = _build_prompt(
+         text,
+         prompt_suffix,
+@@ -339,6 +358,11 @@ def confirm(
+         else:
+             echo(_("Error: invalid input"), err=err)
+             continue
++        if value and cache is not None:
++            if not cache:
++                assert root is not None
++                root.call_on_close(cache.clear)
++            cache[text] = rv
+         break
+     if abort and not rv:
+         raise Abort()

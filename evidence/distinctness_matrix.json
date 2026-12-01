@@ -5,37 +5,37 @@
     "task_001_types_parameter_va": {
       "task_001_types_parameter_va": true,
       "task_002_termui_custom_param": false,
-      "task_006_utils_threshold_or": false,
-      "task_007_termui_context_or_c": false,
-      "task_012_types_option_inter": false
+      "task_003_decorators_option_inter": false,
+      "task_007_globals_idempotency": false,
+      "task_009_exceptions_context_or_c": false
     },
     "task_002_termui_custom_param": {
       "task_001_types_parameter_va": false,
       "task_002_termui_custom_param": true,
-      "task_006_utils_threshold_or": false,
-      "task_007_termui_context_or_c": false,
-      "task_012_types_option_inter": false
+      "task_003_decorators_option_inter": false,
+      "task_007_globals_idempotency": false,
+      "task_009_exceptions_context_or_c": false
     },
-    "task_006_utils_threshold_or": {
+    "task_003_decorators_option_inter": {
       "task_001_types_parameter_va": false,
       "task_002_termui_custom_param": false,
-      "task_006_utils_threshold_or": true,
-      "task_007_termui_context_or_c": false,
-      "task_012_types_option_inter": false
+      "task_003_decorators_option_inter": true,
+      "task_007_globals_idempotency": false,
+      "task_009_exceptions_context_or_c": false
     },
-    "task_007_termui_context_or_c": {
+    "task_007_globals_idempotency": {
       "task_001_types_parameter_va": false,
       "task_002_termui_custom_param": false,
-      "task_006_utils_threshold_or": false,
-      "task_007_termui_context_or_c": true,
-      "task_012_types_option_inter": false
+      "task_003_decorators_option_inter": false,
+      "task_007_globals_idempotency": true,
+      "task_009_exceptions_context_or_c": false
     },
-    "task_012_types_option_inter": {
+    "task_009_exceptions_context_or_c": {
       "task_001_types_parameter_va": false,
       "task_002_termui_custom_param": false,
-      "task_006_utils_threshold_or": false,
-      "task_007_termui_context_or_c": false,
-      "task_012_types_option_inter": true
+      "task_003_decorators_option_inter": false,
+      "task_007_globals_idempotency": false,
+      "task_009_exceptions_context_or_c": true
     }
   }
 }

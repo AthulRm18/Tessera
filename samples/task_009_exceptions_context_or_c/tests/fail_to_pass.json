@@ -1,0 +1,16 @@
+[
+  "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[False-False]",
+  "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[False-True]",
+  "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[True-False]",
+  "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[True-True]",
+  "tests/feature/test_chained_type_errors.py::test_prefix_uses_current_context_and_path",
+  "tests/feature/test_chained_type_errors.py::test_distinct_commands_and_nested_chain_paths",
+  "tests/feature/test_chained_type_errors.py::test_only_direct_children_of_chain_groups_are_prefixed",
+  "tests/feature/test_chained_type_errors.py::test_direct_bad_parameter_is_not_classified_even_during_conversion",
+  "tests/feature/test_chained_type_errors.py::test_bad_parameter_init_signature_and_direct_construction",
+  "tests/feature/test_chained_type_errors.py::test_hints_localization_and_repeated_formatting",
+  "tests/feature/test_chained_type_errors.py::test_parameter_returning_none_hint_keeps_existing_format",
+  "tests/feature/test_chained_type_errors.py::test_cli_error_keeps_usage_help_and_status",
+  "tests/feature/test_chained_type_errors.py::test_click_attaches_context_and_parameter_to_custom_failure",
+  "tests/feature/test_chained_type_errors.py::test_group_parameter_and_missing_parameter_keep_existing_errors"
+]

@@ -6,50 +6,40 @@
   "module": "src/click/types.py",
   "behaviour_axis": "parameter_validation_rules",
   "interaction_partner": null,
-  "behaviour_signature": "Add an optional aliases keyword to Choice, mapping alternate string tokens to members of choices. Conversion accepts aliases using the same ",
+  "behaviour_signature": "Add an optional aliases keyword to Choice, mapping alternate input strings to existing choice values. During conversion, normalize aliases u",
   "interface": [
     "Choice",
-    "Choice.__init__",
     "Choice.convert",
-    "Choice.normalize_choice",
-    "Choice.get_metavar",
-    "Choice.get_missing_message",
-    "Choice.get_invalid_choice_message",
-    "Choice.shell_complete",
-    "Choice.to_info_dict"
+    "Choice.normalize_choice"
   ],
   "acceptance_criteria": [
     {
       "id": "AC1",
-      "text": "`Choice` accepts an optional keyword-only `aliases` mapping. Omitting it or passing `None` provides no aliases."
+      "text": "`Choice` accepts an optional keyword-only `aliases` mapping from strings to values in `choices`. Conversion of a matching alias returns the corresponding original choice object."
     },
     {
       "id": "AC2",
-      "text": "Converting an alias returns the corresponding object from `choices`, not the alias string or merely an equal target object. This works for string choices and supported non-string choices, including enums."
+      "text": "Alias keys, canonical choices, and conversion inputs are normalized through `normalize_choice` with the conversion context. This includes case sensitivity, the context token normalizer, and subclass overrides."
     },
     {
       "id": "AC3",
-      "text": "Alias tokens, canonical choices, and input values use `normalize_choice`, including subclass overrides, context token normalization, and case sensitivity. Conversion works when `param` and `ctx` are `None`."
+      "text": "Construction rejects alias targets that are not equal to a choice, and rejects invalid alias mapping or key types as specified below."
     },
     {
       "id": "AC4",
-      "text": "Construction rejects a non-string alias key or an alias target that is not equal to a member of `choices`, with the exceptions specified below. Alias targets equal to multiple choice objects resolve to the first equal object in `choices`."
+      "text": "Conversion rejects a normalized alias collision when the same normalized string would resolve to different choices. This includes alias-to-alias and alias-to-canonical collisions, including collisions introduced by the conversion context. Collisions resolving to the same choice are allowed."
     },
     {
       "id": "AC5",
-      "text": "If a normalized input matches tokens associated with more than one unequal canonical choice, conversion raises `BadParameter` with the ambiguity message specified below. This includes collisions between canonical choices, between aliases, and between an alias and a canonical choice. Multiple matching tokens associated with equal choices are not ambiguous."
+      "text": "Omitted, `None`, or empty aliases preserve existing conversion and validation behavior, including existing handling of collisions among canonical choices."
     },
     {
       "id": "AC6",
-      "text": "An unmatched input retains the existing invalid-choice behavior. Help, missing-value messages, invalid-choice listings, introspection, and shell completion include only canonical choices, using their existing formatting and normalization behavior."
+      "text": "Help, completion, introspection, representations, and invalid-choice messages continue to show canonical choices as before; they do not advertise aliases."
     },
     {
       "id": "AC7",
-      "text": "The choice iterable is still consumed only once. Later changes to the supplied aliases mapping do not change the constructed `Choice` instance."
-    },
-    {
-      "id": "AC8",
-      "text": "Add tests covering construction validation, canonical and alias conversion, non-string choices, case and context normalization, overridden normalization, collisions, canonical-only presentation, and mapping mutation. The entire existing repository test suite must continue to pass without regression."
+      "text": "Add tests covering successful aliases, invalid configuration, collisions, context and subclass normalization, canonical object return values, and behavior without aliases."
     }
   ],
   "test_map": {},
@@ -59,6 +49,7 @@
   ],
   "task_shape": "single_feature",
   "changes_multi_feature_or_module": false,
+  "scoped_context_pattern": false,
   "difficulty_label": "",
-  "created_at": "2026-11-30T01:29:07.429328"
+  "created_at": "2026-12-01T10:10:02.888239"
 }

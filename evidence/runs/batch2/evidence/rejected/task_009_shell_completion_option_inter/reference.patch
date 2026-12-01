@@ -1,0 +1,66 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..a0bd349 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -361,8 +361,24 @@ class ShellComplete:
+         :param incomplete: Value being completed. May be empty.
+         """
+         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+-        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        obj, incomplete = _resolve_incomplete(ctx, args.copy(), incomplete)
++        completions = obj.shell_complete(ctx, incomplete)
++
++        # Parameter completions are values, not option names. Also leave
++        # completion after the end-of-options marker unchanged.
++        if obj is not ctx.command or "--" in args:
++            return completions
++
++        suppressed = {
++            spelling
++            for param in ctx.command.get_params(ctx)
++            if isinstance(param, Option)
++            and not param.multiple
++            and not param.count
++            and ctx.get_parameter_source(param.name) is ParameterSource.COMMANDLINE
++            for spelling in (*param.opts, *param.secondary_opts)
++        }
++        return [item for item in completions if item.value not in suppressed]
+ 
+     def format_completion(self, item: CompletionItem[str]) -> str:
+         """Format a completion item into the form recognized by the
+@@ -770,6 +786,15 @@ def _resolve_incomplete(
+         name, _, incomplete = incomplete.partition("=")
+         args.append(name)
+ 
++    params = ctx.command.get_params(ctx)
++
++    # An option waiting for a value owns the incomplete word even when
++    # that value starts with an option prefix.
++    if "--" not in args:
++        for param in params:
++            if _is_incomplete_option(ctx, args, param):
++                return param, incomplete
++
+     # The "--" marker tells Click to stop treating values as options
+     # even if they start with the option character. If it hasn't been
+     # given and the incomplete arg looks like an option, the current
+@@ -777,13 +802,11 @@ def _resolve_incomplete(
+     if "--" not in args and _start_of_option(ctx, incomplete):
+         return ctx.command, incomplete
+ 
+-    params = ctx.command.get_params(ctx)
+-
+-    # If the last complete arg is an option name with an incomplete
+-    # value, the option will provide value completions.
+-    for param in params:
+-        if _is_incomplete_option(ctx, args, param):
+-            return param, incomplete
++    # Preserve the existing routing after an end-of-options marker.
++    if "--" in args:
++        for param in params:
++            if _is_incomplete_option(ctx, args, param):
++                return param, incomplete
+ 
+     # It's not an option name or value. The first argument without a
+     # parsed value will provide value completions.

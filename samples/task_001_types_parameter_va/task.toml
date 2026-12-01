@@ -2,14 +2,14 @@ schema_version = "1.4"
 
 [task]
 name = "tessera/task_001_types_parameter_va"
-description = "Add an optional aliases keyword to Choice, mapping alternate string tokens to members of choices. Conversion accepts aliases using the same"
+description = "Add an optional aliases keyword to Choice, mapping alternate input strings to existing choice values. During conversion, normalize aliases u"
 authors = [
   { name = "Tessera Factory" }
 ]
 
 [metadata]
 category = "software-engineering"
-difficulty_explanation = "Add an optional aliases keyword to Choice, mapping alternate string tokens to members of choices. Conversion accepts aliases using the same"
+difficulty_explanation = "Add an optional aliases keyword to Choice, mapping alternate input strings to existing choice values. During conversion, normalize aliases u"
 tags = ["python", "cli", "pallets/click", "feature"]
 repository = "https://github.com/pallets/click"
 base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"

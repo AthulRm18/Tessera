@@ -32,12 +32,19 @@ harbor --version
 step "target_repo at pinned commit"
 git config --global --add safe.directory '*'
 rm -rf target_repo
-git clone -q https://github.com/pallets/click.git target_repo
-git -C target_repo checkout -q cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+# Commit and image come from config.yaml; the repository URL and Dockerfile from the first sample package.
+yaml_value() { sed -n "s/^[[:space:]]*$1:[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*$/\1/p" config.yaml | head -1; }
+BASE_REF=$(yaml_value base_ref)
+IMAGE=$(yaml_value docker_image)
+SAMPLE=$(ls -d samples/*/ | head -1)
+REPO_URL=$(sed -n 's/^repository = "\(.*\)"$/\1/p' "${SAMPLE}task.toml")
+echo "repo=$REPO_URL base_ref=$BASE_REF image=$IMAGE sample=$SAMPLE"
+git clone -q "$REPO_URL" target_repo
+git -C target_repo checkout -q "$BASE_REF"
 git -C target_repo rev-parse HEAD
 
-step "build pinned Click image"
-docker build -q -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
+step "build pinned image"
+docker build -q -t "$IMAGE" "${SAMPLE}environment"
 
 step "uv sync"
 uv sync --frozen --extra dev

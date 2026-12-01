@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 
 from factory.config import FactoryConfig
 from factory.llm import UsageLedger, call_llm
@@ -121,7 +122,7 @@ def run_g5_traceability(
     if passed:
         console.print(f"  [green]✓ G5 passed[/green] ({len(ac_ids)}/{len(ac_ids)} ACs covered, {len(found_test_defs)} tests)")
     else:
-        console.print(f"  [red]✗ G5 failed[/red]: uncovered={uncovered}, missing_symbols={missing_symbols}")
+        console.print(f"  [red]✗ G5 failed[/red]: uncovered={escape(str(uncovered))}, missing_symbols={escape(str(missing_symbols))}")
 
     return G5Result(
         passed=passed,
@@ -344,7 +345,7 @@ print(json.dumps(results))
             f"ops: {ops_str})[/{color}]"
         )
         if survivors:
-            console.print(f"  [dim]Survivors: {survivors[:4]}[/dim]")
+            console.print(f"  [dim]Survivors: {escape(str(survivors[:4]))}[/dim]")
 
         return G6Result(
             passed=passed,
@@ -420,15 +421,15 @@ def run_n1_upstream_novelty(
     # Filter out any symbol that already existed in base HEAD (not newly introduced)
     new_symbols: list[str] = []
     for sym in sorted(set(candidate_symbols)):
-        rc_base, _, _ = run_cmd(f'git grep -n -w "{sym}" HEAD -- src/', cwd=repo_path)
+        rc_base, _, _ = run_argv(["git", "grep", "-n", "-w", sym, "HEAD", "--", "src/"], cwd=repo_path)
         if rc_base != 0:
             new_symbols.append(sym)
 
     symbol_hits: dict[str, list[str]] = {}
     inconclusive_notes: list[str] = []
     for sym in new_symbols:
-        rc_g, out_g, _ = run_cmd(
-            f'git grep -n -w "{sym}" {upstream_ref} -- src/ docs/ CHANGES.md',
+        rc_g, out_g, _ = run_argv(
+            ["git", "grep", "-n", "-w", sym, upstream_ref, "--", "src/", "docs/", "CHANGES.md"],
             cwd=repo_path,
         )
         if rc_g == 0 and out_g.strip():
@@ -851,7 +852,7 @@ def run_g7_fairness_audit(
     tok_used = (ledger.total_input_tokens + ledger.total_output_tokens) - tok_before
     cost_used = round(ledger.total_cost_usd - cost_before, 6)
 
-    console.print(f"  [cyan]G7 Fairness Audit verdict:[/cyan] [bold]{verdict}[/bold] (quotes_verified={quotes_verified})")
+    console.print(f"  [cyan]G7 Fairness Audit verdict:[/cyan] [bold]{escape(str(verdict))}[/bold] (quotes_verified={quotes_verified})")
     return {
         "ran": True,
         "verdict": verdict,

@@ -1,0 +1,24 @@
+{
+  "reward": 1.0,
+  "fail_to_pass_passed": 14,
+  "fail_to_pass_total": 14,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_choice_aliases.py::test_aliases_are_optional_and_keyword_only": "passed",
+    "tests/feature/test_choice_aliases.py::test_alias_returns_original_string_and_non_string_objects": "passed",
+    "tests/feature/test_choice_aliases.py::test_aliases_use_case_and_context_normalization": "passed",
+    "tests/feature/test_choice_aliases.py::test_subclass_normalization_applies_to_all_tokens": "passed",
+    "tests/feature/test_choice_aliases.py::test_construction_validation_and_first_equal_target": "passed",
+    "tests/feature/test_choice_aliases.py::test_unequal_token_collisions_are_ambiguous[choices0-aliases0-red]": "passed",
+    "tests/feature/test_choice_aliases.py::test_unequal_token_collisions_are_ambiguous[choices1-aliases1-x]": "passed",
+    "tests/feature/test_choice_aliases.py::test_unequal_token_collisions_are_ambiguous[choices2-aliases2-red]": "passed",
+    "tests/feature/test_choice_aliases.py::test_collisions_are_context_dependent_and_equal_matches_are_safe": "passed",
+    "tests/feature/test_choice_aliases.py::test_ambiguous_cli_error_uses_parameter_formatting": "passed",
+    "tests/feature/test_choice_aliases.py::test_canonical_only_presentation_and_invalid_messages": "passed",
+    "tests/feature/test_choice_aliases.py::test_cli_help_missing_invalid_and_alias_input": "passed",
+    "tests/feature/test_choice_aliases.py::test_iterable_consumed_once_and_alias_mapping_snapshotted": "passed",
+    "tests/feature/test_choice_aliases.py::test_context_normalization_keeps_presentation_canonical": "passed"
+  }
+}

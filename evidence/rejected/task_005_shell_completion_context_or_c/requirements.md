@@ -1,53 +1,49 @@
-# Context-aware completion response
+# Prioritize unused commands in chain completion
 
 ## Problem Description
 
-Consumers of shell completion need structured completion items alongside the command chain that Click has already resolved. Add a `complete_context` instruction that uses the selected shell’s existing argument parsing and completion behavior, then emits a JSON response through Click’s echo facility.
+When completing a command name in a chain-enabled Click group, suggest eligible commands that have not yet been invoked in that chain before commands that have. Repeated commands must remain available.
 
-The response must distinguish insertion values from display values, particularly for filesystem completions, without changing existing shell completion output.
+Completion values and help text supplied as bytes must be normalized with `click.utils.make_str` before command comparison or shell formatting.
 
 ## Acceptance Criteria
 
-- **AC1**: For a registered shell, the `{shell}_complete_context` instruction returns the structured response described below with status `0`.
-- **AC2**: The response contains the command names resolved from completed arguments, in resolution order. It excludes the root program name and the incomplete token. Nested commands and resolved sibling commands in a chain group are included. Use the names Click resolved, including aliases or normalized names where applicable.
-- **AC3**: An empty command chain produces `"commands":[]`. If command resolution is unresolved, the response has `"commands":[]` rather than a partially resolved chain, provided the existing completion logic returns normally.
-- **AC4**: The selected shell’s argument parsing and `get_completions` behavior determine the items. Preserve their order, duplicates, insertion values, types, and help values. Do not apply shell-specific item formatting to the JSON response.
-- **AC5**: For items of type `file` or `dir`, `display` is the result of `click.utils.format_filename(value, shorten=False)`. For every other type, `display` equals `value`.
-- **AC6**: Existing `source` and `complete` instructions retain their current behavior and output, including shell-specific formatting. Unregistered shells and unsupported instructions retain their existing status and output behavior.
-- **AC7**: Add tests covering nested and chained commands, empty and unresolved chains, shell argument parsing, item ordering and metadata, filesystem display formatting, and existing instruction compatibility.
+- **AC1**: When the resolved completion target is a chain-enabled group’s command name, reorder command completion items so unused commands precede previously invoked commands. Preserve the original relative order within each partition.
+- **AC2**: Leave non-command completion items at their original list indices. Repeated commands remain in the results, and no completion item is added or removed.
+- **AC3**: Determine previously invoked commands from the parsed context for the same chain group. Option values, argument values, and command names belonging to other group contexts must not count as invocations in that chain.
+- **AC4**: Normalize byte-valued completion values and help text with `click.utils.make_str` before comparing or formatting them. This applies to results from custom completion providers as well as built-in providers.
+- **AC5**: Apply the normalization when `ShellComplete.complete` receives items from an overridden `get_completions`, and when callers use the base `get_completions` directly. Preserve item type and arbitrary metadata.
+- **AC6**: Bash, Zsh, Fish, and PowerShell completion must retain their existing shell-specific formatting and escaping, operating on normalized text.
+- **AC7**: Completion for parameters, non-chain groups, and contexts outside chain command-name completion must retain its existing ordering and eligibility behavior.
 
 ## Interface
 
 ### Symbols
 
-- `ShellComplete.complete`
-- `ShellComplete.get_completions`
-- `shell_complete`
+- `click.shell_completion.ShellComplete.get_completions`
+- `click.shell_completion.ShellComplete.complete`
+- `click.utils.make_str`
 
 ### Contract Details
 
-Existing public signatures remain unchanged:
-
-- `ShellComplete.complete(self) -> str`
 - `ShellComplete.get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]`
-- `shell_complete(cli: Command, ctx_args: MutableMapping[str, Any], prog_name: str, complete_var: str, instruction: str) -> Literal[0, 1]`
-
-None of these parameters has a default. The `complete` method continues to produce the existing shell-formatted response. The new instruction uses the selected shell’s `get_completion_args` and `get_completions` behavior, including subclass overrides; it does not require an override of `complete` or `format_completion` to produce JSON.
-
-For `instruction="{shell}_complete_context"`, where `{shell}` identifies a registered completion class:
-
-- Emit exactly one JSON object followed by one newline through `click.utils.echo`, and return `0`.
-- The object has keys in this order: `commands`, `items`. Each item has keys in this order: `value`, `type`, `help`, `display`.
-- Serialize as ASCII JSON with non-ASCII characters escaped and no whitespace between tokens, equivalent to JSON serialization with `ensure_ascii=True` and separators `(",", ":")`. Thus surrogate characters in insertion values remain representable.
-- `commands` is a JSON array of strings. `items` is a JSON array of objects. `help` is a string or JSON `null`; the remaining item fields are strings.
-- For example, an empty response is exactly `{"commands":[],"items":[]}` followed by a newline.
-- Extra `CompletionItem` metadata is not included.
-
-A registered shell with an unsupported instruction, or an unregistered shell, returns `1` without emitting a response, as before. Exceptions from existing argument parsing or completion behavior are not converted into JSON or suppressed; no new exception message is specified by this feature.
+  - `args` contains the complete arguments before the value being completed; `incomplete` is that value and may be empty.
+  - Resolve the completion target and obtain its existing completion results as before. Return those results with byte-valued `value` and `help` fields normalized.
+  - Apply prioritization only when the resolved target is a chain-enabled group completing a command name. Within that result, a command item is a `plain` item whose normalized value equals a visible command name available from that group. Other items are non-command items. A custom `plain` item with the same value as such a command name is treated as a command item.
+  - Classify a command item as used when that command name was resolved as an invocation in the parsed chain for that group. Respect the group’s existing command resolution and token-normalization behavior. Distinct resolved command names, including aliases, are treated as distinct names.
+  - Do not introduce additional prefix filtering, deduplication, or hidden-command eligibility changes.
+- `ShellComplete.complete(self) -> str`
+  - Continue to obtain arguments through `get_completion_args`, obtain items through `get_completions`, and format each item through `format_completion`.
+  - Normalize byte-valued item values and help text before passing items to the formatter, including when `get_completions` is overridden.
+  - The returned string is exactly the formatted item strings joined by `"\n"`, with no additional trailing newline. An empty result returns `""`. Shell entry-point output retains its existing newline behavior.
+- `click.utils.make_str(value: str | bytes) -> str`
+  - Use the existing function’s behavior for byte values, including its decoding and error handling. Non-byte values are not newly coerced by this feature; `None` help remains `None`.
+- No new public parameters, exceptions, or CLI diagnostics are introduced. Existing error and exception behavior remains unchanged.
 
 ## Compatibility & Out of Scope
 
-- The structured response contract applies to completion items with string values and types and string-or-`None` help, as represented by the existing `get_completions` signature. Behavior for other custom item value types is out of scope.
-- Do not change shell scripts, shell-specific completion formats, command invocation, or the semantics of existing completion instructions.
-- Preserve startup import constraints: do not add eager top-level standard-library imports solely for this feature.
+- Existing completion providers, shell subclasses, command registration, and shell scripts remain supported. No new public API is required.
+- Prioritization does not apply to completion of an option or argument, even when its value resembles a command name.
+- Changing shell-specific output protocols, command eligibility, or command execution semantics is out of scope.
+- Preserve existing startup import constraints; do not introduce eager top-level standard-library imports that regress startup behavior.
 - The entire existing repository test suite must continue to pass with zero regressions.

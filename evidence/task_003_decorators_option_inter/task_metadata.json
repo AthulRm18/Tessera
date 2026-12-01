@@ -1,0 +1,66 @@
+{
+  "task_id": "task_003_decorators_option_inter",
+  "title": "Mutually exclusive command-line options",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/decorators.py",
+  "behaviour_axis": "option_interaction_or_precedence",
+  "interaction_partner": "src/click/__init__.py",
+  "behaviour_signature": "Add an @exclusive_options(*names) decorator that declares groups of mutually exclusive option parameter names. It may be applied before or a",
+  "interface": [
+    "click.decorators.exclusive_options",
+    "click.exclusive_options",
+    "click.decorators.command",
+    "click.command",
+    "click.decorators.option",
+    "click.option",
+    "click.decorators.group",
+    "click.group"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`exclusive_options` can decorate either a callback before it becomes a command or an existing `Command`. Repeated applications declare independent groups, including overlapping groups."
+    },
+    {
+      "id": "AC2",
+      "text": "After successful parsing and before the affected command’s callback runs, reject a group if at least two of its members have source `ParameterSource.COMMANDLINE`. Report all selected members of the first conflicting group, in that group’s name order."
+    },
+    {
+      "id": "AC3",
+      "text": "Selection depends on parameter source, not value. Explicit false-valued flags, equal values, aliases, and repeated occurrences of one option are handled according to their resulting parameter sources; repeated occurrences of one member count as one member."
+    },
+    {
+      "id": "AC4",
+      "text": "Defaults, environment variables, default maps, and prompts do not count as command-line selections. When no group conflicts, invoke the callback normally."
+    },
+    {
+      "id": "AC5",
+      "text": "Groups belong only to the command on which they are declared. Parent and child commands, including commands with identically named parameters, are checked independently."
+    },
+    {
+      "id": "AC6",
+      "text": "Invalid declarations and unresolved option names produce the errors specified below. Options may be attached before or after the exclusivity decorator, provided they are present when invocation begins."
+    },
+    {
+      "id": "AC7",
+      "text": "Existing parsing errors and eager exits retain their normal behavior. A conflict does not invoke the affected command callback; it is handled as a Click `UsageError` in both standalone and non-standalone invocation modes."
+    },
+    {
+      "id": "AC8",
+      "text": "Add tests covering decorator order, multiple and overlapping groups, parameter sources, flags and aliases, invalid declarations, nested commands, and error handling."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "actual_files_changed": [
+    "src/click/__init__.py",
+    "src/click/core.py",
+    "src/click/decorators.py"
+  ],
+  "task_shape": "multi_feature_or_module",
+  "changes_multi_feature_or_module": true,
+  "scoped_context_pattern": false,
+  "difficulty_label": "",
+  "created_at": "2026-12-01T10:19:03.093345"
+}

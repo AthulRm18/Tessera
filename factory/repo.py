@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 
 from factory.config import FactoryConfig
 
@@ -330,9 +331,9 @@ def parse_test_output(output: str, return_code: int, fmt: str) -> TestResult:
 
 def get_base_commit(repo_path: str | Path, ref: str) -> str:
     """Resolve a git ref (branch, tag, or commit hash) to a full commit hash."""
-    rc, stdout, stderr = run_cmd(f"git rev-parse {ref}", cwd=repo_path)
+    rc, stdout, stderr = run_argv(["git", "rev-parse", ref], cwd=repo_path)
     if rc != 0:
-        console.print(f"[red]✗ Cannot resolve ref '{ref}': {stderr.strip()}[/red]")
+        console.print(f"[red]✗ Cannot resolve ref '{escape(str(ref))}': {escape(stderr.strip())}[/red]")
         return ""
     return stdout.strip()
 
@@ -651,26 +652,17 @@ def apply_patch(
     Returns (success, message).
     With check_only=True, uses git apply --check (no changes made).
     """
-    patch_abs = Path(patch_path).resolve()
-    flag = "--check" if check_only else ""
+    patch_abs = str(Path(patch_path).resolve())
+    flags = ["--check"] if check_only else []
     # Try with --recount first to tolerate minor line-count mismatches from LLMs
-    cmd = f'git apply --recount {flag} "{patch_abs}"'
-    rc, stdout, stderr = run_cmd(cmd, cwd=repo_path)
+    rc, stdout, stderr = run_argv(["git", "apply", "--recount", *flags, patch_abs], cwd=repo_path)
     if rc == 0:
         return True, (stdout + stderr).strip()
 
     # Fallback to standard git apply
-    cmd = f'git apply {flag} "{patch_abs}"'
-    rc, stdout, stderr = run_cmd(cmd, cwd=repo_path)
+    rc, stdout, stderr = run_argv(["git", "apply", *flags, patch_abs], cwd=repo_path)
     msg = (stdout + stderr).strip()
     return (rc == 0), msg
-
-
-def reverse_patch(patch_path: str | Path, repo_path: str | Path) -> tuple[bool, str]:
-    """Reverse-apply a patch (undo it)."""
-    cmd = f"git apply --reverse {patch_path}"
-    rc, stdout, stderr = run_cmd(cmd, cwd=repo_path)
-    return (rc == 0), (stdout + stderr).strip()
 
 
 # ---------------------------------------------------------------------------
@@ -722,8 +714,8 @@ def create_worktree(
         parent_dir = Path(tempfile.mkdtemp(prefix="tessera_wt_"))
     wt_path = Path(parent_dir) / name
 
-    rc, _, stderr = run_cmd(
-        f"git worktree add {wt_path} {base_commit} --detach",
+    rc, _, stderr = run_argv(
+        ["git", "worktree", "add", str(wt_path), base_commit, "--detach"],
         cwd=repo_path,
     )
     if rc != 0:
@@ -736,7 +728,7 @@ def create_worktree(
 def remove_worktree(repo_path: str | Path, wt_path: str | Path) -> None:
     """Remove a git worktree cleanly (retrying read-only/locked files) and prune."""
     wt = Path(wt_path)
-    rc, _, stderr = run_cmd(f"git worktree remove {wt} --force", cwd=repo_path)
+    rc, _, stderr = run_argv(["git", "worktree", "remove", str(wt), "--force"], cwd=repo_path)
     if wt.exists():
         _force_rmtree(wt)
     run_cmd("git worktree prune", cwd=repo_path)

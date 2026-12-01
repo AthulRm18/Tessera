@@ -1,0 +1,194 @@
+# scripts/clean_container_check.sh in python:3.12-slim, run 2026-12-01 on a fresh WSL2 Ubuntu clone of main @ f86ccc1 plus the uncommitted Batch 3 promotion and final fixes (samples/ = Batch 3). Docker 29.3.1.
+
+=== [0s] system packages
+
+=== [15s] docker CLI + compose + buildx plugins
+client 29.3.1 / server 29.3.1
+
+=== [33s] uv + harbor
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+0.25.0
+
+=== [98s] target_repo at pinned commit
+repo=https://github.com/pallets/click base_ref=cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 image=tessera-click-hardened:cf19179 sample=samples/task_001_types_parameter_va/
+cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+
+=== [100s] build pinned image
+sha256:6983b49714e01cfe8b9bd2ddac6ddb4979efdbe3aa05e1fc5c0f57a448aeb643
+
+=== [103s] uv sync
+Using CPython 3.12.16 interpreter at: /usr/local/bin/python3
+Creating virtual environment at: .venv
+   Building tessera @ file://<repo>
+Downloading mypy (14.8MiB)
+Downloading pygments (1.2MiB)
+Downloading openai (2.3MiB)
+Downloading ast-serialize (1.3MiB)
+Downloading pydantic-core (2.2MiB)
+Downloading cryptography (4.5MiB)
+Downloading ruff (10.2MiB)
+Downloading google-genai (1.4MiB)
+ Downloaded pygments
+ Downloaded ast-serialize
+ Downloaded google-genai
+      Built tessera @ file://<repo>
+ Downloaded pydantic-core
+ Downloaded openai
+ Downloaded cryptography
+ Downloaded ruff
+ Downloaded mypy
+Prepared 49 packages in 5.77s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 49 packages in 640ms
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + ast-serialize==0.13.1
+ + certifi==2026.11.20
+ + cffi==2.1.1
+ + charset-normalizer==3.5.3
+ + coverage==7.17.4
+ + cryptography==50.0.2
+ + distro==1.9.0
+ + google-auth==2.63.1
+ + google-genai==3.6.1
+ + h11==0.16.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + idna==3.20
+ + iniconfig==2.3.1
+ + jiter==0.19.0
+ + librt==0.17.0
+ + markdown-it-py==4.3.0
+ + mdurl==0.1.2
+ + mypy==2.4.1
+ + mypy-extensions==1.2.0
+ + openai==3.60.0
+ + packaging==26.3
+ + pathspec==1.1.1
+ + pluggy==1.7.0
+ + pyasn1==0.6.5
+ + pyasn1-modules==0.4.2
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + pytest-cov==7.1.0
+ + pyyaml==6.0.4
+ + requests==2.34.2
+ + rich==15.0.0
+ + ruff==0.17.6
+ + shellingham==1.5.4
+ + sniffio==1.3.1
+ + tenacity==9.1.4
+ + tessera==0.1.0 (from file://<repo>)
+ + truststore==0.10.5
+ + typer==0.29.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + urllib3==2.8.0
+ + websockets==17.4
+
+=== [110s] tessera doctor
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+                                 Tessera Doctor                                 
+┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+┃ Check               ┃ Status     ┃ Details             ┃ Fix Hint            ┃
+┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+│ Python >= 3.11      │ ✓ PASS     │ 3.12.16             │                     │
+│ Git & target repo   │ ✓ PASS     │ ./target_repo @     │                     │
+│                     │            │ cf19179e8e2f        │                     │
+│ Docker & target     │ ✓ PASS     │ daemon ok, image    │                     │
+│ image               │            │ tessera-click-hard… │                     │
+│                     │            │ ready               │                     │
+│ Harbor 0.25.x       │ ✓ PASS     │ 0.25.0              │                     │
+│ Disk space (>=2 GB) │ ✓ PASS     │ 950.5 GB free       │                     │
+│ Env vars (live LLM) │ ℹ OPTIONAL │ provider=?,         │ Copy .env.example   │
+│                     │            │ LLM_MODEL=?,        │ to .env only for    │
+│                     │            │ LLM_SOLVER_MODEL=?, │ live 'tessera run'  │
+│                     │            │ not set (optional   │                     │
+│                     │            │ for                 │                     │
+│                     │            │ verify/--replay;    │                     │
+│                     │            │ needed only for     │                     │
+│                     │            │ live generation)    │                     │
+└─────────────────────┴────────────┴─────────────────────┴─────────────────────┘
+✓ Environment ready.
+
+=== [113s] pytest
+........................................................................ [ 47%]
+........................................................................ [ 95%]
+.......                                                                  [100%]
+151 passed in 8.94s
+
+=== [125s] tessera verify samples/ (Harbor nop + oracle in Docker)
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+
+Container verifying package: task_001_types_parameter_va
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_001_types_parameter_va successfully CONTAINER-VERIFIED
+
+Container verifying package: task_002_termui_custom_param
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_002_termui_custom_param successfully CONTAINER-VERIFIED
+
+Container verifying package: task_003_decorators_option_inter
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_003_decorators_option_inter successfully CONTAINER-VERIFIED
+
+Container verifying package: task_007_globals_idempotency
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_007_globals_idempotency successfully CONTAINER-VERIFIED
+
+Container verifying package: task_009_exceptions_context_or_c
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_009_exceptions_context_or_c successfully CONTAINER-VERIFIED
+
+
+                       Verification Summary (5 packages)                        
+┏━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┓
+┃ Task               ┃ Mode          ┃ Structure ┃ Checks             ┃ Result ┃
+┡━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━┩
+│ task_001_types_pa… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_002_termui_c… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_003_decorato… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_007_globals_… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+│ task_009_exceptio… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                    │               │           │ oracle=1.0         │        │
+└────────────────────┴───────────────┴───────────┴────────────────────┴────────┘
+
+=== [480s] done

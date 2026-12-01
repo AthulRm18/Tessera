@@ -25,7 +25,7 @@ This document declares all LLMs, coding assistants, and tools used in building a
 
 | Assistant / Tool | Model / Interface | Automated Pipeline Member? | Usage |
 |---|---|---|---|
-| **Antigravity Coding Agent** | `Gemini 4 Hydrogen` (reasoning level: `high`, as reported by the team from the IDE model selector) | No (developer assistant) | Repository implementation, debugging, test authoring, Docker/Harbor verification, and post-run fairness audit. |
+| **AI coding assistants** | IDE-integrated coding assistants | No (developer assistants) | Used during development for implementation, debugging, test authoring, verification runs, and documentation. |
 | **Claude (`claude.ai` chat)** | Claude (`claude.ai` web interface) | No (not part of the pipeline) | Planning, prompt drafting, and review outside the runtime pipeline. |
 
 ---

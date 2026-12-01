@@ -1,0 +1,63 @@
+{
+  "task_id": "task_007_globals_idempotency",
+  "title": "Context-scoped idempotent help text",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/globals.py",
+  "behaviour_axis": "idempotency",
+  "interaction_partner": "src/click/formatting.py",
+  "behaviour_signature": "Add get_context_chain() in globals.py to return an immutable, bottom-to-top snapshot of the current context stack, or an empty tuple when no",
+  "interface": [
+    "click.globals.get_current_context",
+    "click.globals.push_context",
+    "click.globals.pop_context",
+    "click.globals.get_context_chain",
+    "click.formatting.HelpFormatter.write_text",
+    "click.formatting.HelpFormatter.write_text_once"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "`get_context_chain()` returns an immutable tuple containing the calling thread’s active contexts in bottom-to-top stack order. It returns an empty tuple when no context is active, whether the stack has never been created or has been emptied."
+    },
+    {
+      "id": "AC2",
+      "text": "A snapshot retains the context objects present when it was taken and does not change when contexts are subsequently pushed or popped. Taking a snapshot does not modify the stack."
+    },
+    {
+      "id": "AC3",
+      "text": "For each formatter instance, `write_text_once` calls `write_text` on the first call for a given key and context chain. Subsequent calls for that pair do nothing, even when their text differs."
+    },
+    {
+      "id": "AC4",
+      "text": "Context chains are the same only when they have the same length and contain the same context objects by identity in the same order. Repeated occurrences of a context are significant. Context equality must not substitute for identity."
+    },
+    {
+      "id": "AC5",
+      "text": "Different chains have independent recorded keys. Returning to a previously used chain preserves its recorded keys, including for the empty chain. Records on one formatter do not affect another formatter."
+    },
+    {
+      "id": "AC6",
+      "text": "A direct call to `write_text` retains its existing behavior and neither consults nor changes the records used by `write_text_once`."
+    },
+    {
+      "id": "AC7",
+      "text": "If `write_text` raises during a `write_text_once` call, the exception propagates unchanged and that call does not record the key as written."
+    },
+    {
+      "id": "AC8",
+      "text": "Add tests covering snapshots, stack transitions, chain identity, formatter isolation, differing text for a repeated key, and failure of `write_text`. The entire existing repository test suite must continue to pass without regression."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "actual_files_changed": [
+    "src/click/formatting.py",
+    "src/click/globals.py"
+  ],
+  "task_shape": "multi_feature_or_module",
+  "changes_multi_feature_or_module": true,
+  "scoped_context_pattern": false,
+  "difficulty_label": "",
+  "created_at": "2026-12-01T10:39:18.293496"
+}

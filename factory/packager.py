@@ -26,6 +26,8 @@ Internal Tessera evidence is written outside the package to evidence/<task_id>/:
 from __future__ import annotations
 
 import json
+import re
+import tomllib
 from pathlib import Path
 
 from rich.console import Console
@@ -66,6 +68,15 @@ RUN pip install --no-cache-dir \\
 """
 
 
+_TOML_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def toml_str(value: str) -> str:
+    """Return `value` as a one-line TOML basic-string body: backslashes and quotes escaped, control chars as spaces."""
+    flat = _TOML_CONTROL_RE.sub(" ", value).strip()
+    return flat.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def generate_task_toml(
     task_id: str,
     title: str,
@@ -78,9 +89,10 @@ def generate_task_toml(
     difficulty_label: str = "",
 ) -> str:
     """Generate task.toml content matching Harbor 0.25.x schema_version 1.4."""
-    desc = (description or title).replace('"', '\\"').replace("\n", " ").strip()
-    label = difficulty_label.replace('"', '\\"').replace("\n", " ").strip()
-    task_name = task_id if "/" in task_id else f"tessera/{task_id}"
+    desc = toml_str(description or title)
+    label = toml_str(difficulty_label)
+    task_name = toml_str(task_id if "/" in task_id else f"tessera/{task_id}")
+    repository, base_commit, docker_image = toml_str(repository), toml_str(base_commit), toml_str(docker_image)
     lines = [
         f'schema_version = "{HARBOR_SCHEMA_VERSION}"',
         "",
@@ -117,7 +129,9 @@ def generate_task_toml(
     if docker_image:
         lines.append(f'docker_image = "{docker_image}"')
 
-    return "\n".join(lines) + "\n"
+    content = "\n".join(lines) + "\n"
+    tomllib.loads(content)  # model-written text must never produce an unparseable task.toml
+    return content
 
 
 def update_task_toml_difficulty_label(pkg_dir: str | Path, difficulty_label: str) -> None:
@@ -125,7 +139,7 @@ def update_task_toml_difficulty_label(pkg_dir: str | Path, difficulty_label: str
     toml_path = Path(pkg_dir) / "task.toml"
     if not toml_path.exists() or not difficulty_label.strip():
         return
-    clean = difficulty_label.replace('"', '\\"').replace("\n", " ").strip()
+    clean = toml_str(difficulty_label)
     lines = toml_path.read_text(encoding="utf-8").splitlines()
     out: list[str] = []
     updated = False

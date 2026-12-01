@@ -31,7 +31,6 @@ from factory.repo import (
     Mount,
     docker_run,
     is_safe_relpath,
-    reverse_patch,
     run_argv,
     run_cmd,
     run_tests,

@@ -1,0 +1,56 @@
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..81ce8d5 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -142,6 +142,9 @@ class HelpFormatter:
+         self.width = width
+         self.current_indent = 0
+         self.buffer = []
++        self._text_once: dict[
++            tuple[int, ...], tuple[tuple[object, ...], set[str]]
++        ] = {}
+ 
+     def write(self, string: str) -> None:
+         """Writes a unicode string into the internal buffer."""
+@@ -226,6 +229,25 @@ class HelpFormatter:
+         )
+         self.write("\n")
+ 
++    def write_text_once(self, key: str, text: str) -> None:
++        """Write text once per key and active context chain."""
++        from .globals import get_context_chain
++
++        chain = get_context_chain()
++        identity = tuple(id(ctx) for ctx in chain)
++        record = self._text_once.get(identity)
++
++        if record is not None and key in record[1]:
++            return
++
++        self.write_text(text)
++
++        if record is None:
++            # Retain contexts so their identities cannot be reused.
++            self._text_once[identity] = (chain, {key})
++        else:
++            record[1].add(key)
++
+     def write_dl(
+         self,
+         rows: cabc.Iterable[tuple[str, str]],
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..28b7827 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -41,6 +41,11 @@ def get_current_context(silent: bool = False) -> Context | None:
+     return None
+ 
+ 
++def get_context_chain() -> tuple[Context, ...]:
++    """Return a snapshot of the active contexts, from bottom to top."""
++    return tuple(_local.__dict__.get("stack", ()))
++
++
+ def push_context(ctx: Context) -> None:
+     """Pushes a new context to the current stack."""
+     _local.__dict__.setdefault("stack", []).append(ctx)

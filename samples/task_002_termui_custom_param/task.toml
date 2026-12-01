@@ -2,14 +2,14 @@ schema_version = "1.4"
 
 [task]
 name = "tessera/task_002_termui_custom_param"
-description = "Add an optional default_formatter keyword to prompt. When a default is displayed, call default_formatter with the resolved default value and"
+description = "Add an optional `max_invalid_attempts` keyword to `prompt`. When a custom parameter type or `value_proc` rejects input, count the failed con"
 authors = [
   { name = "Tessera Factory" }
 ]
 
 [metadata]
 category = "software-engineering"
-difficulty_explanation = "Add an optional default_formatter keyword to prompt. When a default is displayed, call default_formatter with the resolved default value and"
+difficulty_explanation = "Add an optional `max_invalid_attempts` keyword to `prompt`. When a custom parameter type or `value_proc` rejects input, count the failed con"
 tags = ["python", "cli", "pallets/click", "feature"]
 repository = "https://github.com/pallets/click"
 base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"

@@ -50,17 +50,24 @@ def test_context_manager_already_in_context_lines_is_not_counted() -> None:
 
 
 @pytest.mark.parametrize(
-    "pkg, expected",
+    "pkg_dir, expected",
     [
-        ("task_001_types_parameter_va", False),
-        ("task_002_termui_custom_param", False),
-        ("task_006_utils_threshold_or", True),
-        ("task_007_termui_context_or_c", True),
-        ("task_012_types_option_inter", True),
+        # Batch 2 (archived): 3 of 5 tasks used the scoped-context pattern.
+        ("evidence/runs/batch2/samples/task_001_types_parameter_va", False),
+        ("evidence/runs/batch2/samples/task_002_termui_custom_param", False),
+        ("evidence/runs/batch2/samples/task_006_utils_threshold_or", True),
+        ("evidence/runs/batch2/samples/task_007_termui_context_or_c", True),
+        ("evidence/runs/batch2/samples/task_012_types_option_inter", True),
+        # Batch 3 (submitted samples/): generated with the quota active.
+        ("samples/task_001_types_parameter_va", False),
+        ("samples/task_002_termui_custom_param", False),
+        ("samples/task_003_decorators_option_inter", False),
+        ("samples/task_007_globals_idempotency", False),
+        ("samples/task_009_exceptions_context_or_c", False),
     ],
 )
-def test_classifies_submitted_samples(pkg: str, expected: bool) -> None:
-    patch = (ROOT / "samples" / pkg / "solution" / "reference.patch").read_text(encoding="utf-8")
+def test_classifies_recorded_samples(pkg_dir: str, expected: bool) -> None:
+    patch = (ROOT / pkg_dir / "solution" / "reference.patch").read_text(encoding="utf-8")
     assert classify_task_shape(patch, "")["scoped_context_pattern"] is expected
 
 

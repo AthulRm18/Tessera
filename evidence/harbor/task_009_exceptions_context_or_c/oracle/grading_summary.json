@@ -1,0 +1,24 @@
+{
+  "reward": 1.0,
+  "fail_to_pass_passed": 14,
+  "fail_to_pass_total": 14,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[False-False]": "passed",
+    "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[False-True]": "passed",
+    "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[True-False]": "passed",
+    "tests/feature/test_chained_type_errors.py::test_fail_classification_survives_later_attachment[True-True]": "passed",
+    "tests/feature/test_chained_type_errors.py::test_prefix_uses_current_context_and_path": "passed",
+    "tests/feature/test_chained_type_errors.py::test_distinct_commands_and_nested_chain_paths": "passed",
+    "tests/feature/test_chained_type_errors.py::test_only_direct_children_of_chain_groups_are_prefixed": "passed",
+    "tests/feature/test_chained_type_errors.py::test_direct_bad_parameter_is_not_classified_even_during_conversion": "passed",
+    "tests/feature/test_chained_type_errors.py::test_bad_parameter_init_signature_and_direct_construction": "passed",
+    "tests/feature/test_chained_type_errors.py::test_hints_localization_and_repeated_formatting": "passed",
+    "tests/feature/test_chained_type_errors.py::test_parameter_returning_none_hint_keeps_existing_format": "passed",
+    "tests/feature/test_chained_type_errors.py::test_cli_error_keeps_usage_help_and_status": "passed",
+    "tests/feature/test_chained_type_errors.py::test_click_attaches_context_and_parameter_to_custom_failure": "passed",
+    "tests/feature/test_chained_type_errors.py::test_group_parameter_and_missing_parameter_keep_existing_errors": "passed"
+  }
+}

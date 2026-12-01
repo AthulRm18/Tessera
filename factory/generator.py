@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 
 from factory.config import FactoryConfig
 from factory.gates import GateContext, run_g1, run_g2, run_g3, run_g4
@@ -276,7 +277,7 @@ def _extract_tagged_sections(
         if ok:
             patch = synth_patch
         else:
-            console.print(f"  [yellow]Edit synthesis note:[/yellow] {err}")
+            console.print(f"  [yellow]Edit synthesis note:[/yellow] {escape(str(err))}")
 
     if not patch:
         patch = fallback_patch
@@ -829,10 +830,10 @@ def generate_and_validate_task(
             console.print(f"\n[cyan]Resuming {plan.plan_id}: already ACCEPTED and packaged.[/cyan]")
             return True, pkg_candidate, prev
         elif not prev.accepted and (task_dir / "rejected.json").exists():
-            console.print(f"\n[yellow]Resuming {plan.plan_id}: previously REJECTED ({prev.reject_reason}).[/yellow]")
+            console.print(f"\n[yellow]Resuming {plan.plan_id}: previously REJECTED ({escape(str(prev.reject_reason))}).[/yellow]")
             return False, None, prev
 
-    console.print(f"\n[bold]Generating Task:[/bold] [cyan]{plan.plan_id}[/cyan] ({plan.title})")
+    console.print(f"\n[bold]Generating Task:[/bold] [cyan]{plan.plan_id}[/cyan] ({escape(plan.title)})")
 
     repo_root = Path(cfg.repo.path).resolve()
     from factory.repo import extract_targeted_source
@@ -1572,4 +1573,4 @@ def _persist_rejection(
         src = task_dir / fname
         if src.exists():
             (ev_dir / fname).write_text(src.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    console.print(f"  [red]✗ Task {plan.plan_id} REJECTED at {report.first_failing_gate}:[/red] {report.reject_reason}")
+    console.print(f"  [red]✗ Task {plan.plan_id} REJECTED at {report.first_failing_gate}:[/red] {escape(str(report.reject_reason))}")

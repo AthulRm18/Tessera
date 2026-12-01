@@ -1,7 +1,7 @@
 # PLAN.md — Phases, Schedule, and Milestone Tracking
 
 **Project:** Tessera — Coding Task Factory (Innodata AI Hackathon 2026, Track 1).
-**Updated:** 30 Nov 2026. **Target Repository:** `pallets/click`.
+**Updated:** 1 Dec 2026. **Target Repository:** `pallets/click`.
 **Build Window:** 10 Nov – 6 Dec 2026. **Target Submit:** 5 Dec 2026. **Hard Deadline:** 6 Dec 2026.
 
 ---
@@ -14,6 +14,7 @@
 | **28 Nov** | Complete G5–G7, N1 upstream-novelty, and behavioural distinctness matrix across tasks. | **DONE** |
 | **29–30 Nov** | Full scale runs (`2026-11-30__00-24-41` archived; `2026-11-30__01-25-29` active submission batch): 12 candidates -> 5 distinct accepted `pallets/click` tasks with fairness audit & shape quotas. | **DONE** |
 | **30 Nov – 2 Dec** | Full validation evidence, clean-room WSL2 verification, `docs/TECHNICAL_EXPLANATION.md`, `docs/VALIDATION.md`. | **DONE** |
+| **1 Dec** | Batch 3 (`2026-12-01__10-07-37`) with `Precheck_interface`, scoped-context quota and inconclusive guard live: 9 candidates -> 5 accepted, 0 manual edits; promoted to `samples/`, Batch 2 archived under `evidence/runs/batch2/`. Clean-container re-check after the `tessera ui` merge. | **DONE** |
 | **3–4 Dec** | Walkthrough demo video (5-minute screencast) and organizer submission slide deck. | Pending (Human) |
 | **5 Dec** | Tag commit `submission` and upload via hackathon portal. | Pending (Human) |
 | **6 Dec** | Buffer / contingency day. | Buffer |
@@ -46,13 +47,14 @@
 - [x] G7 Independent solver + G7 Fairness Audit + post-Batch-2 `inconclusive` guard
 - [x] Upstream-novelty gate (`N1`): run tests against Click default branch without patch
 - [x] Behavioural distinctness matrix: verified 5×5 cross-test non-overlap (`diagonal = True`)
-- [x] Generated 12 candidates yielding 5 fully validated accepted tasks (`2026-11-30__01-25-29`)
+- [x] Generated 12 candidates yielding 5 fully validated accepted tasks (`2026-11-30__01-25-29`, archived)
+- [x] Batch 3: 9 candidates yielding 5 accepted tasks with zero manual edits (`2026-12-01__10-07-37`, submitted): `35/36` mutants, 5/5 `G7` solved, 0 scoped-context tasks
 
 ### Milestone 4 — Packaging, Evidence & Clean-Room Verify
 - [x] Generate Harbor 0.25.x packages with `fail_to_pass.json` and `pass_to_pass.json`
 - [x] Official container verification: `nop` 0.0, `oracle` 1.0 on all 5 packages (`tessera verify samples/`)
 - [x] Gather curated evidence (`244` files including `evidence/runs/`, `harbor/`, `rejected/`, `demo_cache_task001/`)
-- [x] Clean-clone WSL2 Ubuntu verification & unit tests (`71 passed`)
+- [x] Clean-clone WSL2 Ubuntu verification & unit tests (`71 passed` on 30 Nov; re-run 1 Dec after the `tessera ui` merge in bare `python:3.12-slim`: `132 passed`, `nop=0.0` / `oracle=1.0` on all 5 samples, `evidence/clean_container/verify_2026-12-01.log`)
 
 ### Milestone 5 — Documentation, Video, Deck & Submission
 - [x] Technical explanation (`docs/TECHNICAL_EXPLANATION.md`) and validation report (`docs/VALIDATION.md`)

@@ -1,6 +1,6 @@
 {
   "task_id": "task_005_shell_completion_context_or_c",
-  "title": "Context-aware completion response",
+  "title": "Prioritize unused commands in chain completion",
   "module": "src/click/shell_completion.py",
   "behaviour_axis": "context_or_command_chaining",
   "reason": "Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules",
@@ -9,7 +9,7 @@
   "gates": {
     "Precheck_patch": {
       "passed": true,
-      "added_executable_lines": 36,
+      "added_executable_lines": 45,
       "src_prefix": "src/"
     },
     "Precheck_shape": {
@@ -21,97 +21,19 @@
       "actual_partner": null,
       "actual_axis": "context_or_command_chaining",
       "modified_symbols": [
-        "shell_complete",
+        "CompletionItem",
         "ShellComplete",
-        "complete_context",
         "_resolve_context"
       ],
       "added_kwargs": [
-        "commands"
+        "used_commands"
       ],
       "task_shape": "single_kwarg_validation",
       "changes_multi_feature_or_module": false,
+      "scoped_context_pattern": false,
       "violations": [
         "task matches disallowed 'single_kwarg_validation' shape",
         "task must change behaviour across >=2 existing features or src/ modules"
-      ]
-    },
-    "Precheck_hygiene": {
-      "passed": true,
-      "violations": []
-    },
-    "G1": {
-      "passed": true,
-      "evidence": "Patch applied cleanly; syntax ok"
-    },
-    "Precheck_base_ratio": {
-      "total": 15,
-      "n_passed": 0,
-      "n_failed": 15,
-      "fail_ratio": 1.0,
-      "passed_ids": [],
-      "failed_ids": [
-        "../tests_m0/test_complete_context.py::test_registered_shell_returns_compact_empty_response",
-        "../tests_m0/test_complete_context.py::test_nested_alias_and_normalized_command_names",
-        "../tests_m0/test_complete_context.py::test_chain_includes_resolved_siblings_in_order",
-        "../tests_m0/test_complete_context.py::test_empty_and_unresolved_nested_and_chain_commands",
-        "../tests_m0/test_complete_context.py::test_selected_shell_parses_arguments_before_get_completions[bash-prog nested 'two words' par-3]",
-        "../tests_m0/test_complete_context.py::test_selected_shell_parses_arguments_before_get_completions[zsh-prog nested 'two words' par-3]",
-        "../tests_m0/test_complete_context.py::test_selected_shell_parses_arguments_before_get_completions[powershell-prog nested 'two words' par-3]",
-        "../tests_m0/test_complete_context.py::test_selected_shell_parses_arguments_before_get_completions[fish-prog nested 'two words' par-par]",
-        "../tests_m0/test_complete_context.py::test_items_preserve_order_duplicates_metadata_and_ascii_encoding",
-        "../tests_m0/test_complete_context.py::test_default_completion_behavior_is_used",
-        "../tests_m0/test_complete_context.py::test_filesystem_display_uses_format_filename_without_shortening",
-        "../tests_m0/test_complete_context.py::test_filename_formatter_receives_only_paths_and_no_shortening",
-        "../tests_m0/test_complete_context.py::test_existing_instructions_and_unsupported_instructions",
-        "../tests_m0/test_complete_context.py::test_existing_zsh_format_is_not_used_for_json",
-        "../tests_m0/test_complete_context.py::test_completion_exceptions_propagate_without_json"
-      ],
-      "failure_types": [
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion",
-        "assertion"
-      ],
-      "duration_s": 2.26
-    },
-    "G5": {
-      "passed": false,
-      "evidence": {
-        "total_acs": 7,
-        "covered_acs": [
-          "AC1",
-          "AC2",
-          "AC3",
-          "AC4",
-          "AC5",
-          "AC6",
-          "AC7"
-        ],
-        "test_count": 12,
-        "orphan_tests": [
-          "test_selected_shell_parses_arguments_before_get_completions"
-        ],
-        "missing_symbols": [
-          "Asserted error match 'argument parsing failed' missing from instruction.md",
-          "Asserted error match 'completion failed' missing from instruction.md"
-        ]
-      },
-      "uncovered_criteria": [],
-      "orphan_tests": [
-        "test_selected_shell_parses_arguments_before_get_completions"
-      ],
-      "undeclared_symbols": [
-        "Asserted error match 'argument parsing failed' missing from instruction.md",
-        "Asserted error match 'completion failed' missing from instruction.md"
       ]
     }
   }

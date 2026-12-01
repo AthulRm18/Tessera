@@ -4,7 +4,7 @@
   "gates": {
     "Precheck_patch": {
       "passed": true,
-      "added_executable_lines": 13,
+      "added_executable_lines": 11,
       "src_prefix": "src/"
     },
     "Precheck_shape": {
@@ -23,40 +23,44 @@
       "added_kwargs": [],
       "task_shape": "multi_feature_or_module",
       "changes_multi_feature_or_module": true,
+      "scoped_context_pattern": false,
       "violations": []
     },
     "Precheck_hygiene": {
       "passed": true,
       "violations": []
     },
+    "Precheck_interface": {
+      "passed": true,
+      "violations": [],
+      "warnings": []
+    },
     "G1": {
       "passed": true,
       "evidence": "Patch applied cleanly; syntax ok"
     },
     "Precheck_base_ratio": {
-      "total": 16,
-      "n_passed": 8,
-      "n_failed": 8,
-      "fail_ratio": 0.5,
-      "passed_ids": [
-        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[None]",
-        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[False]",
-        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[0]",
-        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[]",
-        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[value4]",
-        "../tests_m0/test_completion_providers_help.py::test_missing_and_falsey_metadata_leave_help_unchanged[value5]",
-        "../tests_m0/test_completion_providers_help.py::test_formatter_can_disable_opt_in_before_decision",
-        "../tests_m0/test_completion_providers_help.py::test_formatting_exceptions_propagate"
-      ],
+      "total": 15,
+      "n_passed": 0,
+      "n_failed": 15,
+      "fail_ratio": 1.0,
+      "passed_ids": [],
       "failed_ids": [
-        "../tests_m0/test_completion_providers_help.py::test_opt_in_appends_exact_empty_section",
-        "../tests_m0/test_completion_providers_help.py::test_live_registry_is_sorted_literal_and_not_modified",
-        "../tests_m0/test_completion_providers_help.py::test_child_and_automatic_help_share_parent_metadata",
-        "../tests_m0/test_completion_providers_help.py::test_automatic_root_help_uses_metadata_from_context_creation",
-        "../tests_m0/test_completion_providers_help.py::test_opt_in_and_registry_are_evaluated_after_custom_formatting",
-        "../tests_m0/test_completion_providers_help.py::test_empty_formatted_help_has_no_leading_separator",
-        "../tests_m0/test_completion_providers_help.py::test_get_help_override_requires_delegation",
-        "../tests_m0/test_completion_providers_help.py::test_completion_import_remains_lazy"
+        "../tests_m0/test_help_shell_completions.py::test_root_help_appends_after_existing_content[Command]",
+        "../tests_m0/test_help_shell_completions.py::test_root_help_appends_after_existing_content[Group]",
+        "../tests_m0/test_help_shell_completions.py::test_queries_every_shell_in_fixed_order[available0-expected0]",
+        "../tests_m0/test_help_shell_completions.py::test_queries_every_shell_in_fixed_order[available1-expected1]",
+        "../tests_m0/test_help_shell_completions.py::test_queries_every_shell_in_fixed_order[available2-expected2]",
+        "../tests_m0/test_help_shell_completions.py::test_queries_every_shell_in_fixed_order[available3-expected3]",
+        "../tests_m0/test_help_shell_completions.py::test_queries_every_shell_in_fixed_order[available4-expected4]",
+        "../tests_m0/test_help_shell_completions.py::test_queries_every_shell_in_fixed_order[available5-expected5]",
+        "../tests_m0/test_help_shell_completions.py::test_no_supported_shell_leaves_existing_help_unchanged",
+        "../tests_m0/test_help_shell_completions.py::test_parent_context_controls_help[Command]",
+        "../tests_m0/test_help_shell_completions.py::test_parent_context_controls_help[Group]",
+        "../tests_m0/test_help_shell_completions.py::test_registry_changes_are_visible_on_next_render",
+        "../tests_m0/test_help_shell_completions.py::test_direct_get_help_and_cli_help_agree",
+        "../tests_m0/test_help_shell_completions.py::test_formatter_indentation_and_subclass_hooks",
+        "../tests_m0/test_help_shell_completions.py::test_signatures_and_lazy_startup_import"
       ],
       "failure_types": [
         "assertion",
@@ -68,15 +72,46 @@
         "assertion",
         "assertion",
         "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
+        "assertion",
         "assertion"
       ],
-      "duration_s": 2.23
+      "duration_s": 0.13
+    },
+    "G5": {
+      "passed": false,
+      "evidence": {
+        "total_acs": 7,
+        "covered_acs": [
+          "AC1",
+          "AC3",
+          "AC4",
+          "AC5",
+          "AC6",
+          "AC7"
+        ],
+        "test_count": 8,
+        "orphan_tests": [
+          "test_queries_every_shell_in_fixed_order"
+        ],
+        "missing_symbols": []
+      },
+      "uncovered_criteria": [
+        "AC2"
+      ],
+      "orphan_tests": [
+        "test_queries_every_shell_in_fixed_order"
+      ],
+      "undeclared_symbols": []
     }
   },
   "repairs": 2,
   "accepted": false,
-  "reject_reason": "Insufficient base failure coverage: ratio=0.50 (min 0.80), failed=8 (min 5)",
-  "first_failing_gate": "Precheck_base_ratio",
+  "reject_reason": "G5 failed after 2 repairs: uncovered=['AC2']",
+  "first_failing_gate": "G5",
   "difficulty_label": "",
   "actual_module": "src/click/core.py",
   "actual_axis": "help_formatting_behaviour",
@@ -87,10 +122,11 @@
   ],
   "task_shape": "multi_feature_or_module",
   "changes_multi_feature_or_module": true,
+  "scoped_context_pattern": false,
   "run": {
-    "run_id": "2026-11-30__01-25-29",
-    "task_tokens": 32339,
-    "task_estimated_cost_usd": 0.086023,
-    "wall_time_s": 86.58
+    "run_id": "2026-12-01__10-07-37",
+    "task_tokens": 33357,
+    "task_estimated_cost_usd": 0.089537,
+    "wall_time_s": 140.81
   }
 }

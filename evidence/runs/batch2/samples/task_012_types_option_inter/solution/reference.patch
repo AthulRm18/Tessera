@@ -1,0 +1,139 @@
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..5477578 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -5,10 +5,72 @@ from threading import local
+ 
+ if t.TYPE_CHECKING:
+     from .core import Context
++    from .types import Choice
+ 
++_ChoiceT = t.TypeVar("_ChoiceT")
+ _local = local()
+ 
+ 
++def _effective_choices(choice: t.Any) -> tuple[t.Any, ...]:
++    """Return the choices available to this instance in the current context."""
++    var = globals().get("_choice_availability_var")
++
++    if var is None:
++        return choice.choices
++
++    scopes = tuple(allowed for scoped, allowed in var.get() if scoped is choice)
++
++    if not scopes:
++        return choice.choices
++
++    return tuple(
++        original
++        for original in choice.choices
++        if all(original in allowed for allowed in scopes)
++    )
++
++
++def choice_availability(
++    choice: Choice[_ChoiceT], allowed: t.Iterable[_ChoiceT]
++) -> t.ContextManager[None]:
++    """Temporarily restrict a Choice instance in the current execution context.
++
++    Nested restrictions for the same instance intersect. Allowed values are
++    checked against the original choices when the scope is entered.
++    """
++    from contextlib import contextmanager
++
++    from .types import Choice
++
++    @contextmanager
++    def scope() -> t.Iterator[None]:
++        if not isinstance(choice, Choice):
++            raise TypeError("choice_availability: choice must be a Choice instance")
++
++        values = tuple(allowed)
++
++        for value in values:
++            if value not in choice.choices:
++                raise ValueError(
++                    "choice_availability: allowed value is not an original choice"
++                )
++
++        from contextvars import ContextVar
++
++        var = globals().setdefault(
++            "_choice_availability_var",
++            ContextVar("click_choice_availability", default=()),
++        )
++        token = var.set((*var.get(), (choice, values)))
++
++        try:
++            yield None
++        finally:
++            var.reset(token)
++
++    return scope()
++
++
+ @t.overload
+ def get_current_context(silent: t.Literal[False] = False) -> Context: ...
+ 
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..b3c02f0 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -395,12 +395,14 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         This is a simple wrapper around :meth:`normalize_choice`, use that
+         instead which is supported.
+         """
++        from .globals import _effective_choices
++
+         return {
+             choice: self.normalize_choice(
+                 choice=choice,
+                 ctx=ctx,
+             )
+-            for choice in self.choices
++            for choice in _effective_choices(self)
+         }
+ 
+     def normalize_choice(self, choice: object, ctx: Context | None) -> str:
+@@ -424,9 +426,12 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         return normed_value
+ 
+     def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        from .globals import _effective_choices
++
+         if param.param_type_name == "option" and not param.show_choices:  # type: ignore[attr-defined]
+             choice_metavars = [
+-                convert_type(type(choice)).name.upper() for choice in self.choices
++                convert_type(type(choice)).name.upper()
++                for choice in _effective_choices(self)
+             ]
+             choices_str = "|".join([*dict.fromkeys(choice_metavars)])
+         else:
+@@ -482,11 +487,13 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+         .. versionadded:: 8.2
+         """
++        from .globals import _effective_choices
++
+         choices_str = ", ".join(map(repr, self._normalized_mapping(ctx=ctx).values()))
+         return ngettext(
+             "{value!r} is not {choice}.",
+             "{value!r} is not one of {choices}.",
+-            len(self.choices),
++            len(_effective_choices(self)),
+         ).format(value=value, choice=choices_str, choices=choices_str)
+ 
+     def __repr__(self) -> str:
+@@ -505,7 +512,11 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         """
+         from click.shell_completion import CompletionItem
+ 
+-        str_choices = [self.normalize_choice(choice, ctx) for choice in self.choices]
++        from .globals import _effective_choices
++
++        str_choices = [
++            self.normalize_choice(choice, ctx) for choice in _effective_choices(self)
++        ]
+         if self.case_sensitive:
+             matched = (c for c in str_choices if c.startswith(incomplete))
+         else:

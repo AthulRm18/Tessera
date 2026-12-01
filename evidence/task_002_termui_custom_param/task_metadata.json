@@ -1,48 +1,47 @@
 {
   "task_id": "task_002_termui_custom_param",
-  "title": "Custom display formatting for prompt defaults",
+  "title": "Limit invalid custom-type prompt attempts",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
   "base_tag": "8.5.1",
   "module": "src/click/termui.py",
   "behaviour_axis": "custom_param_type",
   "interaction_partner": null,
-  "behaviour_signature": "Add an optional default_formatter keyword to prompt. When a default is displayed, call default_formatter with the resolved default value and",
+  "behaviour_signature": "Add an optional `max_invalid_attempts` keyword to `prompt`. When a custom parameter type or `value_proc` rejects input, count the failed con",
   "interface": [
-    "click.termui.prompt",
-    "click.prompt"
+    "prompt"
   ],
   "acceptance_criteria": [
     {
       "id": "AC1",
-      "text": "`prompt` accepts a keyword-only `default_formatter` argument. Omitting it preserves existing behavior."
+      "text": "`prompt` accepts the keyword-only `max_invalid_attempts` parameter. Its default, `None`, preserves existing unlimited conversion retries."
     },
     {
       "id": "AC2",
-      "text": "When `show_default` is `True` and `default` is not `None`, `prompt` calls the formatter once with the original default object before reading input. Its returned string replaces the normal default preview. An empty returned string displays an empty preview."
+      "text": "When conversion raises `UsageError`, display the usual conversion error and count one failure. This applies to custom parameter types, built-in types, and an explicit `value_proc`."
     },
     {
       "id": "AC3",
-      "text": "The formatter is not called when `show_default` is false, when `default` is `None`, or when `show_default` is a string. A string `show_default` retains its existing precedence and display behavior."
+      "text": "For a positive limit, raise `click.Abort` immediately after displaying the error for the failure that reaches the limit. Do not request another value."
     },
     {
       "id": "AC4",
-      "text": "Formatting does not replace or modify the default used by `prompt`. An empty response supplies the original default to the existing conversion path; the return value remains the conversion result. Non-empty input follows the existing conversion path."
+      "text": "Count failures cumulatively for one `prompt` call. A successful conversion followed by a confirmation mismatch does not reset the count, and the mismatch itself does not count as a conversion failure."
     },
     {
       "id": "AC5",
-      "text": "Exceptions raised by the formatter propagate unchanged, before input is read. They are not treated as input conversion errors."
+      "text": "Reject a non-positive limit with the specified `ValueError` before displaying or requesting any prompt input."
     },
     {
       "id": "AC6",
-      "text": "Retries and confirmation prompts retain their existing behavior and do not cause additional formatter calls."
+      "text": "Preserve existing handling of empty input, defaults, confirmation, hidden input, output streams, interrupts, and exceptions other than conversion `UsageError`. A rejected default counts as a conversion failure."
     },
     {
       "id": "AC7",
-      "text": "Cover the behavior with tests, including a decorated command using a custom parameter type, a non-string default, an empty formatted string, suppressed previews, formatter exceptions, and conversion of an empty response."
+      "text": "The limit works when `prompt` is called directly and when it is called from a decorated command callback. An uncaught `Abort` in a command follows Click’s existing command-level abort handling."
     },
     {
       "id": "AC8",
-      "text": "Document the new parameter and its display-only behavior."
+      "text": "Add tests covering unlimited retries, the failure boundary, successful conversion before the boundary, cumulative failures across confirmation mismatches, invalid limits, custom types, `value_proc`, hidden input, and a decorated command callback."
     }
   ],
   "test_map": {},
@@ -52,6 +51,7 @@
   ],
   "task_shape": "single_kwarg_validation",
   "changes_multi_feature_or_module": false,
+  "scoped_context_pattern": false,
   "difficulty_label": "",
-  "created_at": "2026-11-30T01:37:42.469261"
+  "created_at": "2026-12-01T10:14:14.551062"
 }

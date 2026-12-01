@@ -1,0 +1,12 @@
+[
+  "tests/feature/test_exclusive_options.py::test_factory_returns_decorator_and_preserves_identity",
+  "tests/feature/test_exclusive_options.py::test_decorator_identity_order_and_overlapping_groups",
+  "tests/feature/test_exclusive_options.py::test_conflict_reports_all_selected_in_group_order_after_parsing",
+  "tests/feature/test_exclusive_options.py::test_sources_not_values_aliases_and_repeated_options",
+  "tests/feature/test_exclusive_options.py::test_non_commandline_sources_do_not_conflict",
+  "tests/feature/test_exclusive_options.py::test_parent_and_child_groups_are_independent",
+  "tests/feature/test_exclusive_options.py::test_invalid_declarations_and_type_error_precedence",
+  "tests/feature/test_exclusive_options.py::test_unresolved_names_validation_and_late_options",
+  "tests/feature/test_exclusive_options.py::test_parsing_errors_eager_exits_and_usage_error_modes",
+  "tests/feature/test_exclusive_options.py::test_group_decorator_on_existing_group_and_child_without_group"
+]

@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 from pathlib import Path
 from typing import Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from factory.config import FactoryConfig, load_config
 
@@ -42,6 +44,22 @@ def _image_build_hint(cfg: FactoryConfig) -> str:
     dockerfiles = sorted(Path(cfg.output.samples_dir).glob("*/environment/Dockerfile"))
     context = dockerfiles[0].parent.as_posix() if dockerfiles else f"{cfg.output.samples_dir}/<task>/environment"
     return f"Start Docker, then run: docker build -t {cfg.repo.docker_image} {context}"
+
+
+def _live_llm_env(cfg: FactoryConfig) -> tuple[bool, str]:
+    """Whether env vars allow live generation: real provider, distinct models, an API key. Never prints key values."""
+    provider = os.environ.get(cfg.llm.provider_env, "")
+    llm_model = os.environ.get(cfg.llm.model_env, "")
+    solver_model = os.environ.get(cfg.gates.solver_model_env, "")
+    key_candidates = [cfg.llm.key_env, "OPENAI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "LLM_API_KEY"]
+    found_key = next((k for k in key_candidates if os.environ.get(k)), "")
+    ok = bool(provider and provider.lower() != "mock" and llm_model and solver_model and found_key and llm_model != solver_model)
+    detail = (
+        f"provider={provider or '?'}, LLM_MODEL={llm_model or '?'}, "
+        f"LLM_SOLVER_MODEL={solver_model or '?'}, "
+        + (f"{found_key}=set" if found_key else "not set (optional for verify/--replay; needed only for live generation)")
+    )
+    return ok, detail
 
 
 def _resolve_config_path(config: str) -> str:
@@ -171,7 +189,7 @@ def doctor(
 
     # 3. Docker running + target image present
     try:
-        dp = _run_container_cmd("docker ps --format '{{.ID}}' >/dev/null && docker image inspect " + cfg.repo.docker_image + " >/dev/null 2>&1", timeout_s=60.0)
+        dp = _run_container_cmd("docker ps --format '{{.ID}}' >/dev/null && docker image inspect " + shlex.quote(cfg.repo.docker_image) + " >/dev/null 2>&1", timeout_s=60.0)
         docker_daemon = _run_container_cmd("docker info >/dev/null 2>&1", timeout_s=60.0).returncode == 0
         image_ok = dp.returncode == 0 if cfg.repo.docker_image else docker_daemon
         docker_detail = (
@@ -211,17 +229,7 @@ def doctor(
     ))
 
     # 5. Env vars (never print key values or key properties!)
-    provider = os.environ.get(cfg.llm.provider_env, "")
-    llm_model = os.environ.get(cfg.llm.model_env, "")
-    solver_model = os.environ.get(cfg.gates.solver_model_env, "")
-    key_candidates = [cfg.llm.key_env, "OPENAI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "LLM_API_KEY"]
-    found_key = next((k for k in key_candidates if os.environ.get(k)), "")
-    env_ok = bool(provider and llm_model and solver_model and found_key and llm_model != solver_model)
-    env_detail = (
-        f"provider={provider or '?'}, LLM_MODEL={llm_model or '?'}, "
-        f"LLM_SOLVER_MODEL={solver_model or '?'}, "
-        + (f"{found_key}=set" if found_key else "not set (optional for verify/--replay; needed only for live generation)")
-    )
+    env_ok, env_detail = _live_llm_env(cfg)
 
     # 6. Disk space >= 2.0 GB
     usage = shutil.disk_usage(Path.cwd())
@@ -521,6 +529,15 @@ def run(
             "machine. Set repo.docker_image (see `tessera doctor`) or pass --unsafe-native to accept that.[/red]"
         )
         raise typer.Exit(1)
+    if not replay:
+        env_ok, env_detail = _live_llm_env(cfg)
+        if not env_ok:
+            console.print(
+                f"[red]Live generation needs a real LLM provider, two distinct models and an API key ({env_detail}). "
+                "Copy .env.example to .env and fill it in (check with `tessera doctor --live`), "
+                "or use `tessera run -n 1 --replay` to replay cached responses at $0.[/red]"
+            )
+            raise typer.Exit(1)
     if cache_dir:
         cfg.output.cache_dir = cache_dir
     elif replay:
@@ -726,7 +743,7 @@ def run(
                         console.print("  [yellow]No more valid grid cells matching module/axis constraints.[/yellow]")
                         break
 
-                    console.print(f"\n[bold cyan]── Candidate {cand_num}/{max_candidates}: {plan.plan_id} — {plan.title} ──[/bold cyan]")
+                    console.print(f"\n[bold cyan]── Candidate {cand_num}/{max_candidates}: {plan.plan_id} — {escape(plan.title)} ──[/bold cyan]")
                     try:
                         accepted, pkg_path, rep = generate_and_validate_task(
                             plan=plan,
@@ -828,7 +845,7 @@ def run(
                         console.print(f"  [red]✗ Task error ({exc}); see {log_path} for full traceback.[/red]")
                         log_f.write(f"\n[TRACEBACK {plan.plan_id}]\n{traceback.format_exc()}\n")
             except BudgetExceededError as e:
-                console.print(f"\n[red bold]⚠ Budget Limit Reached:[/red bold] {e} (hint: raise budget in config.yaml)")
+                console.print(f"\n[red bold]⚠ Budget Limit Reached:[/red bold] {escape(str(e))} (hint: raise budget in config.yaml)")
 
             distinctness = _check_distinctness_matrix(accepted_artifacts, cfg)
             update_manifest(target_packages_dir)
@@ -918,7 +935,7 @@ def run(
                 log_f.write("\nRejection reasons:\n")
                 console.print("  Rejection reasons:")
                 for rtid, rmsg in rejected_reasons.items():
-                    console.print(f"    - [yellow]{rtid}[/yellow]: {rmsg}")
+                    console.print(f"    - [yellow]{rtid}[/yellow]: {escape(str(rmsg))}")
                     log_f.write(f"  - {rtid}: {rmsg}\n")
 
             # Write detailed mutant operators & gate log to run.log
@@ -1079,9 +1096,6 @@ def report(
             g7 = (d.get("gates") or {}).get("G7_solver") or {}
             mut_s = f"{g6.get('killed', 0)}/{g6.get('mutants', 0)} ({float(g6.get('kill_rate', 0.0)):.0%})"
             solv_s = d.get("difficulty_label") or ("1.0 (solved)" if g7.get("solved") else str(g7.get("notes", "-")))
-            if tid == "task_012_types_option_inter" and (vp.parent / "POST_AUDIT_NOTE.md").exists():
-                mut_s = "6/8 (75% post-audit; 8/8 pre-edit)"
-                solv_s = "solver inconclusive (patch apply error)"
             t_tbl.add_row(tid, str(d.get("task_shape", "-")), mut_s, f"{nop_r} / {ora_r}", solv_s)
         console.print(t_tbl)
 

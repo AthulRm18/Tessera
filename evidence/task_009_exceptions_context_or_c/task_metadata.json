@@ -1,0 +1,57 @@
+{
+  "task_id": "task_009_exceptions_context_or_c",
+  "title": "Identify chained commands in type validation errors",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "base_tag": "8.5.1",
+  "module": "src/click/exceptions.py",
+  "behaviour_axis": "context_or_command_chaining",
+  "interaction_partner": "src/click/types.py",
+  "behaviour_signature": "When ParamType.fail reports a conversion error for a parameter belonging to a command in a chain, mark the resulting BadParameter as a type-",
+  "interface": [
+    "BadParameter",
+    "BadParameter.__init__",
+    "BadParameter.format_message",
+    "ParamType.fail"
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "text": "Every `BadParameter` raised by `ParamType.fail` is classified as a type-validation error, including when `param` or `ctx` is `None`. The classification remains effective if Click attaches a parameter or context later."
+    },
+    {
+      "id": "AC2",
+      "text": "When a classified error has a context whose direct parent context belongs to a group with `chain=True`, `BadParameter.format_message()` prefixes the existing formatted message with the failing context’s full `command_path` followed by `: `."
+    },
+    {
+      "id": "AC3",
+      "text": "Errors from different subcommands in the same chain identify their respective failing commands. A chain nested beneath other commands uses the full context command path, including those ancestors."
+    },
+    {
+      "id": "AC4",
+      "text": "A classified error without a context, an error for the chain group’s own parameter, and an error whose direct parent is not a chain group retain their existing formatting."
+    },
+    {
+      "id": "AC5",
+      "text": "A `BadParameter` constructed and raised directly by application code retains its existing formatting, even if it has a chained-subcommand context or is raised during type conversion. Calling `ParamType.fail` is classified according to AC1, including when application code calls it."
+    },
+    {
+      "id": "AC6",
+      "text": "Existing hint selection, hint quoting and joining, validation messages, localization, exception status, and usage/help output remain unchanged apart from the specified prefix. Repeated calls to `format_message()` do not accumulate prefixes."
+    },
+    {
+      "id": "AC7",
+      "text": "Tests cover built-in and custom type failures, different commands in one chain, a nested chain path, missing context, later context attachment, non-chain commands, and directly raised `BadParameter` exceptions."
+    }
+  ],
+  "test_map": {},
+  "generator": {},
+  "actual_files_changed": [
+    "src/click/exceptions.py",
+    "src/click/types.py"
+  ],
+  "task_shape": "multi_feature_or_module",
+  "changes_multi_feature_or_module": true,
+  "scoped_context_pattern": false,
+  "difficulty_label": "",
+  "created_at": "2026-12-01T10:50:28.026848"
+}

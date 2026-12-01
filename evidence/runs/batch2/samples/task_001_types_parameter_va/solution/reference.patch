@@ -1,0 +1,98 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..1cd6edb 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -352,6 +352,8 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+     :param case_sensitive: Set to false to make choices case
+         insensitive. Defaults to true.
++    :param aliases: Map alternate input tokens to canonical choices.
++        Aliases are not displayed in help or completion.
+ 
+     .. versionchanged:: 8.4.0
+         Now generic in the choice value type. Parameterize with the type of
+@@ -373,10 +375,29 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     case_sensitive: bool
+ 
+     def __init__(
+-        self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True
++        self,
++        choices: cabc.Iterable[_ValueT_co],
++        case_sensitive: bool = True,
++        *,
++        aliases: cabc.Mapping[str, _ValueT_co] | None = None,
+     ) -> None:
+         self.choices = tuple(choices)
+         self.case_sensitive = case_sensitive
++        resolved_aliases: list[tuple[str, _ValueT_co]] = []
++
++        if aliases is not None:
++            for token, target in aliases.items():
++                if not isinstance(token, str):
++                    raise TypeError("Alias keys must be strings.")
++
++                for choice in self.choices:
++                    if choice == target:
++                        resolved_aliases.append((token, choice))
++                        break
++                else:
++                    raise ValueError("Alias target is not in choices.")
++
++        self._aliases = tuple(resolved_aliases)
+ 
+     def to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]:
+         return {
+@@ -405,8 +426,8 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+     def normalize_choice(self, choice: object, ctx: Context | None) -> str:
+         """
+-        Normalize a choice value, used to map a passed string to a choice.
+-        Each choice must have a unique normalized value.
++        Normalize a choice value or alias, used to map a passed string to a
++        choice. Matching tokens associated with unequal choices are ambiguous.
+ 
+         By default uses :meth:`Context.token_normalize_func` and if not case
+         sensitive, convert it to a casefolded value.
+@@ -460,20 +481,29 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         matched "original" choice.
+         """
+         normed_value = self.normalize_choice(choice=value, ctx=ctx)
+-        normalized_mapping = self._normalized_mapping(ctx=ctx)
++        tokens: list[tuple[object, _ValueT_co]] = [
++            (choice, choice) for choice in self.choices
++        ]
++        tokens.extend(self._aliases)
++        matches: list[_ValueT_co] = []
+ 
+-        try:
+-            return next(
+-                original
+-                for original, normalized in normalized_mapping.items()
+-                if normalized == normed_value
+-            )
+-        except StopIteration:
+-            self.fail(
+-                self.get_invalid_choice_message(value=value, ctx=ctx),
+-                param=param,
+-                ctx=ctx,
+-            )
++        for token, choice in tokens:
++            if self.normalize_choice(choice=token, ctx=ctx) != normed_value:
++                continue
++
++            if any(not (choice == previous) for previous in matches):
++                self.fail(f"{value!r} is ambiguous.", param=param, ctx=ctx)
++
++            matches.append(choice)
++
++        if matches:
++            return matches[0]
++
++        self.fail(
++            self.get_invalid_choice_message(value=value, ctx=ctx),
++            param=param,
++            ctx=ctx,
++        )
+ 
+     def get_invalid_choice_message(self, value: t.Any, ctx: Context | None) -> str:
+         """Get the error message when the given choice is invalid.

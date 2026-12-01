@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 
 from factory.config import FactoryConfig
 from factory.gates import GateContext, run_g1, run_g2, run_g3, run_g4
@@ -207,7 +208,7 @@ def verify_package_container(
     if not ok:
         res.errors = errors
         for err in errors:
-            console.print(f"  [red]✗ {err}[/red]")
+            console.print(f"  [red]✗ {escape(str(err))}[/red]")
         return res
     console.print("  [green]✓ Structure check: Harbor format valid[/green]")
 
@@ -294,7 +295,7 @@ def verify_package_native(
     if not ok:
         res.errors = errors
         for err in errors:
-            console.print(f"  [red]✗ {err}[/red]")
+            console.print(f"  [red]✗ {escape(str(err))}[/red]")
         return res
     console.print("  [green]✓ Structure check: Harbor format valid[/green]")
 

@@ -1,0 +1,560 @@
+
+tessera run — run_id: 2026-12-01__10-07-37 (target accepted: 5, max candidates: 
+12)
+  repo: ./target_repo (base_ref: cf19179e8e2f) | log: 
+jobs/batch3/runs/2026-12-01__10-07-37/run.log
+  budget: max 1,000,000 tok | max est. $3.00 run / $0.45 task
+
+1. Verifying baseline tests & pass_to_pass nodes...
+  ✓ Baseline passed: 2434 tests (4.9s)
+  ✓ Derived 2434 pass_to_pass node IDs
+
+2. Mapping repository symbols...
+  ✓ Mapped 179 files
+
+3. Planning & validating candidates (target 5, max 12)...
+  Planning task_001_types_parameter_va: src/click/types.py × 
+parameter_validation_rules (partner: none)
+
+── Candidate 1/12: task_001_types_parameter_va — Aliases for choice values ──
+
+Generating Task: task_001_types_parameter_va (Aliases for choice values)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/11 pass) | 0.10s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 11 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/11 pass) | 0.10s
+  ✓ patched (expect PASS): 11 passed, 0 failed, 0 errors, 0 skipped | 0.06s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.50s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 11 passed, 0 failed
+  run 2/3: 11 passed, 0 failed
+  run 3/3: 11 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 11/11 (100%, ops: eq_to_neq, is_not_none_flip, raise_remove, 
+return_val_none)
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_001_types_parameter_va 
+(evidence: jobs/batch3/evidence/task_001_types_parameter_va)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_001_types_parameter_va ACCEPTED (shape=single_feature, files=1, 
+est. $0.0727, 84.8s)
+  Planning task_002_termui_custom_param: src/click/termui.py × custom_param_type
+(partner: src/click/decorators.py)
+
+── Candidate 2/12: task_002_termui_custom_param — Limit invalid custom-type 
+prompt attempts ──
+
+Generating Task: task_002_termui_custom_param (Limit invalid custom-type prompt 
+attempts)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/22 pass) | 0.18s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=["Asserted error match 'processor 
+broke' missing from instruction.md"]
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/22 pass) | 0.20s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 16 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/22 pass) | 0.18s
+  ✓ patched (expect PASS): 22 passed, 0 failed, 0 errors, 0 skipped | 0.09s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.64s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 22 passed, 0 failed
+  run 2/3: 22 passed, 0 failed
+  run 3/3: 22 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 4/4 (100%, ops: is_not_none_flip, raise_remove)
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_002_termui_custom_param 
+(evidence: jobs/batch3/evidence/task_002_termui_custom_param)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_002_termui_custom_param ACCEPTED (shape=single_kwarg_validation, 
+files=1, est. $0.1163, 114.9s)
+  Planning task_003_decorators_option_inter: src/click/decorators.py × 
+option_interaction_or_precedence (partner: src/click/core.py)
+
+── Candidate 3/12: task_003_decorators_option_inter — Mutually exclusive 
+command-line options ──
+
+Generating Task: task_003_decorators_option_inter (Mutually exclusive 
+command-line options)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/9 pass) | 0.11s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 9 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/9 pass) | 0.11s
+  ✓ patched (expect PASS): 9 passed, 0 failed, 0 errors, 0 skipped | 0.06s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.64s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 9 passed, 0 failed
+  run 2/3: 9 passed, 0 failed
+  run 3/3: 9 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 11/12 (92%, ops: eq_to_neq, is_none_flip, neq_to_eq, 
+raise_remove, return_val_none)
+  Survivors: ['M12_return_val_none (src/click/decorators.py: return decorator ->
+return None)']
+  Executing repair #1 after G6 (Mutation Survivors) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/10 pass) | 0.13s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 10 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/10 pass) | 0.11s
+  ✓ patched (expect PASS): 10 passed, 0 failed, 0 errors, 0 skipped | 0.08s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.57s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 10 passed, 0 failed
+  run 2/3: 10 passed, 0 failed
+  run 3/3: 10 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 11/12 (92%, ops: eq_to_neq, is_none_flip, neq_to_eq, 
+raise_remove, return_val_none)
+  Survivors: ['M12_return_val_none (src/click/decorators.py: return decorator ->
+return None)']
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_003_decorators_option_inter 
+(evidence: jobs/batch3/evidence/task_003_decorators_option_inter)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 1 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_003_decorators_option_inter ACCEPTED 
+(shape=multi_feature_or_module, files=3, est. $0.1083, 159.8s)
+  Planning task_004_core_help_formatt: src/click/core.py × 
+help_formatting_behaviour (partner: src/click/shell_completion.py)
+
+── Candidate 4/12: task_004_core_help_formatt — Show available completion shells
+in command help ──
+
+Generating Task: task_004_core_help_formatt (Show available completion shells in
+command help)
+  Executing repair #1 after Precheck_shape failure...
+  Edit synthesis note: FIND block not matched verbatim in src/click/core.py: '  
+self.format_usage(ctx, formatter)\n        self.format_help_text(ctx, 
+formatter)\n        self.format_options(ctx, formatter)\n        
+self.format_epilog(c'
+  Executing repair #2 after Precheck_shape failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/15 pass) | 0.13s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=['AC2'], missing_symbols=[]
+  ✗ Task task_004_core_help_formatt REJECTED at G5: G5 failed after 2 repairs: 
+uncovered=['AC2']
+  Planning task_005_shell_completion_context_or_c: src/click/shell_completion.py
+× context_or_command_chaining (partner: src/click/utils.py)
+
+── Candidate 5/12: task_005_shell_completion_context_or_c — Prioritize unused 
+commands in chain completion ──
+
+Generating Task: task_005_shell_completion_context_or_c (Prioritize unused 
+commands in chain completion)
+  Executing repair #1 after Precheck_shape failure...
+  Edit synthesis note: FIND block not matched verbatim in src/click/utils.py: 
+'def make_str(value: str | bytes) -> str:'
+  Executing repair #2 after Precheck_shape failure...
+  Edit synthesis note: FIND block not matched verbatim in src/click/utils.py: 
+'def make_str(value: str | bytes) -> str:'
+  ✗ Task task_005_shell_completion_context_or_c REJECTED at Precheck_shape: Task
+shape constraint failed: task matches disallowed 'single_kwarg_validation' 
+shape; task must change behaviour across >=2 existing features or src/ modules
+  Planning task_006_utils_threshold_or: src/click/utils.py × threshold_or_limit 
+(partner: src/click/exceptions.py)
+
+── Candidate 6/12: task_006_utils_threshold_or — Bounded binary file reads ──
+
+Generating Task: task_006_utils_threshold_or (Bounded binary file reads)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/50 pass) | 0.46s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=["Asserted error match 'Read limit 
+of 0 bytes exceeded' missing from instruction.md"]
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/50 pass) | 0.33s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 22 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/50 pass) | 0.30s
+  ✓ patched (expect PASS): 50 passed, 0 failed, 0 errors, 0 skipped | 0.11s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.67s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 50 passed, 0 failed
+  run 2/3: 50 passed, 0 failed
+  run 3/3: 50 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 12/12 (100%, ops: eq_to_neq, gt_to_le, is_not_none_flip, 
+raise_remove, return_val_none)
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_006_utils_threshold_or 
+(evidence: jobs/batch3/evidence/task_006_utils_threshold_or)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=None (expected 0.0)
+  ✗ Task task_006_utils_threshold_or REJECTED at Harbor_official: Official 
+Harbor check failed: Harbor nop reward=None, expected 0.0
+  Planning task_007_globals_idempotency: src/click/globals.py × idempotency 
+(partner: src/click/formatting.py)
+
+── Candidate 7/12: task_007_globals_idempotency — Context-scoped idempotent help
+text ──
+
+Generating Task: task_007_globals_idempotency (Context-scoped idempotent help 
+text)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/9 pass) | 0.15s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=["Asserted error match 'write 
+failed' missing from instruction.md"]
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/9 pass) | 0.10s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 9 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/9 pass) | 0.10s
+  ✓ patched (expect PASS): 9 passed, 0 failed, 0 errors, 0 skipped | 0.06s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.80s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 9 passed, 0 failed
+  run 2/3: 9 passed, 0 failed
+  run 3/3: 9 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 3/3 (100%, ops: is_none_flip, is_not_none_flip, 
+return_val_none)
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_007_globals_idempotency 
+(evidence: jobs/batch3/evidence/task_007_globals_idempotency)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 1 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_007_globals_idempotency ACCEPTED (shape=multi_feature_or_module, 
+files=2, est. $0.0768, 134.5s)
+  Planning task_008_termui_context_or_c: src/click/termui.py × 
+context_or_command_chaining (partner: src/click/core.py)
+
+── Candidate 8/12: task_008_termui_context_or_c — Share Confirmed Answers Across
+a Command Chain ──
+
+Generating Task: task_008_termui_context_or_c (Share Confirmed Answers Across a 
+Command Chain)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (1/14 pass) | 0.11s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=['click.core.Context.__init__ 
+(unused in patch and tests)']
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (1/17 pass) | 0.15s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 12 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (1/17 pass) | 0.14s
+  ✓ patched (expect PASS): 17 passed, 0 failed, 0 errors, 0 skipped | 0.08s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 4.72s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 17 passed, 0 failed
+  run 2/3: 17 passed, 0 failed
+  run 3/3: 17 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 7/7 (100%, ops: is_not_none_flip, raise_remove, 
+return_val_none)
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_008_termui_context_or_c 
+(evidence: jobs/batch3/evidence/task_008_termui_context_or_c)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: edit synthesis failed (FIND block not matched verbatim in 
+src/click/termui.py: '    prompt = _build_pro)
+  G7 attempt 2: edit synthesis failed (FIND block not matched verbatim in 
+src/click/termui.py: '    while True:\n      )
+  G7 inconclusive (empty solver patch; patch application/synthesis error: FIND 
+block not matched verbatim in src/click/termui.py: '    while True:\n        # 
+Write the prompt separately so that ; empty failure_output; empty attempts_log);
+skipping fairness audit and retrying solver once...
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: edit synthesis failed (FIND block not matched verbatim in 
+src/click/termui.py: '    prompt = _build_pro)
+  G7 attempt 2: edit synthesis failed (FIND block not matched verbatim in 
+src/click/termui.py: '    while True:\n      )
+  ✗ Task task_008_termui_context_or_c REJECTED at G7_solver: G7 solver 
+inconclusive after retry (empty solver patch; patch application/synthesis error:
+FIND block not matched verbatim in src/click/termui.py: '    while True:\n      
+# Write the prompt separately so that ; empty failure_output; empty 
+attempts_log)
+  Planning task_009_exceptions_context_or_c: src/click/exceptions.py × 
+context_or_command_chaining (partner: src/click/types.py)
+
+── Candidate 9/12: task_009_exceptions_context_or_c — Identify chained commands 
+in type validation errors ──
+
+Generating Task: task_009_exceptions_context_or_c (Identify chained commands in 
+type validation errors)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/12 pass) | 0.13s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=['BadParameter.__init__ (unused in 
+patch and tests)']
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 0.20s
+
+G5 traceability & interface contract
+  ✓ G5 passed (7/7 ACs covered, 11 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/14 pass) | 0.18s
+  ✓ patched (expect PASS): 14 passed, 0 failed, 0 errors, 0 skipped | 0.12s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 5.49s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 14 passed, 0 failed
+  run 2/3: 14 passed, 0 failed
+  run 3/3: 14 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 6/6 (100%, ops: is_none_flip, is_not_none_flip, raise_remove, 
+return_val_none)
+  ✓ Packaged Harbor task: jobs/batch3/packages/task_009_exceptions_context_or_c 
+(evidence: jobs/batch3/evidence/task_009_exceptions_context_or_c)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=True, 0 new symbols absent from upstream, feature tests 
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  ✓ G7 solved on attempt 1 (reward=1.0)
+  ✓ Task task_009_exceptions_context_or_c ACCEPTED 
+(shape=multi_feature_or_module, files=2, est. $0.0995, 137.9s)
+
+5. Cross-task behavioural distinctness check
+  Distinctness diagonal=True: {'task_001_types_parameter_va': 
+{'task_001_types_parameter_va': True, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': False, 'task_007_globals_idempotency': 
+False, 'task_009_exceptions_context_or_c': False}, 
+'task_002_termui_custom_param': {'task_001_types_parameter_va': False, 
+'task_002_termui_custom_param': True, 'task_003_decorators_option_inter': False,
+'task_007_globals_idempotency': False, 'task_009_exceptions_context_or_c': 
+False}, 'task_003_decorators_option_inter': {'task_001_types_parameter_va': 
+False, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': True, 'task_007_globals_idempotency': False,
+'task_009_exceptions_context_or_c': False}, 'task_007_globals_idempotency': 
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': False, 'task_007_globals_idempotency': True,
+'task_009_exceptions_context_or_c': False}, 'task_009_exceptions_context_or_c': 
+{'task_001_types_parameter_va': False, 'task_002_termui_custom_param': False, 
+'task_003_decorators_option_inter': False, 'task_007_globals_idempotency': 
+False, 'task_009_exceptions_context_or_c': True}}
+
+
+                       Tessera Summary (2026-12-01__10-07-37)                   
+                                                                                
+  Task             Res    Gates         Nop   Ora     Mut   Solv        Cost   T
+ ───────────────────────────────────────────────────────────────────────────────
+  task_001_types   PASS   G1-G7 ✓       0.0   1.0   11/11   1.0(1)    $0.073    
+  _parameter_va                                                                 
+  task_002_termu   PASS   G1-G7 ✓       0.0   1.0     4/4   1.0(1)    $0.116   1
+  i_custom_param                                                                
+  task_003_decor   PASS   G1-G7 ✓       0.0   1.0   11/12   1.0(1)    $0.108   1
+  ators_option_i                                                                
+  nter                                                                          
+  task_004_core_   FAIL   G1-G4✓ G5✗      -     -       -   -         $0.090   1
+  help_formatt                                                                  
+  task_005_shell   FAIL   Shape✗          -     -       -   -         $0.127   1
+  _completion_co                                                                
+  ntext_or_c                                                                    
+  task_006_utils   FAIL   G1-G6✓ H✗    None     -   12/12   -         $0.086    
+  _threshold_or                                                                 
+  task_007_globa   PASS   G1-G7 ✓       0.0   1.0     3/3   1.0(1)    $0.077   1
+  ls_idempotency                                                                
+  task_008_termu   FAIL   G1-N1✓ G7✗    0.0   1.0     7/7   0.00(2)   $0.169   2
+  i_context_or_c                                                                
+  task_009_excep   PASS   G1-G7 ✓       0.0   1.0     6/6   1.0(1)    $0.099   1
+  tions_context_                                                                
+  or_c                                                                          
+                                                                                
+  Accepted: 5/5 | Rejected: 4 | Tokens: 446,215 | Est. cost: $0.9832 | Cache 
+hits: 2/46 | Wall time: 2673.1s
+
+Rejection reasons:
+  Rejection reasons:
+    - task_004_core_help_formatt: G5 failed after 2 repairs: uncovered=['AC2']
+  - task_004_core_help_formatt: G5 failed after 2 repairs: uncovered=['AC2']
+    - task_005_shell_completion_context_or_c: Task shape constraint failed: task
+matches disallowed 'single_kwarg_validation' shape; task must change behaviour 
+across >=2 existing features or src/ modules
+  - task_005_shell_completion_context_or_c: Task shape constraint failed: task matches disallowed 'single_kwarg_validation' shape; task must change behaviour across >=2 existing features or src/ modules
+    - task_006_utils_threshold_or: Official Harbor check failed: Harbor nop 
+reward=None, expected 0.0
+  - task_006_utils_threshold_or: Official Harbor check failed: Harbor nop reward=None, expected 0.0
+    - task_008_termui_context_or_c: G7 solver inconclusive after retry (empty 
+solver patch; patch application/synthesis error: FIND block not matched verbatim
+in src/click/termui.py: '    while True:\n        # Write the prompt separately 
+so that ; empty failure_output; empty attempts_log)
+  - task_008_termui_context_or_c: G7 solver inconclusive after retry (empty solver patch; patch application/synthesis error: FIND block not matched verbatim in src/click/termui.py: '    while True:\n        # Write the prompt separately so that ; empty failure_output; empty attempts_log)
+
+Detailed Gate / Mutant Operators Summary:
+  task_001_types_parameter_va: accepted=True repairs=0 shape=single_feature files=['src/click/types.py'] label=- audit=- ops=['eq_to_neq', 'is_not_none_flip', 'raise_remove', 'return_val_none']
+  task_002_termui_custom_param: accepted=True repairs=1 shape=single_kwarg_validation files=['src/click/termui.py'] label=- audit=- ops=['is_not_none_flip', 'raise_remove']
+  task_003_decorators_option_inter: accepted=True repairs=1 shape=multi_feature_or_module files=['src/click/__init__.py', 'src/click/core.py', 'src/click/decorators.py'] label=- audit=- ops=['eq_to_neq', 'is_none_flip', 'neq_to_eq', 'raise_remove', 'return_val_none']
+  task_004_core_help_formatt: accepted=False repairs=2 shape=multi_feature_or_module files=['src/click/core.py', 'src/click/shell_completion.py'] label=- audit=- ops=[]
+  task_005_shell_completion_context_or_c: accepted=False repairs=2 shape=single_kwarg_validation files=['src/click/shell_completion.py'] label=- audit=- ops=[]
+  task_006_utils_threshold_or: accepted=False repairs=1 shape=multi_feature_or_module files=['src/click/exceptions.py', 'src/click/utils.py'] label=- audit=- ops=['eq_to_neq', 'gt_to_le', 'is_not_none_flip', 'raise_remove', 'return_val_none']
+  task_007_globals_idempotency: accepted=True repairs=1 shape=multi_feature_or_module files=['src/click/formatting.py', 'src/click/globals.py'] label=- audit=- ops=['is_none_flip', 'is_not_none_flip', 'return_val_none']
+  task_008_termui_context_or_c: accepted=False repairs=1 shape=multi_feature_or_module files=['src/click/core.py', 'src/click/termui.py'] label=solver inconclusive (empty solver patch; patch application/synthesis error: FIND block not matched verbatim in src/click/termui.py: '    while True:\n        # Write the prompt separately so that ; empty failure_output; empty attempts_log) audit=inconclusive ops=['is_not_none_flip', 'raise_remove', 'return_val_none']
+  task_009_exceptions_context_or_c: accepted=True repairs=1 shape=multi_feature_or_module files=['src/click/exceptions.py', 'src/click/types.py'] label=- audit=- ops=['is_none_flip', 'is_not_none_flip', 'raise_remove', 'return_val_none']

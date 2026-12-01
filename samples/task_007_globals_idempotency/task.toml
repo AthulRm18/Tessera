@@ -1,0 +1,27 @@
+schema_version = "1.4"
+
+[task]
+name = "tessera/task_007_globals_idempotency"
+description = "Add get_context_chain() in globals.py to return an immutable, bottom-to-top snapshot of the current context stack, or an empty tuple when no"
+authors = [
+  { name = "Tessera Factory" }
+]
+
+[metadata]
+category = "software-engineering"
+difficulty_explanation = "Add get_context_chain() in globals.py to return an immutable, bottom-to-top snapshot of the current context stack, or an empty tuple when no"
+tags = ["python", "cli", "pallets/click", "feature"]
+repository = "https://github.com/pallets/click"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+license = "BSD-3-Clause"
+
+[verifier]
+timeout_sec = 300.0
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 300.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0

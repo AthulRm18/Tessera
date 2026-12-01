@@ -1,61 +1,55 @@
-# Aliases for choice values
+# Aliases for Choice Values
 
 ## Problem Description
 
-Extend `click.Choice` in `src/click/types.py` to accept alternate string tokens for canonical choices. An alias must convert to the corresponding original choice object, using the same normalization rules as canonical choice tokens.
+Extend `Choice` to accept alternate input strings that resolve to existing canonical choice values. Aliases must use the same normalization rules as canonical choices, including context-dependent normalization and `normalize_choice` overrides.
 
-Aliases are input-only: help, error listings, introspection, and shell completion continue to present canonical choices.
+When aliases are omitted, existing behavior must remain unchanged.
 
 ## Acceptance Criteria
 
-- **AC1**: `Choice` accepts an optional keyword-only `aliases` mapping. Omitting it or passing `None` provides no aliases.
-- **AC2**: Converting an alias returns the corresponding object from `choices`, not the alias string or merely an equal target object. This works for string choices and supported non-string choices, including enums.
-- **AC3**: Alias tokens, canonical choices, and input values use `normalize_choice`, including subclass overrides, context token normalization, and case sensitivity. Conversion works when `param` and `ctx` are `None`.
-- **AC4**: Construction rejects a non-string alias key or an alias target that is not equal to a member of `choices`, with the exceptions specified below. Alias targets equal to multiple choice objects resolve to the first equal object in `choices`.
-- **AC5**: If a normalized input matches tokens associated with more than one unequal canonical choice, conversion raises `BadParameter` with the ambiguity message specified below. This includes collisions between canonical choices, between aliases, and between an alias and a canonical choice. Multiple matching tokens associated with equal choices are not ambiguous.
-- **AC6**: An unmatched input retains the existing invalid-choice behavior. Help, missing-value messages, invalid-choice listings, introspection, and shell completion include only canonical choices, using their existing formatting and normalization behavior.
-- **AC7**: The choice iterable is still consumed only once. Later changes to the supplied aliases mapping do not change the constructed `Choice` instance.
-- **AC8**: Add tests covering construction validation, canonical and alias conversion, non-string choices, case and context normalization, overridden normalization, collisions, canonical-only presentation, and mapping mutation. The entire existing repository test suite must continue to pass without regression.
+- **AC1**: `Choice` accepts an optional keyword-only `aliases` mapping from strings to values in `choices`. Conversion of a matching alias returns the corresponding original choice object.
+- **AC2**: Alias keys, canonical choices, and conversion inputs are normalized through `normalize_choice` with the conversion context. This includes case sensitivity, the context token normalizer, and subclass overrides.
+- **AC3**: Construction rejects alias targets that are not equal to a choice, and rejects invalid alias mapping or key types as specified below.
+- **AC4**: Conversion rejects a normalized alias collision when the same normalized string would resolve to different choices. This includes alias-to-alias and alias-to-canonical collisions, including collisions introduced by the conversion context. Collisions resolving to the same choice are allowed.
+- **AC5**: Omitted, `None`, or empty aliases preserve existing conversion and validation behavior, including existing handling of collisions among canonical choices.
+- **AC6**: Help, completion, introspection, representations, and invalid-choice messages continue to show canonical choices as before; they do not advertise aliases.
+- **AC7**: Add tests covering successful aliases, invalid configuration, collisions, context and subclass normalization, canonical object return values, and behavior without aliases.
 
 ## Interface
 
 ### Symbols
 
 - `Choice`
-- `Choice.__init__`
 - `Choice.convert`
 - `Choice.normalize_choice`
-- `Choice.get_metavar`
-- `Choice.get_missing_message`
-- `Choice.get_invalid_choice_message`
-- `Choice.shell_complete`
-- `Choice.to_info_dict`
 
 ### Contract Details
 
-`Choice` remains generic in its canonical choice value type `_ValueT_co`.
+- `Choice.__init__(self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True, *, aliases: cabc.Mapping[str, _ValueT_co] | None = None) -> None`
+  - `choices` retains its existing iterable and single-consumption behavior.
+  - `aliases` maps alternate input strings to canonical choice values. `None` and an empty mapping mean no aliases.
+  - The mapping is captured at construction; later mutations to the supplied mapping do not change the `Choice`.
+  - A target belongs to `choices` if it compares equal to a choice. If more than one choice compares equal, the first such original choice is the alias result.
+  - If `aliases` is neither `None` nor a mapping, raise `TypeError` with exactly `aliases must be a mapping`.
+  - If any alias key is not a string, raise `TypeError` with exactly `alias keys must be strings`.
+  - If any alias target is not equal to a choice, raise `ValueError` with exactly `alias target is not a choice`.
+  - Validate mapping type, key types, and target membership during construction, in that order. Normalized collision validation occurs during conversion, not construction.
 
-- `Choice.__init__(self, choices: collections.abc.Iterable[_ValueT_co], case_sensitive: bool = True, *, aliases: collections.abc.Mapping[str, _ValueT_co] | None = None) -> None`
-  - Each mapping key is an alternate input token; each value identifies a canonical choice by equality.
-  - A non-string key raises `TypeError` with the exact message `Alias keys must be strings.`.
-  - A target unequal to every choice raises `ValueError` with the exact message `Alias target is not in choices.`.
-  - Collisions between normalized tokens are evaluated during conversion, using that conversion's context; they do not themselves cause construction to fail.
-- `Choice.convert(self, value: typing.Any, param: Parameter | None, ctx: Context | None) -> _ValueT_co`
-  - Returns the canonical choice object for an unambiguous match.
-  - For an ambiguous match, raises `click.BadParameter` with message `"{value!r} is ambiguous."`, where `{value!r}` is the input value's Python representation. Preserve the supplied `param` and `ctx` on the parameter error so Click formats it normally.
-  - For no match, retains the existing `BadParameter` message and formatting.
-- `Choice.normalize_choice(self, choice: object, ctx: Context | None) -> str` retains its existing signature and behavior. It is also applied to alias tokens.
-- `Choice.get_metavar(self, param: Parameter, ctx: Context) -> str | None`
-- `Choice.get_missing_message(self, param: Parameter, ctx: Context | None) -> str`
-- `Choice.get_invalid_choice_message(self, value: typing.Any, ctx: Context | None) -> str`
-- `Choice.shell_complete(self, ctx: Context, param: Parameter, incomplete: str) -> list[CompletionItem]`
-- `Choice.to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]`
+- `Choice.convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> _ValueT_co`
+  - Normalize the input, alias keys, and canonical choices using `normalize_choice` with the supplied `ctx`. Resolve a matching alias to its original canonical choice object.
+  - When aliases are present, validate normalized alias collisions for the supplied context before returning any conversion result. If an alias shares a normalized string with another alias or canonical choice that resolves to a different choice, raise `ValueError` with exactly `normalized alias collision`.
+  - Choices are considered the same for collision validation when they compare equal. A collision involving an alias and multiple canonical choices is invalid if any of those choices differs from the alias target.
+  - Re-evaluate context-dependent collisions on each conversion. Preserve existing canonical-choice matching behavior when no alias matches and no alias collision exists.
+  - For an unrecognized value, retain the existing `BadParameter` behavior and existing localized invalid-choice message format, listing canonical choices only.
 
-The last five methods retain their existing output formats and expose no alias entries.
+- `Choice.normalize_choice(self, choice: object, ctx: Context | None) -> str`
+  - Its signature and existing default behavior remain unchanged. Subclass overrides apply to alias keys as well as canonical choices and inputs.
 
 ## Compatibility & Out of Scope
 
-- Existing positional arguments, generic typing, canonical choice representation, and public normalization overrides remain supported.
-- This task does not add aliases to help or completion, change other parameter types, or expand the set of supported choice object types.
-- Preserve Click's startup import constraints; do not introduce eager top-level standard-library imports that regress startup behavior.
+- Existing positional arguments to `Choice` remain valid. `aliases` is keyword-only.
+- Do not change the display or completion of choices to include aliases, or add aliases to existing introspection output.
+- Do not change the existing treatment of canonical-only normalized collisions or broaden support for choice values beyond existing behavior.
+- Preserve existing startup import constraints; do not introduce eager top-level standard-library imports that violate them.
 - The entire existing repository test suite must continue to pass with zero regressions.

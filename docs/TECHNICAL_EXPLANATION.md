@@ -62,17 +62,29 @@ Generating 5 tasks from one repository risks producing 5 cosmetic variations of 
    - At most **2** accepted tasks per actual modified `src/` module.
    - Distinct actual behaviour axes across the 5 accepted tasks.
    - At least **2** interaction-axis tasks (`option_interaction_or_precedence`, `context_or_command_chaining`).
-   - At most **2** tasks of shape `single_kwarg_validation` (only **1** in the final Batch 2 set).
-   - At least **3** tasks modifying behaviour across **2 or more existing features or `src/` modules**, classified deterministically from the actual `reference.patch` files and symbol hunks (`task_006`: 3 files; `task_007`: 2 files; `task_012`: 2 files).
-   - At most **2** tasks using the **scoped-context pattern** (a rule that applies only inside a `with` block: the reference patch adds a context manager, `ContextVar` or `__enter__`). Once 2 are accepted, the planner and generator are told not to propose the pattern and a further one is rejected as `PortfolioQuota`. *This quota was added after Batch 2 and has not yet run in a live batch* (see below).
-3. **N×N Behavioural Distinctness Matrix:** Every accepted task's feature test suite is executed against every other accepted task's reference patch on clean base worktrees. Any off-diagonal pass rejects the later overlapping task immediately. In Batch 2, the 5×5 matrix is the exact identity matrix (`diagonal = True`, 20/20 off-diagonal `False`).
+   - At most **2** tasks of shape `single_kwarg_validation` (only **1** in the submitted Batch 3 set: `task_002`; a second, `task_005`, was rejected by `Precheck_shape`).
+   - At least **3** tasks modifying behaviour across **2 or more existing features or `src/` modules**, classified deterministically from the actual `reference.patch` files and symbol hunks (Batch 3: `task_003`: 3 files; `task_007`: 2 files; `task_009`: 2 files).
+   - At most **2** tasks using the **scoped-context pattern** (a rule that applies only inside a `with` block: the reference patch adds a context manager, `ContextVar` or `__enter__`). Once 2 are accepted, the planner and generator are told not to propose the pattern and a further one is rejected as `PortfolioQuota`. Added after Batch 2; Batch 3 ran with it and contains **0** such tasks.
+3. **N×N Behavioural Distinctness Matrix:** Every accepted task's feature test suite is executed against every other accepted task's reference patch on clean base worktrees. Any off-diagonal pass rejects the later overlapping task immediately. In Batch 3 (as in Batch 2), the 5×5 matrix is the exact identity matrix (`diagonal = True`, 20/20 off-diagonal `False`).
 
-**Known overlap in the submitted Batch 2 set.** Two resemblances are visible on inspection:
+**The submitted Batch 3 set.** Five different kinds of change, on five behaviour axes:
+
+| Task | Rule it adds | Kind of change |
+|---|---|---|
+| `task_001` | `Choice(aliases=...)`: extra input words that convert to an existing choice, using the same case/context normalization | New input mapping in one type |
+| `task_002` | `prompt(max_invalid_attempts=N)`: stop re-asking after N rejected conversions, keeping the existing error display and abort | A limit on an interactive loop |
+| `task_003` | `@exclusive_options("a", "b")`: reject invocations that pass two options of one group on the command line, on either side of `@command` | A new decorator that interacts with parsing and parameter sources |
+| `task_007` | `get_context_chain()` plus a formatter method that writes text once per key and context chain | A new introspection API plus idempotent output |
+| `task_009` | Type-conversion errors inside a command chain name the failing subcommand's full path | Changed error messages across `exceptions` and `types` |
+
+`task_001` (Batch 3) and the archived Batch 2 `task_001` share a title prefix and both add `Choice` aliases; Batch 3 regenerated from the same coverage-grid cell. It is the only one of the 5 submitted tasks that overlaps an archived one.
+
+**History: the overlap in archived Batch 2.** Two resemblances were visible on inspection of Batch 2 (`evidence/runs/batch2/samples/`):
 
 - `task_001` (choice aliases) and `task_012` (scoped choice availability) both change `click.Choice` in `types.py`, which the 2-per-module quota allows. They change different behaviour: `task_001` adds new *accepted input tokens* that map onto existing choices (conversion only; help and completion still show canonical values), while `task_012` *removes* choices temporarily and must keep conversion, help/metavar, error messages and shell completion consistent, across threads and async tasks. Neither task's tests pass against the other's patch (distinctness matrix).
 - `task_006` (output budget for `echo`), `task_007` (scripted prompt answers) and `task_012` all use the scoped-context pattern. The shared part is the activation mechanism; the rules underneath differ: a cumulative byte limit across streams that must not block exception rendering (`task_006`), FIFO answer queues feeding `prompt`/`confirm` conversion, validation and abort (`task_007`), and a set intersection applied to every `Choice` surface (`task_012`). They touch different modules (`utils`/`exceptions`, `termui`/`core`, `types`/`globals`).
 
-The pipeline classifies this pattern from `reference.patch` (`scoped_context_pattern` in `classify_task_shape`), which flags exactly `task_006`, `task_007` and `task_012` and none of the five Batch 1 tasks. The quota above caps it at 2 per batch for future runs. The submitted samples were **not** regenerated, because that needs a live, paid API run.
+The pipeline classifies this pattern from `reference.patch` (`scoped_context_pattern` in `classify_task_shape`), which flags exactly `task_006`, `task_007` and `task_012` and none of the five Batch 1 tasks. The quota above caps it at 2 per batch. The samples were then regenerated as Batch 3 with the quota active, and none of the 5 new tasks uses the pattern (`tests/test_scoped_context_quota.py` checks both batches).
 
 ---
 
@@ -97,13 +109,13 @@ Gates execute **cheapest-first, fail-fast**:
     - A separate stronger solver model (`gpt-6.1-sol`) receives **only** `instruction.md` and relevant base `src/` files (zero tests, zero patch) with a 2-attempt budget.
     - **Inconclusive guard (post-Batch-2 pipeline fix):** A G7 result with an empty patch, a patch apply or `FIND`-block error, empty `failure_output`, or empty `attempts_log` is classified `inconclusive` (never `solver_error` or `hard`). `G7_audit` does not run; the pipeline retries the solver once and then rejects (or marks `solver inconclusive` per `solver_inconclusive_action`).
     - When concrete test execution fails (`reward < 1.0`, non-inconclusive), `G7_audit` (`gpt-6.1-terra`) classifies `(a) instruction_gap` (amends `instruction.md`, re-runs **all** gates + G7 once), `(b) overspecified_test` (relaxes unstated assertion, re-runs **all** gates + G7 once), or `(c) solver_error` (requires verbatim quotes from `instruction.md`, verified programmatically, accepting the task as `hard: solver 0.xx`).
-    - **Batch 2 history & surgical edit (`task_012`):** In Batch 2, `task_002` triggered `(b) overspecified_test` and reached `1.0` after re-running all gates + solver. `task_012_types_option_inter` failed both G7 edit-synthesis attempts (`FIND block not matched verbatim`, empty patch, empty `attempts_log`, empty `failure_output`). Because Batch 2 predated the `inconclusive` pipeline fix, historical `validation_report.json` recorded `solver_error` / `hard: solver 0.00`. Post-run fairness audit also caught two tests asserting private helpers (`_effective_choices`, `_choice_availability_var`); **one surgical test edit after the fairness audit (`task_012`), logged in [MANUAL_STEPS.md](../MANUAL_STEPS.md)**, removed those private assertions while keeping all public checks. `task_012` is labeled **`solver inconclusive (patch application error; no tests were run against a solver patch)`** in [task.toml](../samples/task_012_types_option_inter/task.toml).
+    - **Archived Batch 2 history & surgical edit (`task_012`):** In Batch 2, `task_002` triggered `(b) overspecified_test` and reached `1.0` after re-running all gates + solver. `task_012_types_option_inter` failed both G7 edit-synthesis attempts (`FIND block not matched verbatim`, empty patch, empty `attempts_log`, empty `failure_output`). Because Batch 2 predated the `inconclusive` pipeline fix, historical `validation_report.json` recorded `solver_error` / `hard: solver 0.00`. Post-run fairness audit also caught two tests asserting private helpers (`_effective_choices`, `_choice_availability_var`); **one surgical test edit after the fairness audit (`task_012`), logged in [MANUAL_STEPS.md](../MANUAL_STEPS.md)**, removed those private assertions while keeping all public checks. `task_012` is labeled **`solver inconclusive (patch application error; no tests were run against a solver patch)`** in its archived [task.toml](../evidence/runs/batch2/samples/task_012_types_option_inter/task.toml). The gaps it exposed were closed in the pipeline (`Precheck_interface`, the inconclusive guard), and Batch 3 was generated with both active: all 5 tasks passed `Precheck_interface`, the guard rejected one candidate (`task_008`), and no manual edit was needed.
 
 ---
 
 ## 5. Declared Models, Assistants & Reused Open-Source Components
 
-Full declarations are in [docs/MODELS.md](MODELS.md) (`gpt-6.1-terra` for planner/generator/repair/`G7_audit`; `gpt-6.1-sol` for blind G7 solving; Antigravity coding assistant `Gemini 4 Hydrogen`, reasoning level `high`, as reported by the team from the IDE model selector; Claude `claude.ai` chat for planning/prompt drafting/review outside the pipeline).
+Full declarations are in [docs/MODELS.md](MODELS.md) (`gpt-6.1-terra` for planner/generator/repair/`G7_audit`; `gpt-6.1-sol` for blind G7 solving; AI coding assistants during development for implementation, debugging, testing and documentation; Claude `claude.ai` chat for planning/prompt drafting/review outside the pipeline).
 
 | Component | Version / Pin | License | Use in Tessera |
 |---|---|---|---|
@@ -126,13 +138,14 @@ Full declarations are in [docs/MODELS.md](MODELS.md) (`gpt-6.1-terra` for planne
 
 ## 6. Summary Results & Honest Limitations
 
-- **Active Submission Batch (`2026-11-30__01-25-29`):** `12` candidates planned -> `5` accepted, `7` rejected (`41.7%` acceptance rate).
-- **Post-audit mutation kill rate (`G6`):** **`39/41` (`95.12%` overall; `95.00%` mean across tasks: `9/9`, `1/1`, `11/11`, `12/12`, `6/8`)** (historical pre-audit Batch 2 `validation_report.json` recorded `41/41` = `100.0%` prior to the `task_012` surgical edit).
-- **Container & Novelty:** `5/5` Harbor `nop=0.0` and `oracle=1.0` (verified post-edit on all 5 samples); `5/5` upstream `N1` novel; `5/5` cross-task distinct (`distinct=True`).
-- **Blind Solver (`G7`):** `4/5` solved `1.0` (`task_001`, `task_002`, `task_006`, `task_007`); `1/5` (`task_012`) **`solver inconclusive (patch application error; no tests were run against a solver patch)`**.
-- **Tokens & Cost (`run_summary.json`):** `56` LLM calls (`1` cache hit), `523,237` tokens (`373,012` input + `150,225` output), estimated cost **`$1.2745`** (`$0.6917` across accepted tasks + planning/rejections), wall time `3,066.51s`.
+- **Submitted Batch 3 (`2026-12-01__10-07-37`):** `9` candidates -> `5` accepted, `4` rejected (`55.6%` acceptance rate), **zero manual edits** to the accepted packages.
+- **Mutation kill rate (`G6`):** **`35/36` (`97.22%` overall; `98.33%` mean across tasks: `11/11`, `4/4`, `11/12`, `3/3`, `6/6`)**. The one survivor is `task_003` `M12_return_val_none` (`return decorator -> return None`).
+- **Container & Novelty:** `5/5` Harbor `nop=0.0` and `oracle=1.0` (inside the run and again with an independent `tessera verify`); `5/5` upstream `N1` novel; `5/5` cross-task distinct (`distinct=True`).
+- **Blind Solver (`G7`):** **`5/5` solved `1.0`, each on the first attempt**; no fairness audit was needed.
+- **Tokens & Cost (`evidence/runs/batch3/run_summary.json`):** `46` LLM calls (`2` cache hits), `446,215` tokens (`332,297` input + `113,918` output), estimated cost **`$0.9832`** (`$0.4735` across the 5 accepted tasks, the rest on planning and rejected candidates), wall time `2,673.07s`.
+- **Earlier batches:** Batch 1 (`2026-11-30__00-24-41`) and Batch 2 (`2026-11-30__01-25-29`, `39/41` mutants, 4/5 solved, 1 manual test edit) are archived under `evidence/runs/` with their packages.
 - **Known limits (full details in [docs/LIMITATIONS.md](LIMITATIONS.md)):**
   - Generator, `G7_audit` (`gpt-6.1-terra`), and `G7_solver` (`gpt-6.1-sol`) share vendor `openai`.
-  - `task_002` has only `1` mutant (`1/1`) in `G6` due to its single guard branch addition.
-  - On `task_012`, after removing assertions on private symbols, 2 of 8 mutants survive, both on the no-active-scope fallback path (`M02_return_val_none`, `M03_return_val_none`); mutation rate `75%`, above the `70%` threshold.
-  - Offline replay of the first accepted task (`task_001_types_parameter_va`, `Cache hits: 6/6`) passes against `runs/cache_batch2` recorded at commit `3b45a54` (with `IMPLEMENTATION_SYSTEM_PROMPT` and `SOLVER_SYSTEM_PROMPT` restored to `3b45a54`); the pytest normalization-before-slicing fix (`21835fe`) is kept and unit-tested (`tests/test_llm.py`); a full 5-task offline replay was not re-proven.
+  - Small diffs give few mutants: `task_007` has `3`, `task_002` has `4`.
+  - `task_003` has one surviving mutant (`return decorator -> return None` in the decorator factory); kill rate `91.7%`, above the `70%` threshold.
+  - The offline replay demo replays the archived Batch 2 `task_001` (`Cache hits: 6/6`, cache recorded at commit `3b45a54`); a full 5-task offline replay is not claimed.

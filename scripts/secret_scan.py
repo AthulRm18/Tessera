@@ -91,12 +91,20 @@ def main():
     else:
         print("\n2. Scanning working tree files (excluding gitignored .env/.env.local) for secrets...")
         root = Path(".")
+        # Skip only top-level local folders (virtualenvs, the target clone, run outputs); committed
+        # evidence such as evidence/runs/ is still scanned.
+        skip_top = {".git", "target_repo", "jobs", "runs", "packages", "node_modules"}
         for path in root.rglob("*"):
-            if path.is_file():
+            top = path.parts[0] if path.parts else ""
+            if top in skip_top or top.startswith(".venv") or "_standin_" in top:
+                continue
+            try:
+                is_file = path.is_file()
+            except OSError:
+                continue
+            if is_file:
                 rel = path.as_posix()
                 if rel in (".env", ".env.local"):
-                    continue
-                if any(skip in rel for skip in [".git/", ".venv/", "_standin_", "jobs/", "node_modules/", "runs/"]):
                     continue
                 try:
                     content = path.read_text(encoding="utf-8", errors="ignore")

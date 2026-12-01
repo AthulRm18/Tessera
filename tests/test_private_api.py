@@ -10,6 +10,8 @@ from factory.generator import check_private_api_usage, patch_package_names
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures" / "private_api" / "task_012_pre_audit_feature_tests.txt"
+# Batch 2 (2026-11-30__01-25-29) packages, archived when Batch 3 replaced samples/.
+BATCH2 = ROOT / "evidence" / "runs" / "batch2" / "samples"
 
 # Reference patch that adds two private helpers (_effective_choices, _var) to click/globals.py.
 PATCH = """diff --git a/src/click/globals.py b/src/click/globals.py
@@ -78,7 +80,7 @@ def test_ignores_private_names_of_other_packages() -> None:
 
 def test_rejects_real_pre_audit_task_012_tests() -> None:
     """The test file the pipeline accepted before the manual fix logged in MANUAL_STEPS.md."""
-    pkg = ROOT / "samples" / "task_012_types_option_inter"
+    pkg = BATCH2 / "task_012_types_option_inter"
     ok, violations, _ = check_private_api_usage(
         FIXTURE.read_text(encoding="utf-8"),
         (pkg / "instruction.md").read_text(encoding="utf-8"),
@@ -99,7 +101,7 @@ def test_accepts_all_submitted_samples(pkg_dir: str) -> None:
 
 
 def test_records_known_warning_for_task_006() -> None:
-    pkg = ROOT / "samples" / "task_006_utils_threshold_or"
+    pkg = BATCH2 / "task_006_utils_threshold_or"
     _, _, warnings = check_private_api_usage(
         (pkg / "tests" / "feature" / "test_output_budget.py").read_text(encoding="utf-8"),
         (pkg / "instruction.md").read_text(encoding="utf-8"),

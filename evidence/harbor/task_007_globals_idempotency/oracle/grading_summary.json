@@ -1,0 +1,19 @@
+{
+  "reward": 1.0,
+  "fail_to_pass_passed": 9,
+  "fail_to_pass_total": 9,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_context_scoped_help.py::test_empty_and_thread_local_context_chains": "passed",
+    "tests/feature/test_context_scoped_help.py::test_snapshots_are_immutable_and_preserve_stack_order": "passed",
+    "tests/feature/test_context_scoped_help.py::test_write_text_once_dispatches_first_text_for_each_key": "passed",
+    "tests/feature/test_context_scoped_help.py::test_context_chains_use_ordered_identity_not_equality": "passed",
+    "tests/feature/test_context_scoped_help.py::test_chain_transitions_and_formatter_isolation": "passed",
+    "tests/feature/test_context_scoped_help.py::test_sequential_threads_share_records_for_identical_chains": "passed",
+    "tests/feature/test_context_scoped_help.py::test_direct_write_text_does_not_consult_or_change_once_records": "passed",
+    "tests/feature/test_context_scoped_help.py::test_write_text_failure_propagates_and_does_not_record_key": "passed",
+    "tests/feature/test_context_scoped_help.py::test_help_command_uses_context_scoped_text": "passed"
+  }
+}

@@ -1,0 +1,129 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..bd68eb1 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -19,6 +19,7 @@ from .decorators import argument as argument
+ from .decorators import command as command
+ from .decorators import confirmation_option as confirmation_option
+ from .decorators import custom_version_option as custom_version_option
++from .decorators import exclusive_options as exclusive_options
+ from .decorators import group as group
+ from .decorators import help_option as help_option
+ from .decorators import make_pass_decorator as make_pass_decorator
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e6c7405 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -99,6 +99,54 @@ def _check_nested_chain(
+     raise RuntimeError(message)
+ 
+ 
++def _add_exclusive_options(command: Command, names: tuple[str, ...]) -> None:
++    """Attach an exclusive group to a command's parsing and invocation."""
++    groups = getattr(command, "_exclusive_option_groups", None)
++
++    if groups is None:
++        groups = []
++        command._exclusive_option_groups = groups
++        original_parse_args = command.parse_args
++        original_invoke = command.invoke
++
++        def parse_args(ctx: Context, args: list[str]) -> list[str]:
++            params = command.get_params(ctx)
++
++            for group in groups:
++                for name in group:
++                    if sum(
++                        isinstance(param, Option) and param.name == name
++                        for param in params
++                    ) != 1:
++                        raise ValueError(
++                            f"Exclusive option name '{name}' must match exactly one"
++                            " option."
++                        )
++
++            return original_parse_args(ctx, args)
++
++        def invoke(ctx: Context) -> t.Any:
++            for group in groups:
++                selected = [
++                    name
++                    for name in group
++                    if ctx.get_parameter_source(name) is ParameterSource.COMMANDLINE
++                ]
++
++                if len(selected) >= 2:
++                    raise UsageError(
++                        f"Options are mutually exclusive: {', '.join(selected)}.",
++                        ctx,
++                    )
++
++            return original_invoke(ctx)
++
++        command.parse_args = parse_args  # type: ignore[method-assign]
++        command.invoke = invoke  # type: ignore[method-assign]
++
++    groups.append(names)
++
++
+ def _echo_aborted() -> None:
+     """Write the final abort message to standard error."""
+     echo(_("Aborted!"), file=sys.stderr)
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..3fc8b11 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -5,6 +5,7 @@ import typing as t
+ from functools import update_wrapper
+ from gettext import gettext as _
+ 
++from .core import _add_exclusive_options
+ from .core import Argument
+ from .core import Command
+ from .core import Context
+@@ -246,6 +247,10 @@ def command(
+                 cmd_name = cmd_left
+ 
+         cmd = cls(name=cmd_name, callback=f, params=params, **attrs)
++
++        for names in getattr(f, "__click_exclusive_options__", ()):
++            _add_exclusive_options(cmd, names)
++
+         cmd.__doc__ = f.__doc__
+         return cmd
+ 
+@@ -349,6 +354,34 @@ def argument(
+     return decorator
+ 
+ 
++def exclusive_options(*names: str) -> t.Callable[[FC], FC]:
++    """Declare option parameter names that cannot be selected together.
++
++    The decorator may be applied to a callback or an existing command.
++    Multiple applications declare independent groups.
++    """
++    if any(not isinstance(name, str) for name in names):
++        raise TypeError("Exclusive option names must be strings.")
++
++    if len(names) < 2 or any(not name for name in names) or len(set(names)) != len(names):
++        raise ValueError(
++            "An exclusive option group requires at least two distinct nonempty names."
++        )
++
++    def decorator(f: FC) -> FC:
++        if isinstance(f, Command):
++            _add_exclusive_options(f, names)
++        else:
++            if not hasattr(f, "__click_exclusive_options__"):
++                f.__click_exclusive_options__ = []  # type: ignore
++
++            f.__click_exclusive_options__.append(names)  # type: ignore
++
++        return f
++
++    return decorator
++
++
+ def option(
+     *param_decls: str, cls: type[Option] | None = None, **attrs: t.Any
+ ) -> t.Callable[[FC], FC]:

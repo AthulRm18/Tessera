@@ -1,0 +1,89 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..2ba1e63 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -52,6 +52,10 @@ def shell_complete(
+         echo(comp.complete().encode())
+         return 0
+ 
++    if instruction == "complete_context":
++        echo(comp.complete_context().encode("ascii"))
++        return 0
++
+     return 1
+ 
+ 
+@@ -384,6 +388,37 @@ class ShellComplete:
+         out = [self.format_completion(item) for item in completions]
+         return "\n".join(out)
+ 
++    def complete_context(self) -> str:
++        """Produce structured completion items and the resolved command chain."""
++        import json
++
++        from .utils import format_filename
++
++        args, incomplete = self.get_completion_args()
++        completions = self.get_completions(args.copy(), incomplete)
++        commands: list[str] = []
++        _resolve_context(
++            self.cli, dict(self.ctx_args), self.prog_name, args, commands
++        )
++        items = [
++            {
++                "value": item.value,
++                "type": item.type,
++                "help": item.help,
++                "display": (
++                    format_filename(item.value, shorten=False)
++                    if item.type in ("file", "dir")
++                    else item.value
++                ),
++            }
++            for item in completions
++        ]
++        return json.dumps(
++            {"commands": commands, "items": items},
++            ensure_ascii=True,
++            separators=(",", ":"),
++        )
++
+ 
+ class BashComplete(ShellComplete):
+     """Shell completion for Bash."""
+@@ -693,6 +728,7 @@ def _resolve_context(
+     ctx_args: cabc.MutableMapping[str, t.Any],
+     prog_name: str,
+     args: list[str],
++    commands: list[str] | None = None,
+ ) -> Context:
+     """Produce the context hierarchy starting with the command and
+     traversing the complete arguments. This only follows the commands,
+@@ -714,8 +750,13 @@ def _resolve_context(
+                     name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
++                        if commands is not None:
++                            commands.clear()
+                         return ctx
+ 
++                    if commands is not None:
++                        commands.append(name)
++
+                     with cmd.make_context(
+                         name, args, parent=ctx, resilient_parsing=True
+                     ) as sub_ctx:
+@@ -728,8 +769,13 @@ def _resolve_context(
+                         name, cmd, args = command.resolve_command(ctx, args)
+ 
+                         if cmd is None:
++                            if commands is not None:
++                                commands.clear()
+                             return ctx
+ 
++                        if commands is not None:
++                            commands.append(name)
++
+                         with cmd.make_context(
+                             name,
+                             args,

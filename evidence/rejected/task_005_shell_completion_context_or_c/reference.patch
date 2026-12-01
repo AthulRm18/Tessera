@@ -1,88 +1,113 @@
 diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
-index 9cf2314..2ba1e63 100644
+index 9cf2314..c09d78f 100644
 --- a/src/click/shell_completion.py
 +++ b/src/click/shell_completion.py
-@@ -52,6 +52,10 @@ def shell_complete(
-         echo(comp.complete().encode())
-         return 0
+@@ -14,6 +14,7 @@ from .core import Option
+ from .core import Parameter
+ from .core import ParameterSource
+ from .utils import echo
++from .utils import make_str
  
-+    if instruction == "complete_context":
-+        echo(comp.complete_context().encode("ascii"))
-+        return 0
+ 
+ def shell_complete(
+@@ -101,6 +102,17 @@ class CompletionItem(t.Generic[_ValueT_co]):
+         return self._info.get(name)
+ 
+ 
++def _normalize_completion(item: CompletionItem[t.Any]) -> CompletionItem[t.Any]:
++    """Normalize byte-valued shell completion text without changing metadata."""
++    if isinstance(item.value, bytes):
++        item.value = make_str(item.value)
 +
-     return 1
++    if isinstance(item.help, bytes):
++        item.help = make_str(item.help)
++
++    return item
++
++
+ # Only Bash >= 4.4 has the nosort option.
+ _SOURCE_BASH = """\
+ %(complete_func)s() {
+@@ -360,9 +372,54 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
++        used_commands: dict[Context, list[str]] = {}
++        ctx = _resolve_context(
++            self.cli, self.ctx_args, self.prog_name, args, used_commands
++        )
+         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        items = [_normalize_completion(item) for item in obj.shell_complete(ctx, incomplete)]
++
++        # A chain command also provides its parent group's command completions.
++        # Parameter and option-name completion must keep their original order.
++        group_ctx = None
++
++        if obj is ctx.command and not (
++            "--" not in args and _start_of_option(ctx, incomplete)
++        ):
++            if isinstance(ctx.command, Group) and ctx.command.chain:
++                group_ctx = ctx
++            elif (
++                ctx.parent is not None
++                and isinstance(ctx.parent.command, Group)
++                and ctx.parent.command.chain
++            ):
++                group_ctx = ctx.parent
++
++        if group_ctx is None or not used_commands.get(group_ctx):
++            return items
++
++        group = t.cast("Group", group_ctx.command)
++        visible_names = []
++
++        for name in group.list_commands(group_ctx):
++            command = group.get_command(group_ctx, name)
++
++            if command is not None and not command.hidden:
++                visible_names.append(name)
++
++        indices = [
++            i
++            for i, item in enumerate(items)
++            if item.type == "plain" and item.value in visible_names
++        ]
++        commands = [items[i] for i in indices]
++        used = used_commands[group_ctx]
++        commands.sort(key=lambda item: item.value in used)
++
++        for i, item in zip(indices, commands):
++            items[i] = item
++
++        return items
  
- 
-@@ -384,6 +388,37 @@ class ShellComplete:
-         out = [self.format_completion(item) for item in completions]
+     def format_completion(self, item: CompletionItem[str]) -> str:
+         """Format a completion item into the form recognized by the
+@@ -381,7 +438,7 @@ class ShellComplete:
+         """
+         args, incomplete = self.get_completion_args()
+         completions = self.get_completions(args, incomplete)
+-        out = [self.format_completion(item) for item in completions]
++        out = [self.format_completion(_normalize_completion(item)) for item in completions]
          return "\n".join(out)
  
-+    def complete_context(self) -> str:
-+        """Produce structured completion items and the resolved command chain."""
-+        import json
-+
-+        from .utils import format_filename
-+
-+        args, incomplete = self.get_completion_args()
-+        completions = self.get_completions(args.copy(), incomplete)
-+        commands: list[str] = []
-+        _resolve_context(
-+            self.cli, dict(self.ctx_args), self.prog_name, args, commands
-+        )
-+        items = [
-+            {
-+                "value": item.value,
-+                "type": item.type,
-+                "help": item.help,
-+                "display": (
-+                    format_filename(item.value, shorten=False)
-+                    if item.type in ("file", "dir")
-+                    else item.value
-+                ),
-+            }
-+            for item in completions
-+        ]
-+        return json.dumps(
-+            {"commands": commands, "items": items},
-+            ensure_ascii=True,
-+            separators=(",", ":"),
-+        )
-+
  
- class BashComplete(ShellComplete):
-     """Shell completion for Bash."""
-@@ -693,6 +728,7 @@ def _resolve_context(
+@@ -693,6 +750,7 @@ def _resolve_context(
      ctx_args: cabc.MutableMapping[str, t.Any],
      prog_name: str,
      args: list[str],
-+    commands: list[str] | None = None,
++    used_commands: dict[Context, list[str]] | None = None,
  ) -> Context:
      """Produce the context hierarchy starting with the command and
      traversing the complete arguments. This only follows the commands,
-@@ -714,8 +750,13 @@ def _resolve_context(
-                     name, cmd, args = command.resolve_command(ctx, args)
- 
-                     if cmd is None:
-+                        if commands is not None:
-+                            commands.clear()
-                         return ctx
- 
-+                    if commands is not None:
-+                        commands.append(name)
-+
-                     with cmd.make_context(
-                         name, args, parent=ctx, resilient_parsing=True
-                     ) as sub_ctx:
-@@ -728,8 +769,13 @@ def _resolve_context(
-                         name, cmd, args = command.resolve_command(ctx, args)
- 
+@@ -730,6 +788,9 @@ def _resolve_context(
                          if cmd is None:
-+                            if commands is not None:
-+                                commands.clear()
                              return ctx
  
-+                        if commands is not None:
-+                            commands.append(name)
++                        if used_commands is not None and name is not None:
++                            used_commands.setdefault(ctx, []).append(name)
 +
                          with cmd.make_context(
                              name,
