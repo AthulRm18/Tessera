@@ -24,19 +24,19 @@
 </p>
 
 <p align="center">
-  <a href="#-at-a-glance">At a glance</a> ·
-  <a href="#-try-it-in-one-command">Try it</a> ·
-  <a href="#-results">Results</a> ·
-  <a href="#-how-it-works">How it works</a> ·
-  <a href="#-the-5-tasks">The 5 tasks</a> ·
-  <a href="#-how-we-meet-the-judging-criteria">Judging criteria</a> ·
-  <a href="#-step-by-step-setup">Setup</a> ·
-  <a href="#-team">Team</a>
+  <a href="#at-a-glance">At a glance</a> ·
+  <a href="#try-it">Try it</a> ·
+  <a href="#results">Results</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#the-5-tasks">The 5 tasks</a> ·
+  <a href="#judging-criteria">Judging criteria</a> ·
+  <a href="#setup">Setup</a> ·
+  <a href="#team">Team</a>
 </p>
 
 ---
 
-## 💡 The idea
+## <img src="assets/icons/tools-sparkles.svg" width="24" height="24" alt=""> The idea
 
 To test an AI coding agent, you need good coding tasks: a clear request, a working reference solution, and tests that prove whether the job was done. Writing these by hand is slow, and tasks written by AI are often broken.
 
@@ -44,7 +44,9 @@ To test an AI coding agent, you need good coding tasks: a clear request, a worki
 
 We ran it on [`pallets/click`](https://github.com/pallets/click), a popular Python library. It produced **9 candidate tasks, rejected 4, and kept 5**. Every kept task passes the official Harbor checks, and nobody edited them by hand.
 
-## ⚡ At a glance
+<a id="at-a-glance"></a>
+
+## <img src="assets/icons/other-zap.svg" width="24" height="24" alt=""> At a glance
 
 | | |
 |---|---|
@@ -59,7 +61,9 @@ We ran it on [`pallets/click`](https://github.com/pallets/click), a popular Pyth
 
 ---
 
-## 🚀 Try it in one command
+<a id="try-it"></a>
+
+## <img src="assets/icons/playback-play.svg" width="24" height="24" alt=""> Try it in one command
 
 You only need **Linux (or WSL2) and Docker**. No Python, no Harbor, no API key.
 
@@ -92,7 +96,9 @@ This starts from an empty container, installs everything, and then:
 
 ---
 
-## 📊 Results
+<a id="results"></a>
+
+## <img src="assets/icons/metrics-chart-bar.svg" width="24" height="24" alt=""> Results
 
 These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-37`). Each one links back to saved files in [`evidence/`](evidence/): [`run_summary.json`](evidence/runs/batch3/run_summary.json) and each task's `validation_report.json`.
 
@@ -112,7 +118,9 @@ Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full 
 
 ---
 
-## 🔧 How it works
+<a id="how-it-works"></a>
+
+## <img src="assets/icons/tools-settings.svg" width="24" height="24" alt=""> How it works
 
 ```mermaid
 flowchart LR
@@ -124,7 +132,7 @@ flowchart LR
     F --> G["7. Official Harbor check<br/>+ not already in Click"]
     G --> H["8. Blind AI<br/>tries to solve it"]
     H --> I["9. Make sure tasks<br/>are all different"]
-    I --> J["✅ Package"]
+    I --> J["Package"]
 ```
 
 ### The checks, in plain words
@@ -143,17 +151,19 @@ All settings (which repo, which thresholds) live in [config.yaml](config.yaml) a
 
 ---
 
-## 📦 The 5 tasks
+<a id="the-5-tasks"></a>
+
+## <img src="assets/icons/money-package.svg" width="24" height="24" alt=""> The 5 tasks
 
 All five are in [`samples/`](samples/), exactly as the pipeline produced them.
 
 | Task | What the AI agent has to build | Files changed | Bugs caught | `nop` / `oracle` | Blind AI |
 |---|---|---|---:|:---:|:---:|
-| [`task_001`](samples/task_001_types_parameter_va/) | `aliases=` for `click.Choice`: extra words that map to existing choices | `types.py` | 11/11 | 0.0 / 1.0 | ✅ |
-| [`task_002`](samples/task_002_termui_custom_param/) | `max_invalid_attempts=` for `click.prompt`: stop asking after N bad answers | `termui.py` | 4/4 | 0.0 / 1.0 | ✅ |
-| [`task_003`](samples/task_003_decorators_option_inter/) | `@exclusive_options(...)`: options that can't be used together | `decorators.py`, `core.py`, `__init__.py` | 11/12 | 0.0 / 1.0 | ✅ |
-| [`task_007`](samples/task_007_globals_idempotency/) | `get_context_chain()`, plus help text written only once per key | `globals.py`, `formatting.py` | 3/3 | 0.0 / 1.0 | ✅ |
-| [`task_009`](samples/task_009_exceptions_context_or_c/) | Errors in chained subcommands say which command failed | `exceptions.py`, `types.py` | 6/6 | 0.0 / 1.0 | ✅ |
+| [`task_001`](samples/task_001_types_parameter_va/) | `aliases=` for `click.Choice`: extra words that map to existing choices | `types.py` | 11/11 | 0.0 / 1.0 | <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> |
+| [`task_002`](samples/task_002_termui_custom_param/) | `max_invalid_attempts=` for `click.prompt`: stop asking after N bad answers | `termui.py` | 4/4 | 0.0 / 1.0 | <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> |
+| [`task_003`](samples/task_003_decorators_option_inter/) | `@exclusive_options(...)`: options that can't be used together | `decorators.py`, `core.py`, `__init__.py` | 11/12 | 0.0 / 1.0 | <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> |
+| [`task_007`](samples/task_007_globals_idempotency/) | `get_context_chain()`, plus help text written only once per key | `globals.py`, `formatting.py` | 3/3 | 0.0 / 1.0 | <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> |
+| [`task_009`](samples/task_009_exceptions_context_or_c/) | Errors in chained subcommands say which command failed | `exceptions.py`, `types.py` | 6/6 | 0.0 / 1.0 | <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> |
 
 Each task covers a different kind of behaviour: validation rules, custom parameter types, option interaction, idempotency, and command chaining.
 
@@ -180,7 +190,7 @@ task_XXX_.../
 
 </details>
 
-### ❌ What got rejected (and why)
+### <img src="assets/icons/indicators-circle-x.svg" width="20" height="20" alt=""> What got rejected (and why)
 
 Rejecting bad tasks is the point. These 4 were thrown out automatically in the same run:
 
@@ -195,25 +205,29 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 
 ---
 
-## 🏆 How we meet the judging criteria
+<a id="judging-criteria"></a>
+
+## <img src="assets/icons/identity-shield-check.svg" width="24" height="24" alt=""> How we meet the judging criteria
 
 | Hackathon criterion | What we did | Where to check |
 |---|---|---|
-| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#-try-it-in-one-command), [clean container log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
+| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#try-it), [clean container log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
 | **2. Validity & Validation Evidence** | All 5 tasks pass `nop = 0.0` / `oracle = 1.0`. Mutation testing 35/36. All 2,434 existing tests still pass. Rejections are logged, not hidden. | [`evidence/`](evidence/), [docs/VALIDATION.md](docs/VALIDATION.md) |
 | **3. Task Quality & Novelty** | Real new features (no bug fixes). Checked against Click's latest code. 5 different behaviour types, 3 tasks touching multiple modules. A blind AI solved each from the instructions alone. Why each feature is realistic, with real Click requests where they exist (and an honest note on the weakest one). | [`samples/`](samples/), [distinctness matrix](evidence/distinctness_matrix.json), [why these features are realistic](docs/TECHNICAL_EXPLANATION.md#why-these-features-are-realistic) |
 
 **Required deliverables:**
 
-- ✅ Runnable source code with setup instructions: this README
-- ✅ At least 5 accepted tasks from `pallets/click`: [`samples/`](samples/)
-- ✅ Validation evidence, logs, failure cases and manual fixes: [`evidence/`](evidence/), [MANUAL_STEPS.md](MANUAL_STEPS.md)
-- ✅ Technical explanation: [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md)
-- ✅ All models and tools declared: [docs/MODELS.md](docs/MODELS.md)
+- <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> Runnable source code with setup instructions: this README
+- <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> At least 5 accepted tasks from `pallets/click`: [`samples/`](samples/)
+- <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> Validation evidence, logs, failure cases and manual fixes: [`evidence/`](evidence/), [MANUAL_STEPS.md](MANUAL_STEPS.md)
+- <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> Technical explanation: [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md)
+- <img src="assets/icons/indicators-circle-check.svg" width="16" height="16" alt="yes"> All models and tools declared: [docs/MODELS.md](docs/MODELS.md)
 
 ---
 
-## 🛠️ Step-by-step setup
+<a id="setup"></a>
+
+## <img src="assets/icons/code-terminal.svg" width="24" height="24" alt=""> Step-by-step setup
 
 **You need:** Python `3.12+` (needed by Harbor `0.25.0`; Tessera itself also runs on `3.11`), [`uv`](https://docs.astral.sh/uv/), `git`, Docker, and Harbor `0.25.0`.
 
@@ -253,9 +267,20 @@ From the menu you can do everything below without typing commands:
 
 Every menu action prints the command it runs, so you can repeat it by hand. Press `q` to quit.
 
-**Prefer plain commands?** These do the same things:
+**Prefer plain commands?** These do the same things without the menu. Already ran the block above? Skip the setup part and start from `cd ~/Tessera`.
 
 ```bash
+# Setup (once): get the code and the target repo, build the Docker image, install
+cd ~
+git clone https://github.com/AthulRm18/Tessera.git
+cd Tessera
+git clone https://github.com/pallets/click.git target_repo
+git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
+uv sync --frozen --extra dev
+
+# Check our work (no API key, no cost); run these from inside ~/Tessera
+cd ~/Tessera
 uv run tessera doctor                                   # check the setup
 uv run pytest tests/ -v                                 # run our own tests
 uv run tessera verify samples/                          # re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
@@ -294,7 +319,7 @@ uv run tessera run -n 5 -o jobs/my_batch
 
 ---
 
-## 🤖 AI models used
+## <img src="assets/icons/code-server-cog.svg" width="24" height="24" alt=""> AI models used
 
 | Role | Model |
 |---|---|
@@ -306,7 +331,7 @@ Model names come from environment variables, never from code. Every AI call is c
 
 ---
 
-## 📚 Documentation
+## <img src="assets/icons/documents-library.svg" width="24" height="24" alt=""> Documentation
 
 | Document | What's in it |
 |---|---|
@@ -321,7 +346,7 @@ Model names come from environment variables, never from code. Every AI call is c
 
 ---
 
-## 🧩 Open-source we reused
+## <img src="assets/icons/other-puzzle.svg" width="24" height="24" alt=""> Open-source we reused
 
 | Component | Version | License | Used for |
 |---|---|---|---|
@@ -337,10 +362,13 @@ Model names come from environment variables, never from code. Every AI call is c
 | google-genai | `>=1.0.0` | Apache-2.0 | Google Gemini model client |
 | brainless component registry | design reference | MIT | Layout ideas for `tessera ui` (no code copied, [D-027](docs/DECISIONS.md)) |
 | Figtree font | Bold 700 | SIL OFL 1.1 | Logo wordmark (converted to shapes, no font file shipped) |
+| [Rune Icons](https://www.runeicons.com) | npm `runeicons` `0.1.0` | Apache-2.0 | README section icons in [`assets/icons/`](assets/icons/) (outline style, recoloured; [license](assets/icons/LICENSE)) |
 
 ---
 
-## 👥 Team
+<a id="team"></a>
+
+## <img src="assets/icons/identity-users.svg" width="24" height="24" alt=""> Team
 
 **Infinite Loops**
 
