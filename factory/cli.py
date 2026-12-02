@@ -25,6 +25,11 @@ app = typer.Typer(
         "Tessera — turn a codebase into validated coding tasks for evaluating AI.\n\n"
         "Only ships tasks that pass proof (G1–G7, N1, and Harbor nop/oracle)."
     ),
+    epilog=(
+        "Tessera is installed inside the project's .venv, so run every command as "
+        "`uv run tessera <command>` (for example `uv run tessera doctor`), "
+        "or activate .venv first."
+    ),
     no_args_is_help=False,
 )
 console = Console()
@@ -274,7 +279,7 @@ def doctor(
         all_ok = False
         table.add_row("Env vars (live LLM)", "[red]✗ FAIL[/red]", env_detail, "Copy .env.example to .env and set API key & distinct models")
     else:
-        table.add_row("Env vars (live LLM)", "[cyan]ℹ OPTIONAL[/cyan]", env_detail, "Copy .env.example to .env only for live 'tessera run'")
+        table.add_row("Env vars (live LLM)", "[cyan]ℹ OPTIONAL[/cyan]", env_detail, "Copy .env.example to .env only for live 'uv run tessera run'")
 
     console.print(table)
     if not all_ok:
@@ -487,6 +492,21 @@ def _check_pair_distinctness(
 
 # ── run ────────────────────────────────────────────────────────────────────
 
+def _holds_earlier_tasks(out_root: Path) -> bool:
+    """True when an output folder already has packaged tasks, which a new run must not overwrite."""
+    return any(
+        (out_root / sub).is_dir() and any(p.is_dir() for p in (out_root / sub).iterdir())
+        for sub in ("packages", "samples")
+    )
+
+
+def timestamped_dir(base: str) -> str:
+    """A new output folder name for every run, e.g. jobs/demo_replay_20261202-143005."""
+    from datetime import datetime
+
+    return f"{base}_{datetime.now():%Y%m%d-%H%M%S}"
+
+
 @app.command()
 def run(
     n: int = typer.Option(5, "-n", help="Target number of accepted tasks"),
@@ -503,6 +523,13 @@ def run(
     ),
 ) -> None:
     """Plan, generate, validate (G1–G7, N1, Harbor nop/oracle), and package N accepted tasks."""
+    if output_dir and not run_id and _holds_earlier_tasks(Path(output_dir)):
+        console.print(
+            f"[red]{escape(output_dir)} already holds tasks from an earlier run, and Tessera never overwrites them. "
+            f"Choose a new folder with -o (for example -o {escape(timestamped_dir(output_dir))}), "
+            "or delete this one first.[/red]"
+        )
+        raise typer.Exit(1)
     import shutil
     import sys
     import time
@@ -541,7 +568,7 @@ def run(
     if not cfg.repo.docker_image and not unsafe_native:
         console.print(
             "[red]repo.docker_image is empty, so generated patches and tests would run directly on this "
-            "machine. Set repo.docker_image (see `tessera doctor`) or pass --unsafe-native to accept that.[/red]"
+            "machine. Set repo.docker_image (see `uv run tessera doctor`) or pass --unsafe-native to accept that.[/red]"
         )
         raise typer.Exit(1)
     if not replay:
@@ -549,8 +576,8 @@ def run(
         if not env_ok:
             console.print(
                 f"[red]Live generation needs a real LLM provider, two distinct models and an API key ({env_detail}). "
-                "Copy .env.example to .env and fill it in (check with `tessera doctor --live`), "
-                "or use `tessera run -n 1 --replay` to replay cached responses at $0.[/red]"
+                "Copy .env.example to .env and fill it in (check with `uv run tessera doctor --live`), "
+                "or use `uv run tessera run -n 1 --replay` to replay cached responses at $0.[/red]"
             )
             raise typer.Exit(1)
     if cache_dir:
@@ -611,7 +638,7 @@ def run(
             else:
                 baseline = run_tests(Path(cfg.repo.path), cfg.repo.test_cmd, cfg.repo.timeout_s, cfg.repo.result_format)
             if not baseline.passed:
-                console.print(f"[red bold]✗ Baseline failed ({baseline.n_failed} failed). Hint: run 'tessera doctor' or check target_repo.[/red bold]")
+                console.print(f"[red bold]✗ Baseline failed ({baseline.n_failed} failed). Hint: run 'uv run tessera doctor' or check target_repo.[/red bold]")
                 raise typer.Exit(code=1)
             console.print(f"  [green]✓ Baseline passed: {baseline.n_passed} tests ({baseline.duration_s:.1f}s)[/green]")
 
@@ -1121,10 +1148,11 @@ def report(
 def demo(
     replay: bool = typer.Option(False, "--replay", help="Replay a real cached task offline (task_001)"),
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
-    output_dir: str = typer.Option("jobs/demo_replay", "--output-dir", "-o", help="Output directory"),
+    output_dir: str = typer.Option("", "--output-dir", "-o", help="Output directory (default: a new jobs/demo_replay_<time> folder)"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show verbose logs"),
 ) -> None:
     """Demo command (`--replay` runs task_001 offline at $0; live runs generate 1 task)."""
+    output_dir = output_dir or timestamped_dir("jobs/demo_replay")
     run(
         n=1,
         run_id="",

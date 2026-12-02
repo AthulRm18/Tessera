@@ -29,6 +29,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from factory.cli import timestamped_dir
 from factory.config import FactoryConfig
 
 # Palette: Tessera pink and warm neutrals (assets/brand.json) in place of Claude's terracotta.
@@ -128,6 +129,17 @@ def with_task_count(action: Action, n: int) -> Action:
     """Copy of a generate action with its `-n` value set to n."""
     args = list(action.args)
     args[args.index("-n") + 1] = str(n)
+    return replace(action, args=tuple(args))
+
+
+def with_fresh_output(action: Action) -> Action:
+    """Copy of an action whose `-o` folder gets the current time, so running it again never
+    collides with the tasks an earlier run left there."""
+    args = list(action.args)
+    if "-o" not in args:
+        return action
+    i = args.index("-o") + 1
+    args[i] = timestamped_dir(args[i])
     return replace(action, args=tuple(args))
 
 
@@ -678,6 +690,7 @@ def main(
                     console.print(result_line("cancelled"))
                     continue
                 action = with_task_count(action, count)
+            action = with_fresh_output(action)
             if not action.confirm or confirm(console, action, config_path, ask):
                 run_action(console, action, config_path)
             else:

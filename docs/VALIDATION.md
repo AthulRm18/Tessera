@@ -151,7 +151,7 @@ harbor run -p samples/task_001_types_parameter_va -a nop -k 1 -o jobs/verify_nop
 harbor run -p samples/task_001_types_parameter_va -a oracle -k 1 -o jobs/verify_oracle --no-delete -y
 
 # 4. Replay Batch 2's first accepted task offline from saved AI answers ($0, uses evidence/demo_cache_task001/)
-uv run tessera run -n 1 --replay -o jobs/demo_replay
+uv run tessera run -n 1 --replay -o jobs/demo_replay_$(date +%Y%m%d-%H%M%S)   # a new folder each time
 
 # 5. Generate a new batch for real (needs an API key in .env; Batch 3 was made with exactly this)
 uv run tessera run -n 5 -o jobs/batch3
