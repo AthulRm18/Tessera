@@ -73,7 +73,7 @@ In words:
 ## 3. How the code is built
 
 - **Settings live in config, not code.** The target repo (`./target_repo`), base commit, test command, `120s` timeout, Docker image (`tessera-click-hardened:cf19179`), behaviour kinds, check thresholds and budget limits all come from `config.yaml`. The Click-specific prompts (`factory/planner.py`, `factory/generator.py`) and the Dockerfile template (`factory/packager.py`) are the Track 1 defaults.
-- **Harbor is found automatically** (`factory/verify.py`, `factory/generator.py`): from `PATH`, or from `TESSERA_HARBOR_CMD` (for example `wsl harbor`), with a WSL2 fallback on Windows. No user-specific paths.
+- **Harbor is found automatically** (`factory/verify.py`, `factory/generator.py`): from `PATH`, or from `TESSERA_HARBOR_CMD` (for example `wsl ~/.local/bin/harbor`), with a WSL2 fallback on Windows that finds Harbor in `~/.local/bin` by itself. No user-specific paths.
 - **One door for all AI calls** (`factory/llm.py`). Every call goes through `call_llm(...)`. Model names come from environment variables (`LLM_MODEL`, `LLM_SOLVER_MODEL`). Every answer is cached on disk by a SHA-256 key; the key ignores things that change between runs (durations, temp paths, timestamps, ports, memory addresses, run IDs, set order). Rate-limit (`429`) errors and timeouts are retried with growing waits. Tokens and cost go into a usage ledger (`UsageLedger`).
 - **Everything runs in isolation.** Each patch and test run happens in a throwaway git worktree at the base commit (`base_ref`). Test suites and Harbor runs happen in Docker with the network turned off (`docker run --network none`).
 

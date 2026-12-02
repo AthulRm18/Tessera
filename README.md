@@ -240,7 +240,7 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 > **No API key is needed to check our work.** Everything except generating brand-new tasks costs nothing and needs no `.env` file.
 
 ```bash
-# Get the code and the target repo at the pinned commit, build the Docker image the
+# Linux / WSL2. Get the code and the target repo at the pinned commit, build the Docker image the
 # tasks run in, install, and open the Tessera menu. Each step runs only if the one
 # before it worked.
 cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
@@ -252,6 +252,26 @@ cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
 ```
 
 If `~/Tessera` already exists, `git clone` stops with "already exists": either `cd ~/Tessera && uv run tessera` to use it, or delete it and paste the block again.
+
+<details>
+<summary><b>On Windows (PowerShell 7)?</b> The blocks on this page are for Linux and WSL2. Use this one instead.</summary>
+
+Docker Desktop must be running, and Harbor installed inside WSL2 (Tessera finds it there by itself).
+
+```powershell
+cd ~ &&
+  git clone -c core.longpaths=true https://github.com/AthulRm18/Tessera.git &&
+  cd Tessera &&
+  git clone https://github.com/pallets/click.git target_repo &&
+  git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 &&
+  docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment &&
+  uv sync --frozen --extra dev &&
+  uv run tessera
+```
+
+The plain commands below work the same in PowerShell, except the new-folder names: write `-o "jobs/demo_replay_$(Get-Date -Format yyyyMMdd-HHmmss)"` instead of `$(date +%Y%m%d-%H%M%S)`.
+
+</details>
 
 From the menu you can do everything below without typing commands:
 
@@ -271,7 +291,7 @@ Every menu action prints the command it runs, so you can repeat it by hand. Pres
 **Prefer plain commands?** These do the same things without the menu. Already ran the block above? Skip the setup part and start from `cd ~/Tessera`.
 
 ```bash
-# Setup (once): get the code and the target repo, build the Docker image, install
+# Linux / WSL2. Setup (once): get the code and the target repo, build the Docker image, install
 cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
   && git clone https://github.com/pallets/click.git target_repo \
   && git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
@@ -296,7 +316,7 @@ uv run tessera run -n 5 -o jobs/my_batch_$(date +%Y%m%d-%H%M%S)
 <summary><b>Good to know</b></summary>
 
 - **Internet:** only needed to build the Docker image (it downloads Click). All tests then run with the network turned off (`--network none`). `task.toml` keeps Harbor's default network setting because Harbor 0.25's local Docker driver refuses `no-network` ([D-017](docs/DECISIONS.md)).
-- **Harbor location:** Tessera finds `harbor` on your `PATH`, or you can set `TESSERA_HARBOR_CMD` (for example `TESSERA_HARBOR_CMD="wsl harbor"` on Windows).
+- **Harbor location:** Tessera finds `harbor` on your `PATH`. On Windows it also finds Harbor installed inside WSL2 by itself, so leave `TESSERA_HARBOR_CMD` unset. Set it only if Harbor is somewhere else, with the full path (for example `TESSERA_HARBOR_CMD="wsl ~/.local/bin/harbor"`); plain `wsl harbor` fails because WSL does not look in `~/.local/bin`.
 - **Windows:** clone into a short folder path, or use `git clone -c core.longpaths=true ...`, because some evidence file paths are long.
 - **Menu:** `uv run tessera` opens the menu only in a real terminal. In a script, a pipe or CI it prints the command list instead, so it never waits for input.
 - **Replay:** replays the first task of the earlier Batch 2 run from [`evidence/demo_cache_task001/`](evidence/demo_cache_task001/). It is a single-task demo, not a full 5-task replay.
