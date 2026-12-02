@@ -29,6 +29,20 @@ console = Console()
 # Subprocess helper
 # ---------------------------------------------------------------------------
 
+# Names of host variables that may hold credentials (API keys, tokens, passwords).
+_SECRET_ENV_RE = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL", re.IGNORECASE)
+
+
+def subprocess_env(env: dict[str, str] | None = None) -> dict[str, str]:
+    """Host environment without credential-like variables, plus `env`.
+
+    These helpers run model-written code (tests, patches) on the host, so it must not
+    be able to read API keys. Variables passed explicitly in `env` are always kept.
+    """
+    clean = {k: v for k, v in os.environ.items() if not _SECRET_ENV_RE.search(k)}
+    return {**clean, **(env or {})}
+
+
 def run_cmd(
     cmd: str,
     cwd: str | Path,
@@ -40,7 +54,7 @@ def run_cmd(
     Never raises on non-zero exit — callers decide what to do.
     Returns (-1, "", error_msg) on timeout.
     """
-    merged = {**os.environ, **(env or {})}
+    merged = subprocess_env(env)
     try:
         result = subprocess.run(
             cmd,
@@ -67,7 +81,7 @@ def run_argv(
     env: dict[str, str] | None = None,
 ) -> tuple[int, str, str]:
     """Like run_cmd, but without a shell: use it whenever an argument comes from model output."""
-    merged = {**os.environ, **(env or {})}
+    merged = subprocess_env(env)
     try:
         result = subprocess.run(
             argv,

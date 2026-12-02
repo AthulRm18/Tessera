@@ -169,3 +169,33 @@ def test_run_refuses_native_execution_without_opt_in(tmp_path: Path, monkeypatch
 
     assert res.exit_code == 1
     assert "--unsafe-native" in res.output
+
+
+_PRINT_ENV = "import json, os; print(json.dumps(dict(os.environ)))"
+
+
+def test_subprocess_keeps_ordinary_and_explicit_variables(tmp_path: Path, monkeypatch) -> None:
+    import json
+    import sys
+
+    monkeypatch.setenv("TESSERA_PLAIN_SETTING", "kept")
+    rc, out, _ = real_run_argv([sys.executable, "-c", _PRINT_ENV], cwd=tmp_path, env={"PYTHONPATH": "x"})
+    seen = json.loads(out)
+    assert rc == 0
+    assert seen["TESSERA_PLAIN_SETTING"] == "kept"
+    assert seen["PYTHONPATH"] == "x"
+
+
+def test_subprocess_cannot_read_api_keys_or_tokens(tmp_path: Path, monkeypatch) -> None:
+    import json
+    import sys
+
+    from factory.repo import run_cmd
+
+    for name in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "DB_PASSWORD"):
+        monkeypatch.setenv(name, "leak-me")
+    _, out_argv, _ = real_run_argv([sys.executable, "-c", _PRINT_ENV], cwd=tmp_path)
+    _, out_cmd, _ = run_cmd(f'"{sys.executable}" -c "{_PRINT_ENV.replace(chr(34), chr(39))}"', cwd=tmp_path)
+    for out in (out_argv, out_cmd):
+        assert "leak-me" not in out
+        assert json.loads(out)  # the subprocess still ran and printed its environment
