@@ -67,6 +67,10 @@ def _make_sample(tmp_path: Path, task_id: str, report: dict[str, Any] | None) ->
     (pkg / "task.toml").write_text('schema_version = "1.4"\n', encoding="utf-8")
     (pkg / "instruction.md").write_text("# Add aliases\n", encoding="utf-8")
     (pkg / "solution" / "reference.patch").write_text(PATCH, encoding="utf-8")
+    (pkg / "tests" / "feature").mkdir(parents=True)
+    (pkg / "tests" / "fail_to_pass.json").write_text(json.dumps(["t::a", "t::b"]), encoding="utf-8")
+    (pkg / "tests" / "pass_to_pass.json").write_text(json.dumps(["old::x"]), encoding="utf-8")
+    (pkg / "tests" / "feature" / "test_aliases.py").write_text("def test_alias_maps():\n    assert True\n", encoding="utf-8")
     if report is not None:
         ev = tmp_path / "evidence" / task_id
         ev.mkdir(parents=True)
@@ -97,6 +101,8 @@ def test_non_interactive_prints_commands_and_never_reads_input(tmp_path: Path, m
     assert "Verified coding tasks for AI agents" in out and "Welcome" not in out
     assert "uv run tessera doctor" in out
     assert "uv run tessera run -n 1 --replay -o jobs/demo_replay" in out
+    assert "uv run pytest tests/ -q" in out
+    assert "uv run tessera run -n 1 -o jobs/ui_batch" in out
 
 
 def test_header_reads_latest_real_run_and_stacks_when_narrow(tmp_path: Path) -> None:
@@ -124,11 +130,12 @@ def test_header_reads_latest_real_run_and_stacks_when_narrow(tmp_path: Path) -> 
 
 def test_find_action_accepts_number_slash_name_and_unique_prefix(tmp_path: Path) -> None:
     actions = ui.build_actions(_cfg(tmp_path))
-    assert ui.find_action(actions, "4").slash == "/verify"  # type: ignore[union-attr]
+    assert ui.find_action(actions, "6").slash == "/verify"  # type: ignore[union-attr]
     assert ui.find_action(actions, "/results").key == "2"  # type: ignore[union-attr]
     assert ui.find_action(actions, "samples").key == "3"  # type: ignore[union-attr]
-    assert ui.find_action(actions, "/rep").key == "5"  # type: ignore[union-attr]
-    assert ui.find_action(actions, "/r") is None  # ambiguous: /results, /replay
+    assert ui.find_action(actions, "/rep").key == "7"  # type: ignore[union-attr]
+    assert ui.find_action(actions, "/gen").key == "8"  # type: ignore[union-attr]
+    assert ui.find_action(actions, "/re") is None  # ambiguous: /results, /rejected, /replay
     assert ui.find_action(actions, "9") is None
 
 
@@ -231,13 +238,18 @@ def test_sample_browser_reads_committed_files(tmp_path: Path, monkeypatch) -> No
     monkeypatch.chdir(tmp_path)
     _make_sample(tmp_path, "task_001_demo", ACCEPTED_REPORT)
     _make_sample(tmp_path, "task_002_noreport", None)
-    _feed(monkeypatch, ["/samples", "1", "i", "d", "b", "2", "b", "b", "q"])
+    _feed(monkeypatch, ["/samples", "1", "i", "t", "f", "d", "b", "2", "b", "b", "q"])
     console, buf = _console()
     ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=True)
     out = buf.getvalue()
     assert "Browse the 2 sample tasks" in out
     assert "9/9 mutants caught" in out
     assert "Add aliases" in out
+    assert "2 tests · new feature tests" in out
+    assert "1 tests · existing Click tests" in out
+    assert "def test_alias_maps" in out
+    assert "tests/feature/test_aliases.py" in out
+    assert 'schema_version = "1.4"' in out
     assert "extra = 3" in out
     assert "no recorded validation report" in out
 
@@ -252,3 +264,96 @@ def test_demo_keeps_native_execution_guard(monkeypatch) -> None:
     res = CliRunner().invoke(cli.app, ["demo", "--replay"])
     assert res.exit_code == 0, res.output
     assert seen["unsafe_native"] is False
+
+
+def test_tests_action_runs_pytest_not_tessera(tmp_path: Path, monkeypatch) -> None:
+    calls = _record_runs(monkeypatch)
+    _feed(monkeypatch, ["/tests", "q"])
+    console, buf = _console()
+    ui.main(_cfg(tmp_path), "custom.yaml", console=console, interactive=True)
+    assert calls[0][0][1:] == ["-m", "pytest", "tests/", "-q"]
+    assert "Bash(uv run pytest tests/ -q)" in buf.getvalue()
+
+
+def test_generate_asks_task_count_then_confirms(tmp_path: Path, monkeypatch) -> None:
+    calls = _record_runs(monkeypatch)
+    _feed(monkeypatch, ["/generate", "3", "1", "/generate", "99", "/generate", "", "2", "q"])
+    console, buf = _console()
+    ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=True)
+    out = buf.getvalue()
+    assert len(calls) == 1
+    assert calls[0][0][-7:] == ["run", "-n", "3", "-o", "jobs/ui_batch", "--config", "config.yaml"]
+    assert "uv run tessera run -n 3 -o jobs/ui_batch" in out
+    assert "costs money" in out
+    assert out.count("cancelled") == 2  # an out-of-range count, then "No" at the permission box
+
+
+def _make_rejected(root: Path, task_id: str, gate: str, with_files: bool) -> None:
+    folder = root / "evidence" / "rejected" / task_id
+    folder.mkdir(parents=True)
+    info = {
+        "title": "Bounded reads",
+        "reason": "Official Harbor check failed:\n nop reward=None",
+        "first_failing_gate": gate,
+        "gates": {"G1": {"passed": True}, gate: {"passed": False, "evidence": "crashed"}},
+    }
+    (folder / "rejected.json").write_text(json.dumps(info), encoding="utf-8")
+    if with_files:
+        (folder / "requirements.md").write_text("# Bounded reads requirement\n", encoding="utf-8")
+        (folder / "reference.patch").write_text(PATCH, encoding="utf-8")
+
+
+def test_rejected_browser_shows_failing_gate_reason_and_files(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    _make_rejected(tmp_path, "task_006_bounded", "G3", with_files=True)
+    _make_rejected(tmp_path, "task_008_nofiles", "G5", with_files=False)
+    _feed(monkeypatch, ["/rejected", "1", "r", "d", "b", "2", "r", "b", "b", "q"])
+    console, buf = _console()
+    ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=True)
+    out = buf.getvalue()
+    assert "task_006_bounded" in out and "failed at G3" in out and "failed at G5" in out
+    assert "Checks(task_006_bounded)  rejected" in out
+    assert "✘ G3 regressions" in out
+    assert "✗ Official Harbor check failed: nop reward=None" in out
+    assert "Bounded reads requirement" in out
+    assert "extra = 3" in out
+    assert "unknown choice" in out  # task_008 has no requirements.md
+
+
+def test_rejected_browser_reports_missing_folder(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    _feed(monkeypatch, ["/rejected", "q"])
+    console, buf = _console()
+    ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=True)
+    assert "no rejected tasks in evidence/rejected/" in buf.getvalue()
+
+
+def test_bare_tessera_opens_menu_only_at_a_terminal(monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from factory import cli
+
+    opened: list[str] = []
+    monkeypatch.setattr(cli, "ui", lambda config: opened.append(config))
+
+    monkeypatch.setattr(cli, "_interactive_terminal", lambda: True)
+    res = CliRunner().invoke(cli.app, [])
+    assert res.exit_code == 0, res.output
+    assert opened == ["config.yaml"]
+
+    monkeypatch.setattr(cli, "_interactive_terminal", lambda: False)
+    res = CliRunner().invoke(cli.app, [])
+    assert res.exit_code == 0, res.output
+    assert opened == ["config.yaml"]  # not opened again
+    assert "doctor" in res.output and "verify" in res.output
+
+
+def test_subcommands_never_open_the_menu(monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from factory import cli
+
+    monkeypatch.setattr(cli, "_interactive_terminal", lambda: True)
+    monkeypatch.setattr(cli, "ui", lambda config: pytest.fail("menu opened for a subcommand"))
+    monkeypatch.setattr(cli, "run", lambda **kwargs: None)
+    assert CliRunner().invoke(cli.app, ["demo", "--replay"]).exit_code == 0

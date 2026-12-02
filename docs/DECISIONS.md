@@ -115,7 +115,7 @@ Consequences: Both `harbor run -a nop` and `harbor run -a oracle` execute cleanl
 
 ### D-018 · Add OpenAI SDK (`openai`) and GPT-6 role split · 2026-11-29
 Context: Free-tier Gemini quota (`20` requests/day) blocked multi-task runs. OpenAI API access is active with GPT-6 models.
-Decision: Install official `openai` SDK (`>=3.0.0`, installed `3.60.0`), support `max_completion_tokens` and `OPENAI_REASONING_EFFORT=low` in `factory/llm.py`, and use `gpt-6-luna` (planner), `gpt-6.1-terra` (generator/repair), and `gpt-6.1-sol` (independent G7 solver).
+Decision: Install official `openai` SDK (`>=3.0.0`, installed `3.60.0`), support `max_completion_tokens` and `OPENAI_REASONING_EFFORT=low` in `factory/llm.py`, and use `gpt-6.1-terra` (planner/generator/repair) and `gpt-6.1-sol` (independent G7 solver).
 Alternatives: Stay on free-tier Gemini (`limit: 20/day`) or single-model generator+solver.
 Consequences: Zero daily request cap, independent G7 verification, and low estimated token cost (`~$1–$2` across 5 tasks).
 
@@ -169,7 +169,7 @@ Consequences: No new dependencies. Existing commands are unchanged; live generat
 
 ### D-027 · Restyle `tessera ui` after Claude Code's terminal components · 2026-12-01
 Context: The first `tessera ui` (D-026) read as a plain list. The team wanted the look of the Claude components in the MIT-licensed brainless registry (brainless.swerdlow.dev), which are React web components imitating Claude Code's terminal.
-Decision: Recreate their layouts in Rich, not their code: a two-column header with the title in the border and Tessera's tile mark; a slash menu (`/setup`, `/results`, `/samples`, `/verify`, `/replay`, accepting a number, name or unique prefix); a prompt between rules; the choice echoed on a grey bar; `⏺ Tool(arg)` / `⎿` result lines with elapsed time; each task's gates as a `✔`/`✘`/`◻` checklist; the reference patch as a numbered, tinted diff; and a permission box before the Docker actions (`/verify`, `/replay`). Violet replaces Claude's terracotta. The header's run numbers come from the latest non-replay `run_summary.json`.
+Decision: Recreate their layouts in Rich, not their code: a two-column header with the title in the border and Tessera's tile mark; a slash menu (`/setup`, `/results`, `/samples`, `/rejected`, `/tests`, `/verify`, `/replay`, `/generate`, accepting a number, name or unique prefix; bare `tessera` opens it in a real terminal); a prompt between rules; the choice echoed on a grey bar; `⏺ Tool(arg)` / `⎿` result lines with elapsed time; each task's gates as a `✔`/`✘`/`◻` checklist; the reference patch as a numbered, tinted diff; and a permission box before the slow or paid actions (`/verify`, `/replay`, `/generate`). Tessera pink (`#FF3D7F`) replaces Claude's terracotta. The header's run numbers come from the latest non-replay `run_summary.json`.
 Alternatives: Port the arrow-key radio group, slash-menu filtering and the animated thinking line. Rejected: raw key input and animation are the parts most likely to break on a judge's terminal, and the spinner would interleave with subprocess output.
 Consequences: Still Rich only, no new dependencies. Input stays line-based (type, then Enter).
 

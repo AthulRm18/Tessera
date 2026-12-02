@@ -3,8 +3,8 @@
 The layout borrows from Claude Code's terminal components (header, slash menu, prompt,
 tool call, todo list, diff, permission box) in Tessera's own colours. It stays light:
 plain Rich output and line input, no full-screen mode, no raw keys, no animation and
-no extra dependencies. Every action runs an existing `tessera` command as a subprocess
-with a timeout, and everything else only reads committed files.
+no extra dependencies. Every action runs an existing `tessera` (or `pytest`) command as a
+subprocess with a timeout, and everything else only reads committed files.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -25,6 +25,7 @@ from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.rule import Rule
+from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
@@ -50,6 +51,7 @@ EVIDENCE_DIR = Path("evidence")
 DEFAULT_CONFIG = "config.yaml"
 NARROW = 72
 DETAIL_MAX = 60
+MAX_NEW_TASKS = 10
 
 GATE_LABELS = {
     "G1": "G1 apply",
@@ -77,16 +79,20 @@ class Action:
     args: tuple[str, ...]
     timeout_s: float
     confirm: str = ""
+    program: str = "tessera"
+    ask_count: bool = False
 
 
 def build_actions(cfg: FactoryConfig) -> tuple[Action, ...]:
-    """Menu entries; an empty args tuple means the in-process sample browser."""
+    """Menu entries; an empty args tuple means an in-process browser (see BROWSERS)."""
     return (
         Action("1", "/setup", "Check my setup", "", ("doctor",), 300),
         Action("2", "/results", "View recorded results", "", ("report",), 120),
         Action("3", "/samples", "Browse sample tasks", "", (), 0),
+        Action("4", "/rejected", "Browse rejected tasks", "", (), 0),
+        Action("5", "/tests", "Run Tessera's own tests", "", ("tests/", "-q"), 1800, program="pytest"),
         Action(
-            "4",
+            "6",
             "/verify",
             "Verify samples (nop / oracle)",
             "Docker, Harbor",
@@ -96,7 +102,7 @@ def build_actions(cfg: FactoryConfig) -> tuple[Action, ...]:
             "The recorded clean-container check took about 8 minutes for all 5.",
         ),
         Action(
-            "5",
+            "7",
             "/replay",
             "Replay task_001 offline ($0)",
             "Docker, Harbor",
@@ -104,7 +110,25 @@ def build_actions(cfg: FactoryConfig) -> tuple[Action, ...]:
             3600,
             "Runs the full gate sequence for task_001 from the bundled LLM cache. No API key or cost.",
         ),
+        Action(
+            "8",
+            "/generate",
+            "Generate new tasks (live)",
+            "API key, Docker, Harbor",
+            ("run", "-n", "1", "-o", "jobs/ui_batch"),
+            14400,
+            "Calls your LLM provider with the key in .env, so it costs money: our 5-task batch cost "
+            "about $0.98 and took 45 minutes. Check the key first with /setup or `uv run tessera doctor --live`.",
+            ask_count=True,
+        ),
     )
+
+
+def with_task_count(action: Action, n: int) -> Action:
+    """Copy of a generate action with its `-n` value set to n."""
+    args = list(action.args)
+    args[args.index("-n") + 1] = str(n)
+    return replace(action, args=tuple(args))
 
 
 def find_action(actions: tuple[Action, ...], choice: str) -> Action | None:
@@ -121,8 +145,14 @@ def find_action(actions: tuple[Action, ...], choice: str) -> Action | None:
 
 def command_text(action: Action, config_path: str) -> str:
     """The equivalent shell command, shown so judges can rerun it by hand."""
-    extra = "" if config_path == DEFAULT_CONFIG else f" --config {config_path}"
-    return f"uv run tessera {' '.join(action.args)}{extra}"
+    extra = "" if config_path == DEFAULT_CONFIG or action.program != "tessera" else f" --config {config_path}"
+    return f"uv run {action.program} {' '.join(action.args)}{extra}"
+
+
+def action_argv(action: Action, config_path: str) -> list[str]:
+    if action.program == "tessera":
+        return [sys.executable, "-m", "factory.cli", *action.args, "--config", config_path]
+    return [sys.executable, "-m", action.program, *action.args]
 
 
 # ── data (read-only) ───────────────────────────────────────────────────────
@@ -280,7 +310,7 @@ def result_line(message: str, ok: bool | None = None) -> Text:
 def run_action(console: Console, action: Action, config_path: str) -> int:
     """Run one tessera command in a child process; failures return to the menu."""
     console.print(tool_line("Bash", command_text(action, config_path)))
-    argv = [sys.executable, "-m", "factory.cli", *action.args, "--config", config_path]
+    argv = action_argv(action, config_path)
     start = time.monotonic()
     try:
         code = subprocess.run(argv, timeout=action.timeout_s, check=False).returncode
@@ -442,16 +472,64 @@ def render_diff(patch: str, width: int) -> Group:
 # ── sample browser ─────────────────────────────────────────────────────────
 
 
+def _read_markdown(console: Console, path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    console.print(tool_line("Read", path.as_posix()))
+    console.print(result_line(f"{len(text.splitlines())} lines"))
+    console.print(Markdown(text))
+
+
+def _read_code(path: Path, lexer: str) -> Group:
+    text = path.read_text(encoding="utf-8")
+    return Group(
+        tool_line("Read", path.as_posix()),
+        result_line(f"{len(text.splitlines())} lines"),
+        Syntax(text, lexer, theme="ansi_dark", line_numbers=True, background_color="default"),
+    )
+
+
+def render_tests(pkg: Path) -> Group:
+    """The package's test lists (counts) and its feature test files."""
+    tests = pkg / "tests"
+    parts: list[RenderableType] = []
+    for name, meaning in (
+        ("fail_to_pass.json", "new feature tests: fail before the change, pass after it"),
+        ("pass_to_pass.json", "existing Click tests that must keep passing"),
+    ):
+        path = tests / name
+        count = len(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else 0
+        parts.append(tool_line("Read", path.as_posix()))
+        parts.append(result_line(f"{count} tests · {meaning}" if path.exists() else "missing", None if path.exists() else False))
+    for path in sorted((tests / "feature").glob("*.py")):
+        parts.append(Text())
+        parts.append(_read_code(path, "python"))
+    return Group(*parts)
+
+
+def render_files(pkg: Path) -> Group:
+    """Every file in the package with its size, then task.toml."""
+    files = sorted(p for p in pkg.rglob("*") if p.is_file())
+    listing = Text()
+    for path in files:
+        listing.append(f"    {path.relative_to(pkg).as_posix():<44}", style=FG)
+        listing.append(f"{path.stat().st_size:>8,} B\n", style=GRAY)
+    parts: list[RenderableType] = [tool_line("List", pkg.as_posix()), result_line(f"{len(files)} files"), listing]
+    toml = pkg / "task.toml"
+    if toml.exists():
+        parts.append(_read_code(toml, "toml"))
+    return Group(*parts)
+
+
 def show_task(console: Console, pkg: Path, ask: Ask) -> None:
     console.print(render_task(pkg.name, load_report(pkg.name)))
     while True:
-        choice = ask("i instructions · d reference diff · b back")
+        choice = ask("i instructions · t tests · d reference diff · f files · b back")
         if choice in ("i", "/i"):
-            path = pkg / "instruction.md"
-            text = path.read_text(encoding="utf-8")
-            console.print(tool_line("Read", path.as_posix()))
-            console.print(result_line(f"{len(text.splitlines())} lines"))
-            console.print(Markdown(text))
+            _read_markdown(console, pkg / "instruction.md")
+        elif choice in ("t", "/t"):
+            console.print(render_tests(pkg))
+        elif choice in ("f", "/f"):
+            console.print(render_files(pkg))
         elif choice in ("d", "/d"):
             console.print(render_diff((pkg / "solution" / "reference.patch").read_text(encoding="utf-8"), console.width))
         elif choice in ("b", "/b", ""):
@@ -482,6 +560,76 @@ def browse_samples(console: Console, cfg: FactoryConfig, ask: Ask) -> None:
             show_task(console, samples[int(choice) - 1], ask)
         else:
             console.print(result_line("unknown choice"))
+
+
+# ── rejected browser ───────────────────────────────────────────────────────
+
+
+def list_rejected(evidence_dir: Path = EVIDENCE_DIR) -> list[tuple[Path, dict[str, Any]]]:
+    """Rejected candidates of the submitted run, each with its recorded rejected.json."""
+    root = evidence_dir / "rejected"
+    if not root.is_dir():
+        return []
+    return [
+        (d, json.loads((d / "rejected.json").read_text(encoding="utf-8")))
+        for d in sorted(root.iterdir())
+        if (d / "rejected.json").exists()
+    ]
+
+
+def show_rejected(console: Console, folder: Path, info: dict[str, Any], ask: Ask) -> None:
+    console.print(render_task(folder.name, {"accepted": False, "gates": info.get("gates") or {}}, folder.parent))
+    console.print(Text(f"  {info.get('title', '')}", style=FG))
+    console.print(result_line(" ".join(str(info.get("reason", "")).split()), False))
+    while True:
+        choice = ask("r requirements · d reference diff · b back")
+        if choice in ("r", "/r") and (folder / "requirements.md").exists():
+            _read_markdown(console, folder / "requirements.md")
+        elif choice in ("d", "/d") and (folder / "reference.patch").exists():
+            console.print(render_diff((folder / "reference.patch").read_text(encoding="utf-8"), console.width))
+        elif choice in ("b", "/b", ""):
+            return
+        else:
+            console.print(result_line("unknown choice"))
+
+
+def browse_rejected(console: Console, cfg: FactoryConfig, ask: Ask) -> None:
+    items = list_rejected()
+    if not items:
+        console.print(result_line(f"no rejected tasks in {(EVIDENCE_DIR / 'rejected').as_posix()}/", False))
+        return
+    while True:
+        rows = Text()
+        for i, (folder, info) in enumerate(items, 1):
+            rows.append(f"  {i}  ", style=ACCENT)
+            rows.append(f"{folder.name:<40}", style=FG)
+            rows.append(f"failed at {info.get('first_failing_gate', '-')}\n", style=GRAY)
+        console.print(rows, end="")
+        choice = ask("task number · b back")
+        if choice in ("b", "/b", ""):
+            return
+        if choice.isdigit() and 1 <= int(choice) <= len(items):
+            folder, info = items[int(choice) - 1]
+            console.print(render_user_message(folder.name, console.width))
+            show_rejected(console, folder, info, ask)
+        else:
+            console.print(result_line("unknown choice"))
+
+
+BROWSERS: dict[str, Callable[[Console, FactoryConfig, Ask], None]] = {
+    "/samples": browse_samples,
+    "/rejected": browse_rejected,
+}
+
+
+def ask_task_count(ask: Ask) -> int | None:
+    """How many tasks a live run should accept; None means go back."""
+    answer = ask(f"how many tasks to generate? 1–{MAX_NEW_TASKS} · Enter: 1 · b back")
+    if answer == "":
+        return 1
+    if answer.isdigit() and 1 <= int(answer) <= MAX_NEW_TASKS:
+        return int(answer)
+    return None
 
 
 # ── entry ──────────────────────────────────────────────────────────────────
@@ -522,8 +670,15 @@ def main(
                 continue
             console.print(render_user_message(action.label, console.width))
             if not action.args:
-                browse_samples(console, cfg, ask)
-            elif not action.confirm or confirm(console, action, config_path, ask):
+                BROWSERS[action.slash](console, cfg, ask)
+                continue
+            if action.ask_count:
+                count = ask_task_count(ask)
+                if count is None:
+                    console.print(result_line("cancelled"))
+                    continue
+                action = with_task_count(action, count)
+            if not action.confirm or confirm(console, action, config_path, ask):
                 run_action(console, action, config_path)
             else:
                 console.print(result_line("cancelled"))

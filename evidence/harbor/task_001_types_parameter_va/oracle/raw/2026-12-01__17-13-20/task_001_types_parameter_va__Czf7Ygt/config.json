@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "samples/task_001_types_parameter_va"
+    },
+    "trial_name": "task_001_types_parameter_va__Czf7Ygt",
+    "trials_dir": "jobs/raw_task001_oracle/2026-12-01__17-13-20",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "376adc25-20e8-45b9-b313-86cb3cafc41e"
+}

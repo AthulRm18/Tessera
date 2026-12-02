@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -24,19 +25,31 @@ app = typer.Typer(
         "Tessera — turn a codebase into validated coding tasks for evaluating AI.\n\n"
         "Only ships tasks that pass proof (G1–G7, N1, and Harbor nop/oracle)."
     ),
-    no_args_is_help=True,
+    no_args_is_help=False,
 )
 console = Console()
 
 
-@app.callback()
-def _force_utf8_output() -> None:
-    """Emit UTF-8 so status glyphs print on legacy Windows consoles (cp1252)."""
-    import sys
+def _interactive_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
 
+
+@app.callback(invoke_without_command=True)
+def _main(ctx: typer.Context) -> None:
+    """Emit UTF-8 so status glyphs print on legacy Windows consoles (cp1252).
+
+    Bare `tessera` opens the menu for a person at a terminal and prints help for scripts.
+    """
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    if ctx.invoked_subcommand is not None:
+        return
+    if _interactive_terminal():
+        ui(config="config.yaml")
+    else:
+        typer.echo(ctx.get_help())
+    raise typer.Exit()
 
 
 def _image_build_hint(cfg: FactoryConfig) -> str:
@@ -325,7 +338,9 @@ def _format_task_row(task_id: str, rep: dict[str, Any]) -> tuple[str, str, str, 
         short_fail = {
             "Precheck_patch": "Patch✗",
             "Precheck_shape": "Shape✗",
+            "Precheck_scope": "Scope✗",
             "Precheck_hygiene": "Hyg✗",
+            "Precheck_patch_hygiene": "PHyg✗",
             "Precheck_interface": "Iface✗",
             "Precheck_base_ratio": "Base✗",
             "G1": "G1✗",
@@ -1128,7 +1143,7 @@ def demo(
 def ui(
     config: str = typer.Option("config.yaml", "--config", "-c", help="Path to config.yaml"),
 ) -> None:
-    """Interactive menu: setup check, recorded results, sample browser, verify, offline replay."""
+    """Interactive menu (also opened by bare `tessera`): setup, results, accepted and rejected tasks, tests, verify, replay, generate."""
     from factory.ui import main
 
     resolved = _resolve_config_path(config)

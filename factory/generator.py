@@ -458,19 +458,61 @@ def generate_implementation_and_tests(
     return patch, test_code, test_filename
 
 
-def check_test_hygiene(test_code: str) -> tuple[bool, list[str]]:
-    """Deterministic check that feature tests avoid network, wall-clock timing, raw TTY, or unordered dependencies."""
-    violations: list[str] = []
-    banned_patterns = [
-        (r"\b(?:urllib\.request|requests\.(?:get|post|put|delete|Session)|httpx\.|aiohttp\.|socket\.)", "network call"),
-        (r"\btime\.(?:sleep|time|monotonic)\s*\(", "wall-clock timing"),
-        (r"\bdatetime\.(?:now|utcnow|today)\s*\(", "wall-clock datetime"),
-        (r"\.isatty\s*\(|\b(?:os|shutil)\.get_terminal_size\s*\(", "terminal detection"),
-        (r"\bassert\b[^\n]*\blist\s*\(\s*set\s*\(", "unordered set-to-list assertion"),
+# Banned in both feature tests and reference patches: the hackathon rules forbid tests that need
+# external network access or real credentials, and malicious code in the solution.
+_NETWORK_AND_SECRET_PATTERNS: list[tuple[str, str]] = [
+    (
+        r"\b(?:urllib\.request|urllib3|http\.client|ftplib|smtplib|httpx\.|aiohttp\.|socket\.)"
+        r"|\brequests\.(?:get|post|put|patch|delete|head|request|Session)\b",
+        "network call",
+    ),
+    (r"[\"'](?:curl|wget)[\"']|\b(?:curl|wget)\s+(?:-\S+\s+)*[\"']?https?://", "download command"),
+    (r"\b(?:OPENAI|ANTHROPIC|GEMINI|LLM)_API_KEY\b|\.ssh/|\.aws/credentials", "real credential"),
+]
+
+# Banned in feature tests only: the library under test may legitimately use these in its own code.
+_TEST_ONLY_PATTERNS: list[tuple[str, str]] = [
+    (r"\btime\.(?:sleep|time|monotonic)\s*\(", "wall-clock timing"),
+    (r"\bdatetime\.(?:now|utcnow|today)\s*\(", "wall-clock datetime"),
+    (r"\.isatty\s*\(|\b(?:os|shutil)\.get_terminal_size\s*\(", "terminal detection"),
+    (r"\bassert\b[^\n]*\blist\s*\(\s*set\s*\(", "unordered set-to-list assertion"),
+]
+
+_OUT_OF_SCOPE_SECURITY_TERMS = re.compile(
+    r"\b(?:exploit\w*|backdoor\w*|keylogger\w*|reverse[\s-]shells?|privilege[\s-]escalation|exfiltrat\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def _find_banned_patterns(code: str, patterns: list[tuple[str, str]]) -> list[str]:
+    """Return one violation per matched pattern, ignoring whole-line `#` comments."""
+    code = "\n".join(line for line in code.splitlines() if not line.lstrip().startswith("#"))
+    return [
+        f"Disallowed non-hermetic pattern ({label}) matched /{pat}/"
+        for pat, label in patterns
+        if re.search(pat, code)
     ]
-    for pat, label in banned_patterns:
-        if re.search(pat, test_code):
-            violations.append(f"Disallowed non-hermetic pattern ({label}) matched /{pat}/")
+
+
+def check_test_hygiene(test_code: str) -> tuple[bool, list[str]]:
+    """Deterministic check that feature tests avoid network, credentials, wall-clock timing, raw TTY, or unordered dependencies."""
+    violations = _find_banned_patterns(test_code, _NETWORK_AND_SECRET_PATTERNS + _TEST_ONLY_PATTERNS)
+    return (len(violations) == 0), violations
+
+
+def check_patch_hygiene(patch_text: str) -> tuple[bool, list[str]]:
+    """Deterministic check that lines added by the reference patch make no network calls and read no real credentials."""
+    added = "\n".join(
+        line[1:] for line in patch_text.splitlines() if line.startswith("+") and not line.startswith("+++")
+    )
+    violations = _find_banned_patterns(added, _NETWORK_AND_SECRET_PATTERNS)
+    return (len(violations) == 0), violations
+
+
+def check_plan_scope(plan: TaskPlan) -> tuple[bool, list[str]]:
+    """Reject plans whose title or description describe exploit or malware work (out of hackathon scope)."""
+    hits = sorted({m.group(0).lower() for m in _OUT_OF_SCOPE_SECURITY_TERMS.finditer(f"{plan.title}\n{plan.description}")})
+    violations = [f"Out-of-scope security term `{hit}` in plan title/description" for hit in hits]
     return (len(violations) == 0), violations
 
 
@@ -605,6 +647,11 @@ def run_preflight_early_checks(
     gates_ev["Precheck_hygiene"] = {"passed": hyg_ok, "violations": hyg_err}
     if not hyg_ok:
         return False, "Precheck_hygiene", "; ".join(hyg_err), gates_ev
+
+    patch_hyg_ok, patch_hyg_err = check_patch_hygiene(patch_text)
+    gates_ev["Precheck_patch_hygiene"] = {"passed": patch_hyg_ok, "violations": patch_hyg_err}
+    if not patch_hyg_ok:
+        return False, "Precheck_patch_hygiene", "; ".join(patch_hyg_err), gates_ev
 
     ctx = GateContext(
         repo_path=repo_root,
@@ -835,6 +882,15 @@ def generate_and_validate_task(
 
     console.print(f"\n[bold]Generating Task:[/bold] [cyan]{plan.plan_id}[/cyan] ({escape(plan.title)})")
 
+    scope_ok, scope_err = check_plan_scope(plan)
+    if not scope_ok:
+        scope_report = ValidationReport(task_id=plan.plan_id, base_commit=cfg.repo.base_ref)
+        scope_report.gates["Precheck_scope"] = {"passed": False, "violations": scope_err}
+        scope_report.reject_reason = f"Out-of-scope security task: {'; '.join(scope_err)}"
+        scope_report.first_failing_gate = "Precheck_scope"
+        _persist_rejection(task_dir, plan, scope_report, cfg, evidence_dir=ev_root)
+        return False, None, scope_report
+
     repo_root = Path(cfg.repo.path).resolve()
     from factory.repo import extract_targeted_source
     module_code = extract_targeted_source(repo_root, plan.module, plan.target_symbols, max_chars=45000)
@@ -892,6 +948,7 @@ def generate_and_validate_task(
         base_commit=cfg.repo.base_ref,
         repairs=0,
     )
+    validation_report.gates["Precheck_scope"] = {"passed": True, "violations": []}
     t_task_start = time.monotonic()
 
     def _run_full_gates_to_n1(allow_repairs: bool) -> tuple[bool, Path | None, TaskMetadata | None, dict[str, Any]]:
@@ -969,6 +1026,13 @@ def generate_and_validate_task(
                     continue
                 validation_report.reject_reason = f"Test hygiene check failed: {'; '.join(hyg_err)}"
                 validation_report.first_failing_gate = "Precheck_hygiene"
+                break
+
+            patch_hyg_ok, patch_hyg_err = check_patch_hygiene(patch_text)
+            validation_report.gates["Precheck_patch_hygiene"] = {"passed": patch_hyg_ok, "violations": patch_hyg_err}
+            if not patch_hyg_ok:
+                validation_report.reject_reason = f"Reference patch hygiene check failed: {'; '.join(patch_hyg_err)}"
+                validation_report.first_failing_gate = "Precheck_patch_hygiene"
                 break
 
             iface_ok, iface_err, iface_warn = check_private_api_usage(test_code, requirements_md, patch_text)

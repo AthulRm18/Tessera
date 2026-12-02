@@ -1,0 +1,21 @@
+{
+  "reward": 0.0,
+  "fail_to_pass_passed": 0,
+  "fail_to_pass_total": 11,
+  "pass_to_pass_total": 2434,
+  "regression_failures_count": 0,
+  "regression_failures_sample": [],
+  "feature_outcomes": {
+    "tests/feature/test_choice_aliases.py::test_aliases_return_original_objects_and_capture_mapping": "failed",
+    "tests/feature/test_choice_aliases.py::test_equal_target_resolves_to_first_original_choice": "failed",
+    "tests/feature/test_choice_aliases.py::test_case_and_context_normalization_apply_to_aliases": "failed",
+    "tests/feature/test_choice_aliases.py::test_subclass_normalization_applies_to_all_values": "failed",
+    "tests/feature/test_choice_aliases.py::test_invalid_alias_configuration_and_validation_order": "failed",
+    "tests/feature/test_choice_aliases.py::test_alias_collisions_are_checked_before_any_result": "failed",
+    "tests/feature/test_choice_aliases.py::test_collision_checks_every_canonical_choice": "failed",
+    "tests/feature/test_choice_aliases.py::test_context_collisions_are_rechecked_on_each_conversion": "failed",
+    "tests/feature/test_choice_aliases.py::test_no_aliases_preserve_canonical_collision_and_errors": "failed",
+    "tests/feature/test_choice_aliases.py::test_help_completion_introspection_repr_and_errors_hide_aliases": "failed",
+    "tests/feature/test_choice_aliases.py::test_single_consumption_and_single_choice_error": "failed"
+  }
+}

@@ -41,6 +41,9 @@ evidence/**/harbor/**/oracle.txt
 evidence/**/harbor/**/manifest.json
 evidence/**/harbor/**/agent/
 evidence/**/harbor/**/artifacts/
+# Except the deliberately kept, untouched Harbor output (see docs/VALIDATION.md)
+!evidence/harbor/*/*/raw/**/
+!evidence/harbor/*/*/raw/**
 evidence/**/.pytest_cache/
 evidence/**/__pycache__/
 
