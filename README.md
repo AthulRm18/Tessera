@@ -15,7 +15,7 @@
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
-  <img alt="Pipeline tests 187 passed" src="https://img.shields.io/badge/pipeline%20tests-187%20passed-2ea44f?style=flat-square">
+  <img alt="Pipeline tests 190 passed" src="https://img.shields.io/badge/pipeline%20tests-190%20passed-2ea44f?style=flat-square">
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
 </p>
 
@@ -75,6 +75,19 @@ cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd t
   python:3.12-slim bash scripts/clean_container_check.sh
 ```
 
+<details>
+<summary><b>On Windows?</b> Paste this in PowerShell instead. It runs the same check inside WSL2.</summary>
+
+You need WSL2 with Ubuntu, and Docker Desktop with **Settings → Resources → WSL integration** turned on for Ubuntu.
+
+```powershell
+wsl -e bash -lc 'cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd tessera-check && docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh'
+```
+
+The block above won't work in PowerShell itself, for two reasons. PowerShell doesn't treat a trailing `\` as a line continuation. And Tessera starts more containers through the host's Docker, so the repository has to sit at the same path inside the container as on the host. A Windows path like `C:\Users\...` can't be a path inside a Linux container: Docker stops with "the working directory ... is invalid". Running the check inside WSL2 gives it a Linux path. Keep `-e`: without it, `wsl` sends the command through a second shell, which fills in `$PWD` too early.
+
+</details>
+
 > [!WARNING]
 > Run it in a fresh clone, not a copy you work in: the check re-downloads `target_repo/` and replaces `.venv/`. On WSL2, keep the clone in your Linux home folder (`~`), not under `/mnt/c`.
 >
@@ -116,7 +129,8 @@ These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-3
 | **Not already in Click** | **5 / 5** new | None of the features exist in Click's latest code |
 | **Tasks are different** | **5 / 5** unique, 0 overlaps | Each task's tests fail on every other task's solution |
 | **Blind AI solver** | **5 / 5** solved on first try | The instructions are clear enough to solve the task |
-| **Our own test suite** | **187 / 187** passed, **0** secrets | The pipeline itself is tested, no keys are leaked, and AI-written code runs without our API keys |
+| **Fair test wording** | **123 / 123** messages | Every error message the tests check uses words from the instructions, so the agent is never graded on wording it wasn't told ([check](evidence/fairness_check.json)) |
+| **Our own test suite** | **190 / 190** passed, **0** secrets | The pipeline itself is tested, no keys are leaked, and AI-written code runs without our API keys |
 | **Cost and time** | **\$0.9832** (est.), `446,215` tokens, `2,673s` | Cheap enough to run again and again |
 
 Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full numbers: [docs/VALIDATION.md](docs/VALIDATION.md).
