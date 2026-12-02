@@ -1,0 +1,254 @@
+===== Windows 11, PowerShell 7, fresh clone of new-fixes (35d8151): verify =====
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+
+Container verifying package: task_001_types_parameter_va
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_001_types_parameter_va successfully CONTAINER-VERIFIED
+
+Container verifying package: task_002_termui_custom_param
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_002_termui_custom_param successfully CONTAINER-VERIFIED
+
+Container verifying package: task_003_decorators_option_inter
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_003_decorators_option_inter successfully CONTAINER-VERIFIED
+
+Container verifying package: task_007_globals_idempotency
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_007_globals_idempotency successfully CONTAINER-VERIFIED
+
+Container verifying package: task_009_exceptions_context_or_c
+  ✓ Structure check: Harbor format valid
+  Running Harbor container check: nop agent (expecting reward 0.0)...
+  ✓ Nop check passed: feature absence detected (reward 0.0)
+  Running Harbor container check: oracle agent (expecting reward 1.0)...
+  ✓ Oracle check passed: reference solution verified (reward 1.0)
+
+✓ Package task_009_exceptions_context_or_c successfully CONTAINER-VERIFIED
+
+
+                       Verification Summary (5 packages)                       
+┌───────────────────┬───────────────┬───────────┬────────────────────┬────────┐
+│ Task              │ Mode          │ Structure │ Checks             │ Result │
+├───────────────────┼───────────────┼───────────┼────────────────────┼────────┤
+│ task_001_types_p… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                   │               │           │ oracle=1.0         │        │
+│ task_002_termui_… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                   │               │           │ oracle=1.0         │        │
+│ task_003_decorat… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                   │               │           │ oracle=1.0         │        │
+│ task_007_globals… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                   │               │           │ oracle=1.0         │        │
+│ task_009_excepti… │ Harbor Docker │ ✓         │ nop=0.0,           │ PASS   │
+│                   │               │           │ oracle=1.0         │        │
+└───────────────────┴───────────────┴───────────┴────────────────────┴────────┘
+
+===== Windows 11, PowerShell 7, fresh clone of new-fixes (35d8151): replay1 =====
+REPLAY MODE ENABLED (TESSERA_REPLAY=1): reading cached LLM responses only
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+  Using bundled replay cache: evidence\demo_cache_task001
+
+tessera run — run_id: 2026-12-02__23-16-53 (target accepted: 1, max candidates:
+12)
+  repo: ./target_repo (base_ref: cf19179e8e2f) | log: 
+jobs\demo_replay_20261202-231651\runs\2026-12-02__23-16-53\run.log
+  budget: max 1,000,000 tok | max est. $3.00 run / $0.45 task
+
+1. Verifying baseline tests & pass_to_pass nodes...
+  ✓ Baseline passed: 2434 tests (21.1s)
+  ✓ Derived 2434 pass_to_pass node IDs
+
+2. Mapping repository symbols...
+  ✓ Mapped 179 files
+
+3. Planning & validating candidates (target 1, max 12)...
+  Planning task_001_types_parameter_va: src/click/types.py × 
+parameter_validation_rules (partner: none)
+
+── Candidate 1/12: task_001_types_parameter_va — Aliases for choice values ──
+
+Generating Task: task_001_types_parameter_va (Aliases for choice values)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 0.93s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=['Choice.__init__ (unused in patch
+and tests)']
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 1.10s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 12 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/14 pass) | 1.05s
+  ✓ patched (expect PASS): 14 passed, 0 failed, 0 errors, 0 skipped | 0.49s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 21.65s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 14 passed, 0 failed
+  run 2/3: 14 passed, 0 failed
+  run 3/3: 14 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 9/9 (100%, ops: eq_to_neq, is_not_none_flip, neq_to_eq, 
+not_in_flip, raise_remove, return_val_none, self_fail_remove)
+  ✓ Packaged Harbor task: 
+jobs\demo_replay_20261202-231651\packages\task_001_types_parameter_va 
+(evidence: 
+jobs\demo_replay_20261202-231651\evidence\task_001_types_parameter_va)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=False, 0 new symbols absent from upstream, feature tests
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: edit synthesis failed (FIND block not matched verbatim in 
+src/click/types.py: '    def __init__(\n     )
+  ✓ G7 solved on attempt 2 (reward=1.0)
+  ✓ Task task_001_types_parameter_va ACCEPTED (shape=single_feature, files=1, 
+est. $0.0000, 189.0s)
+
+
+                    Tessera Summary (2026-12-02__23-16-53)                     
+                                                                               
+  Task              Res    Gates     Nop   Ora   Mut   Solv       Cost   Time  
+ ───────────────────────────────────────────────────────────────────────────── 
+  task_001_types_   PASS   G1-G7 ✓   0.0   1.0   9/9   1.0(2)   $0.000   189s  
+  parameter_va                                                                 
+                                                                               
+  Accepted: 1/1 | Rejected: 0 | Tokens: 56,551 | Cost: replayed from cache, no 
+API cost | Cache hits: 6/6 | Wall time: 230.4s
+
+===== Windows 11, PowerShell 7, fresh clone of new-fixes (35d8151): replay2 =====
+REPLAY MODE ENABLED (TESSERA_REPLAY=1): reading cached LLM responses only
+config: config.yaml | repo: ./target_repo | n_tasks: 5
+  Using bundled replay cache: evidence\demo_cache_task001
+
+tessera run — run_id: 2026-12-02__23-20-49 (target accepted: 1, max candidates:
+12)
+  repo: ./target_repo (base_ref: cf19179e8e2f) | log: 
+jobs\demo_replay_20261202-232046\runs\2026-12-02__23-20-49\run.log
+  budget: max 1,000,000 tok | max est. $3.00 run / $0.45 task
+
+1. Verifying baseline tests & pass_to_pass nodes...
+  ✓ Baseline passed: 2434 tests (21.4s)
+  ✓ Derived 2434 pass_to_pass node IDs
+
+2. Mapping repository symbols...
+  ✓ Mapped 179 files
+
+3. Planning & validating candidates (target 1, max 12)...
+  Planning task_001_types_parameter_va: src/click/types.py × 
+parameter_validation_rules (partner: none)
+
+── Candidate 1/12: task_001_types_parameter_va — Aliases for choice values ──
+
+Generating Task: task_001_types_parameter_va (Aliases for choice values)
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 1.54s
+
+G5 traceability & interface contract
+  ✗ G5 failed: uncovered=[], missing_symbols=['Choice.__init__ (unused in patch
+and tests)']
+  Executing repair #1 after G5 (Traceability) failure...
+
+G1 clean apply
+  ✓ G1 passed
+  ✓ base fails as expected (0/14 pass) | 1.08s
+
+G5 traceability & interface contract
+  ✓ G5 passed (8/8 ACs covered, 12 tests)
+  G2 fail-to-pass
+  ✓ base fails as expected (0/14 pass) | 1.15s
+  ✓ patched (expect PASS): 14 passed, 0 failed, 0 errors, 0 skipped | 0.46s | 
+rc=0
+  ✓ G2 passed — (a)✓ (b)✓ (c)✓
+
+G3 no regressions
+  ✓ after patch: 2434 passed, 0 failed, 0 errors, 24 skipped | 21.84s | rc=0
+  ✓ G3 passed
+
+G4 determinism (3 runs)
+  run 1/3: 14 passed, 0 failed
+  run 2/3: 14 passed, 0 failed
+  run 3/3: 14 passed, 0 failed
+  ✓ G4 passed
+
+G6 scoped mutation check (inside container)
+  ✓ G6 mutation: 9/9 (100%, ops: eq_to_neq, is_not_none_flip, neq_to_eq, 
+not_in_flip, raise_remove, return_val_none, self_fail_remove)
+  ✓ Packaged Harbor task: 
+jobs\demo_replay_20261202-232046\packages\task_001_types_parameter_va 
+(evidence: 
+jobs\demo_replay_20261202-232046\evidence\task_001_types_parameter_va)
+
+Harbor Official Validation (`nop` & `oracle`)
+  harbor nop    -> reward=0.0 (expected 0.0)
+  harbor oracle -> reward=1.0 (expected 1.0)
+  ✓ Official Harbor nop (0.0) & oracle (1.0) passed
+
+N1 upstream-novelty check
+  ✓ N1 passed (fetched=False, 0 new symbols absent from upstream, feature tests
+FAIL on origin/HEAD)
+
+G7 independent solver (openai/gpt-6.1-sol, max 2 attempts)
+  G7 attempt 1: edit synthesis failed (FIND block not matched verbatim in 
+src/click/types.py: '    def __init__(\n     )
+  ✓ G7 solved on attempt 2 (reward=1.0)
+  ✓ Task task_001_types_parameter_va ACCEPTED (shape=single_feature, files=1, 
+est. $0.0000, 200.6s)
+
+
+                    Tessera Summary (2026-12-02__23-20-49)                     
+                                                                               
+  Task              Res    Gates     Nop   Ora   Mut   Solv       Cost   Time  
+ ───────────────────────────────────────────────────────────────────────────── 
+  task_001_types_   PASS   G1-G7 ✓   0.0   1.0   9/9   1.0(2)   $0.000   201s  
+  parameter_va                                                                 
+                                                                               
+  Accepted: 1/1 | Rejected: 0 | Tokens: 56,551 | Cost: replayed from cache, no 
+API cost | Cache hits: 6/6 | Wall time: 242.3s
+
+===== Windows 11, PowerShell 7, fresh clone of new-fixes (35d8151): replay_same_folder =====
+jobs/demo_replay_20261202-231651 already holds tasks from an earlier run, and 
+Tessera never overwrites them. Choose a new folder with -o (for example -o 
+jobs/demo_replay_20261202-231651_20261202-232454), or delete this one first.
+
