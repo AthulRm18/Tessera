@@ -501,10 +501,14 @@ def _holds_earlier_tasks(out_root: Path) -> bool:
 
 
 def timestamped_dir(base: str) -> str:
-    """A new output folder name for every run, e.g. jobs/demo_replay_20261202-143005."""
+    """A new output folder name for every run, e.g. jobs/demo_replay_20261202-143005.
+
+    A base that already ends in such a time has it replaced, not repeated."""
+    import re
     from datetime import datetime
 
-    return f"{base}_{datetime.now():%Y%m%d-%H%M%S}"
+    stem = re.sub(r"_\d{8}-\d{6}$", "", base)
+    return f"{stem}_{datetime.now():%Y%m%d-%H%M%S}"
 
 
 @app.command()

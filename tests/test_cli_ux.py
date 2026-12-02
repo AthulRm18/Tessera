@@ -123,3 +123,12 @@ def test_run_accepts_a_new_output_folder_or_a_resumed_run(tmp_path: Path, monkey
         assert res.exit_code == 1
         assert "already holds tasks" not in res.output
         assert "docker_image is empty" in res.output
+
+
+def test_timestamped_dir_replaces_an_existing_time_instead_of_repeating_it() -> None:
+    import re
+
+    from factory.cli import timestamped_dir
+
+    assert re.fullmatch(r"jobs/demo_replay_\d{8}-\d{6}", timestamped_dir("jobs/demo_replay"))
+    assert re.fullmatch(r"jobs/demo_replay_\d{8}-\d{6}", timestamped_dir("jobs/demo_replay_20261202-231651"))
