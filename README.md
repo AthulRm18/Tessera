@@ -15,7 +15,7 @@
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
-  <img alt="Pipeline tests 175 passed" src="https://img.shields.io/badge/pipeline%20tests-175%20passed-2ea44f?style=flat-square">
+  <img alt="Pipeline tests 181 passed" src="https://img.shields.io/badge/pipeline%20tests-181%20passed-2ea44f?style=flat-square">
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
 </p>
 
@@ -92,7 +92,7 @@ This starts from an empty container, installs everything, and then:
 4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost),
 5. opens the Tessera menu, so you can browse the accepted and rejected tasks, their tests and the recorded results (press `q` to quit).
 
-**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 1 Dec 2026 on a fresh clone of the `fixes-atharv` branch (`0341fb8`): `175 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `545s` ([log](evidence/clean_container/verify_2026-12-01_fixes-atharv_0341fb8.log)). The previous run on `main` (`9f0800a`, `151 passed`) is kept in [its log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log).
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 2 Dec 2026 on a fresh clone of `main` (`f983ff4`): every setup check PASS, `181 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `428s` ([log](evidence/clean_container/verify_2026-12-02_main_f983ff4.log)). Earlier runs are kept in [`evidence/clean_container/`](evidence/clean_container/).
 
 ---
 
@@ -111,7 +111,7 @@ These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-3
 | **Not already in Click** | **5 / 5** new | None of the features exist in Click's latest code |
 | **Tasks are different** | **5 / 5** unique, 0 overlaps | Each task's tests fail on every other task's solution |
 | **Blind AI solver** | **5 / 5** solved on first try | The instructions are clear enough to solve the task |
-| **Our own test suite** | **175 / 175** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
+| **Our own test suite** | **181 / 181** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
 | **Cost and time** | **\$0.9832** (est.), `446,215` tokens, `2,673s` | Cheap enough to run again and again |
 
 Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full numbers: [docs/VALIDATION.md](docs/VALIDATION.md).
@@ -211,7 +211,7 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 
 | Hackathon criterion | What we did | Where to check |
 |---|---|---|
-| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#try-it), [clean container log](evidence/clean_container/verify_2026-12-01_main_9f0800a.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
+| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#try-it), [clean container log](evidence/clean_container/verify_2026-12-02_main_f983ff4.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
 | **2. Validity & Validation Evidence** | All 5 tasks pass `nop = 0.0` / `oracle = 1.0`. Mutation testing 35/36. All 2,434 existing tests still pass. Rejections are logged, not hidden. | [`evidence/`](evidence/), [docs/VALIDATION.md](docs/VALIDATION.md) |
 | **3. Task Quality & Novelty** | Real new features (no bug fixes). Checked against Click's latest code. 5 different behaviour types, 3 tasks touching multiple modules. A blind AI solved each from the instructions alone. Why each feature is realistic, with real Click requests where they exist (and an honest note on the weakest one). | [`samples/`](samples/), [distinctness matrix](evidence/distinctness_matrix.json), [why these features are realistic](docs/TECHNICAL_EXPLANATION.md#why-these-features-are-realistic) |
 
