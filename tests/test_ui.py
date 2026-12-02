@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -214,7 +215,18 @@ def test_slow_actions_need_confirmation(tmp_path: Path, monkeypatch) -> None:
     assert "Do you want to proceed?" in out
     assert "cancelled" in out
     assert len(calls) == 1
-    assert calls[0][0][-8:] == ["run", "-n", "1", "--replay", "-o", "jobs/demo_replay", "--config", "config.yaml"]
+    argv = calls[0][0][-8:]
+    assert argv[:5] == ["run", "-n", "1", "--replay", "-o"] and argv[6:] == ["--config", "config.yaml"]
+    assert re.fullmatch(r"jobs/demo_replay_\d{8}-\d{6}", argv[5])
+
+
+def test_output_actions_get_a_new_folder_each_time() -> None:
+    replay = ui.Action("7", "/replay", "x", "", ("run", "-n", "1", "--replay", "-o", "jobs/demo_replay"), 5)
+    fresh = ui.with_fresh_output(replay)
+    assert fresh.args[:5] == replay.args[:5]
+    assert re.fullmatch(r"jobs/demo_replay_\d{8}-\d{6}", fresh.args[5])
+    doctor = ui.Action("1", "/setup", "x", "", ("doctor",), 5)
+    assert ui.with_fresh_output(doctor) is doctor
 
 
 def test_run_action_reports_timeout_and_nonzero_exit(monkeypatch) -> None:
@@ -282,8 +294,10 @@ def test_generate_asks_task_count_then_confirms(tmp_path: Path, monkeypatch) -> 
     ui.main(_cfg(tmp_path), "config.yaml", console=console, interactive=True)
     out = buf.getvalue()
     assert len(calls) == 1
-    assert calls[0][0][-7:] == ["run", "-n", "3", "-o", "jobs/ui_batch", "--config", "config.yaml"]
-    assert "uv run tessera run -n 3 -o jobs/ui_batch" in out
+    argv = calls[0][0][-7:]
+    assert argv[:4] == ["run", "-n", "3", "-o"] and argv[5:] == ["--config", "config.yaml"]
+    assert re.fullmatch(r"jobs/ui_batch_\d{8}-\d{6}", argv[4])
+    assert f"uv run tessera run -n 3 -o {argv[4]}" in out
     assert "costs money" in out
     assert out.count("cancelled") == 2  # an out-of-range count, then "No" at the permission box
 

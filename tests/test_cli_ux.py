@@ -94,3 +94,41 @@ def test_image_build_hint_points_at_a_committed_package_dockerfile(tmp_path: Pat
     cfg.output.samples_dir = "samples"
     cfg.repo.docker_image = "img:tag"
     assert _image_build_hint(cfg) == "Start Docker, then run: docker build -t img:tag samples/task_a/environment"
+
+
+def test_run_stops_early_when_output_folder_holds_an_earlier_run(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text("repo:\n  path: .\n  base_ref: HEAD\n  test_cmd: pytest\n  docker_image: ''\n", encoding="utf-8")
+    used = tmp_path / "jobs" / "demo_replay"
+    (used / "packages" / "task_001_x").mkdir(parents=True)
+
+    res = runner.invoke(app, ["run", "-n", "1", "--replay", "-o", str(used), "--config", str(cfg_file)])
+    assert res.exit_code == 1
+    assert "already holds tasks from an earlier run" in res.output
+    assert not (used / "runs").exists()
+
+
+def test_run_accepts_a_new_output_folder_or_a_resumed_run(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text("repo:\n  path: .\n  base_ref: HEAD\n  test_cmd: pytest\n  docker_image: ''\n", encoding="utf-8")
+    used = tmp_path / "jobs" / "demo_replay"
+    (used / "packages" / "task_001_x").mkdir(parents=True)
+    monkeypatch.setenv("TESSERA_REPLAY", "")  # run --replay sets it; this restores the old value after the test
+
+    # Both pass the folder check and stop at the next one (no docker_image), which proves the check let them through.
+    for args in (["-o", str(tmp_path / "jobs" / "new")], ["-o", str(used), "--run-id", "2026-12-02__00-00-00"]):
+        res = runner.invoke(app, ["run", "-n", "1", "--replay", *args, "--config", str(cfg_file)])
+        assert res.exit_code == 1
+        assert "already holds tasks" not in res.output
+        assert "docker_image is empty" in res.output
+
+
+def test_timestamped_dir_replaces_an_existing_time_instead_of_repeating_it() -> None:
+    import re
+
+    from factory.cli import timestamped_dir
+
+    assert re.fullmatch(r"jobs/demo_replay_\d{8}-\d{6}", timestamped_dir("jobs/demo_replay"))
+    assert re.fullmatch(r"jobs/demo_replay_\d{8}-\d{6}", timestamped_dir("jobs/demo_replay_20261202-231651"))

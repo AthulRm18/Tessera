@@ -15,7 +15,7 @@
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
-  <img alt="Pipeline tests 181 passed" src="https://img.shields.io/badge/pipeline%20tests-181%20passed-2ea44f?style=flat-square">
+  <img alt="Pipeline tests 185 passed" src="https://img.shields.io/badge/pipeline%20tests-185%20passed-2ea44f?style=flat-square">
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
 </p>
 
@@ -68,18 +68,23 @@ We ran it on [`pallets/click`](https://github.com/pallets/click), a popular Pyth
 You only need **Linux (or WSL2) and Docker**. No Python, no Harbor, no API key.
 
 ```bash
-# Get a fresh copy and go into it
-cd ~
-git clone https://github.com/AthulRm18/Tessera.git tessera-check
-cd tessera-check
-
-# Run the whole check (about 10 minutes)
-docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" \
+# Get a fresh copy, go into it and run the whole check (about 10 minutes).
+# Each step runs only if the one before it worked.
+cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd tessera-check && \
+  docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" \
   python:3.12-slim bash scripts/clean_container_check.sh
 ```
 
 > [!WARNING]
 > Run it in a fresh clone, not a copy you work in: the check re-downloads `target_repo/` and replaces `.venv/`. On WSL2, keep the clone in your Linux home folder (`~`), not under `/mnt/c`.
+>
+> If `~/tessera-check` already exists, `git clone` stops with "already exists". Delete it with `rm -rf ~/tessera-check` and paste the block again. To repeat the check in the same copy, run the `docker run ...` command again from inside `~/tessera-check`; it is safe to run as often as you like.
+
+> [!TIP]
+> The check runs as root inside Docker and gives every file back to you when it ends, even if you stop it with Ctrl+C. If an older copy still shows `Permission denied` when you delete it, run this from inside that folder, then delete it as usual (no sudo needed):
+> ```bash
+> docker run --rm -v "$PWD:$PWD" -w "$PWD" python:3.12-slim chown -R "$(id -u):$(id -g)" .
+> ```
 
 > [!NOTE]
 > **Running it from a script or CI?** Leave out `-it`. The check then runs the same steps and ends without opening the menu, so it never waits for input. (With `-it` but no terminal attached, Docker refuses to start with "the input device is not a TTY".)
@@ -92,7 +97,7 @@ This starts from an empty container, installs everything, and then:
 4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost),
 5. opens the Tessera menu, so you can browse the accepted and rejected tasks, their tests and the recorded results (press `q` to quit).
 
-**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 2 Dec 2026 on a fresh clone of `main` (`f983ff4`): every setup check PASS, `181 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `428s` ([log](evidence/clean_container/verify_2026-12-02_main_f983ff4.log)). Earlier runs are kept in [`evidence/clean_container/`](evidence/clean_container/).
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 2 Dec 2026 on a fresh clone of `new-fixes` (`34a76d6`): every setup check PASS, `185 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `689s` ([log](evidence/clean_container/verify_2026-12-02_new-fixes_34a76d6.log)). Running it a second time in the same folder gives the same result ([log](evidence/clean_container/verify_2026-12-02_new-fixes_35d8151_run2_same_folder.log)), and afterwards the folder deletes without sudo, also after Ctrl+C ([log](evidence/clean_container/verify_2026-12-02_new-fixes_35d8151_ctrl-c.log)). Earlier runs are kept in [`evidence/clean_container/`](evidence/clean_container/).
 
 ---
 
@@ -111,7 +116,7 @@ These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-3
 | **Not already in Click** | **5 / 5** new | None of the features exist in Click's latest code |
 | **Tasks are different** | **5 / 5** unique, 0 overlaps | Each task's tests fail on every other task's solution |
 | **Blind AI solver** | **5 / 5** solved on first try | The instructions are clear enough to solve the task |
-| **Our own test suite** | **181 / 181** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
+| **Our own test suite** | **185 / 185** passed, **0** secrets | The pipeline itself is tested, and no keys are leaked |
 | **Cost and time** | **\$0.9832** (est.), `446,215` tokens, `2,673s` | Cheap enough to run again and again |
 
 Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full numbers: [docs/VALIDATION.md](docs/VALIDATION.md).
@@ -211,7 +216,7 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 
 | Hackathon criterion | What we did | Where to check |
 |---|---|---|
-| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#try-it), [clean container log](evidence/clean_container/verify_2026-12-02_main_f983ff4.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
+| **1. Implementation & Repeatability** | One CLI runs the whole pipeline. One Docker command checks everything from scratch. Works on Linux and on Windows (via WSL2). No manual edits to submitted tasks. | [Try it](#try-it), [clean container log](evidence/clean_container/verify_2026-12-02_new-fixes_34a76d6.log), [MANUAL_STEPS.md](MANUAL_STEPS.md) |
 | **2. Validity & Validation Evidence** | All 5 tasks pass `nop = 0.0` / `oracle = 1.0`. Mutation testing 35/36. All 2,434 existing tests still pass. Rejections are logged, not hidden. | [`evidence/`](evidence/), [docs/VALIDATION.md](docs/VALIDATION.md) |
 | **3. Task Quality & Novelty** | Real new features (no bug fixes). Checked against Click's latest code. 5 different behaviour types, 3 tasks touching multiple modules. A blind AI solved each from the instructions alone. Why each feature is realistic, with real Click requests where they exist (and an honest note on the weakest one). | [`samples/`](samples/), [distinctness matrix](evidence/distinctness_matrix.json), [why these features are realistic](docs/TECHNICAL_EXPLANATION.md#why-these-features-are-realistic) |
 
@@ -235,22 +240,38 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 > **No API key is needed to check our work.** Everything except generating brand-new tasks costs nothing and needs no `.env` file.
 
 ```bash
-# 1. Get the code and the target repo at the pinned commit
-cd ~
-git clone https://github.com/AthulRm18/Tessera.git
-cd Tessera
-git clone https://github.com/pallets/click.git target_repo
-git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
-
-# 2. Build the Docker image the tasks run in
-docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
-
-# 3. Install
-uv sync --frozen --extra dev
-
-# 4. Open the Tessera menu
-uv run tessera
+# Linux / WSL2. Get the code and the target repo at the pinned commit, build the Docker image the
+# tasks run in, install, and open the Tessera menu. Each step runs only if the one
+# before it worked.
+cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
+  && git clone https://github.com/pallets/click.git target_repo \
+  && git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
+  && docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment \
+  && uv sync --frozen --extra dev \
+  && uv run tessera
 ```
+
+If `~/Tessera` already exists, `git clone` stops with "already exists": either `cd ~/Tessera && uv run tessera` to use it, or delete it and paste the block again.
+
+<details>
+<summary><b>On Windows (PowerShell 7)?</b> The blocks on this page are for Linux and WSL2. Use this one instead.</summary>
+
+Docker Desktop must be running, and Harbor installed inside WSL2 (Tessera finds it there by itself).
+
+```powershell
+cd ~ &&
+  git clone -c core.longpaths=true https://github.com/AthulRm18/Tessera.git &&
+  cd Tessera &&
+  git clone https://github.com/pallets/click.git target_repo &&
+  git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 &&
+  docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment &&
+  uv sync --frozen --extra dev &&
+  uv run tessera
+```
+
+The plain commands below work the same in PowerShell, except the new-folder names: write `-o "jobs/demo_replay_$(Get-Date -Format yyyyMMdd-HHmmss)"` instead of `$(date +%Y%m%d-%H%M%S)`.
+
+</details>
 
 From the menu you can do everything below without typing commands:
 
@@ -270,14 +291,12 @@ Every menu action prints the command it runs, so you can repeat it by hand. Pres
 **Prefer plain commands?** These do the same things without the menu. Already ran the block above? Skip the setup part and start from `cd ~/Tessera`.
 
 ```bash
-# Setup (once): get the code and the target repo, build the Docker image, install
-cd ~
-git clone https://github.com/AthulRm18/Tessera.git
-cd Tessera
-git clone https://github.com/pallets/click.git target_repo
-git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
-docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
-uv sync --frozen --extra dev
+# Linux / WSL2. Setup (once): get the code and the target repo, build the Docker image, install
+cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
+  && git clone https://github.com/pallets/click.git target_repo \
+  && git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
+  && docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment \
+  && uv sync --frozen --extra dev
 
 # Check our work (no API key, no cost); run these from inside ~/Tessera
 cd ~/Tessera
@@ -285,19 +304,19 @@ uv run tessera doctor                                   # check the setup
 uv run pytest tests/ -v                                 # run our own tests
 uv run tessera verify samples/                          # re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
 uv run tessera report                                   # show the recorded results
-uv run tessera run -n 1 --replay -o jobs/demo_replay    # replay a past run offline from saved AI answers
+uv run tessera run -n 1 --replay -o jobs/demo_replay_$(date +%Y%m%d-%H%M%S)   # replay a past run offline from saved AI answers (new folder each time)
 
 # Generate new tasks for real (needs your own API key)
 cp .env.example .env          # then add your key
 uv run tessera doctor --live
-uv run tessera run -n 5 -o jobs/my_batch
+uv run tessera run -n 5 -o jobs/my_batch_$(date +%Y%m%d-%H%M%S)
 ```
 
 <details>
 <summary><b>Good to know</b></summary>
 
 - **Internet:** only needed to build the Docker image (it downloads Click). All tests then run with the network turned off (`--network none`). `task.toml` keeps Harbor's default network setting because Harbor 0.25's local Docker driver refuses `no-network` ([D-017](docs/DECISIONS.md)).
-- **Harbor location:** Tessera finds `harbor` on your `PATH`, or you can set `TESSERA_HARBOR_CMD` (for example `TESSERA_HARBOR_CMD="wsl harbor"` on Windows).
+- **Harbor location:** Tessera finds `harbor` on your `PATH`. On Windows it also finds Harbor installed inside WSL2 by itself, so leave `TESSERA_HARBOR_CMD` unset. Set it only if Harbor is somewhere else, with the full path (for example `TESSERA_HARBOR_CMD="wsl ~/.local/bin/harbor"`); plain `wsl harbor` fails because WSL does not look in `~/.local/bin`.
 - **Windows:** clone into a short folder path, or use `git clone -c core.longpaths=true ...`, because some evidence file paths are long.
 - **Menu:** `uv run tessera` opens the menu only in a real terminal. In a script, a pipe or CI it prints the command list instead, so it never waits for input.
 - **Replay:** replays the first task of the earlier Batch 2 run from [`evidence/demo_cache_task001/`](evidence/demo_cache_task001/). It is a single-task demo, not a full 5-task replay.
@@ -307,15 +326,19 @@ uv run tessera run -n 5 -o jobs/my_batch
 
 ### All commands
 
+Tessera is installed inside the project's `.venv`, not on your system, so start every command with `uv run` from inside the project folder. Typing just `tessera` or `doctor` gives "command not found". (Or run `source .venv/bin/activate` once, and plain `tessera ...` works in that terminal.)
+
+Tessera never overwrites tasks from an earlier run, so give each `tessera run` a new `-o` folder. The menu does this for you.
+
 | Command | What it does |
 |---|---|
-| `tessera` | Opens the interactive menu (in a real terminal; prints this list otherwise) |
-| `tessera ui` | Opens the interactive menu by name |
-| `tessera doctor` | Checks Docker, Harbor, git, Python and disk space (`--live` also checks API keys) |
-| `tessera profile` | Runs Click's own tests and maps the code |
-| `tessera run -n N` | Generates, checks and packages `N` tasks (`-o DIR` to choose the output folder) |
-| `tessera verify PATH` | Re-runs the Harbor checks on one task or a whole folder |
-| `tessera report` | Prints the results tables from saved evidence |
+| `uv run tessera` | Opens the interactive menu (in a real terminal; prints this list otherwise) |
+| `uv run tessera ui` | Opens the interactive menu by name |
+| `uv run tessera doctor` | Checks Docker, Harbor, git, Python and disk space (`--live` also checks API keys) |
+| `uv run tessera profile` | Runs Click's own tests and maps the code |
+| `uv run tessera run -n N` | Generates, checks and packages `N` tasks (`-o DIR` to choose the output folder) |
+| `uv run tessera verify PATH` | Re-runs the Harbor checks on one task or a whole folder |
+| `uv run tessera report` | Prints the results tables from saved evidence |
 
 ---
 
