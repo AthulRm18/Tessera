@@ -12,6 +12,15 @@
 # Tessera and Harbor start sibling containers through the host Docker daemon,
 # which resolves bind-mount paths on the host. Re-clones ./target_repo.
 set -euo pipefail
+
+# Docker runs this script as root, so every file it creates in the mounted repository
+# would belong to root on the host and need sudo to delete. When the script ends, also
+# on Ctrl+C, hand everything back to whoever owns the repository folder.
+HOST_OWNER=$(stat -c '%u:%g' .)
+give_files_back() { chown -Rh "$HOST_OWNER" . 2>/dev/null || true; }
+trap give_files_back EXIT
+trap 'exit 130' INT TERM
+
 T0=$(date +%s)
 step() { echo; echo "=== [$(( $(date +%s) - T0 ))s] $*"; }
 
@@ -61,6 +70,8 @@ step "tessera verify samples/ (Harbor nop + oracle in Docker)"
 uv run tessera verify samples/
 
 step "tessera run --replay (whole pipeline on task_001 from saved LLM answers, no API key)"
+# Tessera never overwrites tasks from an earlier run, so clear this check's own output first.
+rm -rf jobs/clean_container_replay
 uv run tessera run -n 1 --replay -o jobs/clean_container_replay
 
 step "done"
