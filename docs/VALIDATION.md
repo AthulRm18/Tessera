@@ -19,6 +19,7 @@ The submitted tasks in `samples/` come from **Batch 3** (run `2026-12-01__10-07-
 | Not already in Click | **5/5** |
 | Tasks overlap | **0** pairs (5×5 check) |
 | Blind AI solver | **5/5** solved, all on the first attempt |
+| Test wording is fair | **`123/123`** checked error messages use only words from the instructions, the test's own inputs or Click's code ([`evidence/fairness_check.json`](../evidence/fairness_check.json), checked after the run with `scripts/fairness_check.py`) |
 | Manual edits | **0** |
 
 ---
@@ -153,7 +154,10 @@ harbor run -p samples/task_001_types_parameter_va -a oracle -k 1 -o jobs/verify_
 # 4. Replay Batch 2's first accepted task offline from saved AI answers ($0, uses evidence/demo_cache_task001/)
 uv run tessera run -n 1 --replay -o jobs/demo_replay_$(date +%Y%m%d-%H%M%S)   # a new folder each time
 
-# 5. Generate a new batch for real (needs an API key in .env; Batch 3 was made with exactly this)
+# 5. Check that every error message the tests check is worded in the task ($0, no Docker, no AI calls)
+uv run python scripts/fairness_check.py samples
+
+# 6. Generate a new batch for real (needs an API key in .env; Batch 3 was made with exactly this)
 uv run tessera run -n 5 -o jobs/batch3
 ```
 

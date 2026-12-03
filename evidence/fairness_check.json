@@ -1,0 +1,44 @@
+{
+  "base_ref": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "tasks_dir": "samples",
+  "min_words": 2,
+  "messages_checked": 123,
+  "unfair": 0,
+  "tasks": [
+    {
+      "task": "task_001_types_parameter_va",
+      "test_files": 1,
+      "messages_checked": 20,
+      "unfair": [],
+      "passed": true
+    },
+    {
+      "task": "task_002_termui_custom_param",
+      "test_files": 1,
+      "messages_checked": 27,
+      "unfair": [],
+      "passed": true
+    },
+    {
+      "task": "task_003_decorators_option_inter",
+      "test_files": 1,
+      "messages_checked": 20,
+      "unfair": [],
+      "passed": true
+    },
+    {
+      "task": "task_007_globals_idempotency",
+      "test_files": 1,
+      "messages_checked": 13,
+      "unfair": [],
+      "passed": true
+    },
+    {
+      "task": "task_009_exceptions_context_or_c",
+      "test_files": 1,
+      "messages_checked": 43,
+      "unfair": [],
+      "passed": true
+    }
+  ]
+}
