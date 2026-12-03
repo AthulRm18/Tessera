@@ -12,10 +12,15 @@
 </p>
 
 <p align="center">
+  <a href="https://tessera1.vercel.app"><b>Browse the 5 tasks and the evidence in the live explorer → tessera1.vercel.app</b></a>
+</p>
+
+<p align="center">
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-918A8C?style=flat-square&logo=python&logoColor=white">
   <img alt="Target pallets/click 8.5.1" src="https://img.shields.io/badge/target-pallets%2Fclick%208.5.1-918A8C?style=flat-square">
-  <img alt="Pipeline tests 190 passed" src="https://img.shields.io/badge/pipeline%20tests-190%20passed-2ea44f?style=flat-square">
+  <a href="https://github.com/AthulRm18/Tessera/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AthulRm18/Tessera/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/AthulRm18/Tessera/actions/workflows/ci.yml"><img alt="Pipeline tests (live count from the latest CI run on main)" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAthulRm18%2FTessera%2Fbadges%2Ftests.json&style=flat-square&cacheSeconds=300"></a>
   <img alt="Accepted tasks 5 of 5" src="https://img.shields.io/badge/accepted%20tasks-5%2F5-2ea44f?style=flat-square">
 </p>
 
@@ -164,7 +169,7 @@ These numbers are from our real submitted run (Batch 3, run `2026-12-01__10-07-3
 | **Tasks are different** | **5 / 5** unique, 0 overlaps | Each task's tests fail on every other task's solution |
 | **Blind AI solver** | **5 / 5** solved on first try | The instructions are clear enough to solve the task |
 | **Fair test wording** | **123 / 123** messages | Every error message the tests check uses words from the instructions, so the agent is never graded on wording it wasn't told ([check](evidence/fairness_check.json)) |
-| **Our own test suite** | **190 / 190** passed, **0** secrets | The pipeline itself is tested, no keys are leaked, and AI-written code runs without our API keys |
+| **Our own test suite** | **200 / 200** passed, **0** secrets | The pipeline itself is tested, no keys are leaked, and AI-written code runs without our API keys |
 | **Cost and time** | **\$0.9832** (est.), `446,215` tokens, `2,673s` | Cheap enough to run again and again |
 
 Older runs (Batch 1 and 2) are kept in [`evidence/runs/`](evidence/runs/). Full numbers: [docs/VALIDATION.md](docs/VALIDATION.md).
@@ -199,6 +204,25 @@ flowchart LR
 | **Upstream novelty** (`N1`) | Does the feature already exist in Click's newest code? If yes, reject it. |
 | **Blind AI solver** (`G7`) | A different AI model sees **only** the instructions. Can it solve the task? If it fails on a real test, a second model checks whether the instructions were unfair. |
 | **Variety rules** | Are the tasks about different behaviours and different files? At least 3 tasks must touch more than one module. |
+
+### Do the checks themselves work?
+
+Each check has its own unit tests on a tiny fixture repo, with no AI calls and no network. They run on every push in [CI](.github/workflows/ci.yml) (200 tests).
+
+| Check | Accepts a good task | Rejects a bad one | Test file |
+|---|:---:|:---:|---|
+| `G1` patch applies | ✅ | ✅ malformed patch | [test_gates.py](tests/test_gates.py) |
+| `G2` tests fail before the feature | ✅ | ✅ tests that already pass | [test_gates.py](tests/test_gates.py) |
+| `G3` old tests still pass | ✅ | ✅ patch that breaks existing tests | [test_gates.py](tests/test_gates.py) |
+| `G4` same result 3 times | ✅ | — | [test_gates.py](tests/test_gates.py) |
+| Quick sanity: real code added | — | ✅ comments only / tests mostly pass already | [test_early_rejection.py](tests/test_early_rejection.py) |
+| Quick sanity: no network or real secrets | ✅ | ✅ | [test_scope_rules.py](tests/test_scope_rules.py) |
+| Quick sanity: no hidden private names | ✅ all 5 samples | ✅ | [test_private_api.py](tests/test_private_api.py) |
+| Error wording was in the instructions | ✅ | ✅ | [test_fairness_check.py](tests/test_fairness_check.py) |
+| `G7` fairness audit | ✅ | ✅ | [test_generator.py](tests/test_generator.py) |
+| Variety rules: spots single-argument vs multi-module tasks | ✅ multi-module | ✅ flags single-argument | [test_generator.py](tests/test_generator.py) |
+
+`G5`, `G6` and `N1` call an AI model, Docker or the network, so their unit tests replace them with stand-ins. Their real evidence is the batch run: `G5` rejected `task_004`, and `G6` caught 35 of 36 broken solutions.
 
 All settings (which repo, which thresholds) live in [config.yaml](config.yaml) and [configs/click.yaml](configs/click.yaml), not in the code.
 

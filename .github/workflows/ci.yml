@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Pipeline test suite (no API keys, no network calls)
+        run: uv run pytest tests/ -q --junitxml=pytest-results.xml
+
+      - name: Build live test-count badge
+        if: always() && hashFiles('pytest-results.xml') != ''
+        run: uv run python scripts/check_test_count.py --badge pytest-results.xml tests.json
+
+      - name: Keep results for the publish job
+        if: always() && hashFiles('pytest-results.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            pytest-results.xml
+            tests.json
+          retention-days: 1
+
+      - name: Harbor package structure check on samples/
+        run: |
+          uv run python - <<'EOF'
+          import sys
+          from pathlib import Path
+          from factory.verify import check_package_structure
+
+          packages = sorted(p for p in Path("samples").iterdir() if p.is_dir() and p.name.startswith("task_"))
+          if not packages:
+              sys.exit("No task packages found in samples/")
+          failed = False
+          for pkg in packages:
+              ok, errors = check_package_structure(pkg)
+              print(f"{'PASS' if ok else 'FAIL'}  {pkg.name}")
+              for err in errors:
+                  print(f"      {err}")
+              failed = failed or not ok
+          sys.exit(1 if failed else 0)
+          EOF
+
+  # Pushes to main only. Publishes the real test count to the `badges` branch (the README
+  # badge reads it) and, when every test passed, writes that count into README.md.
+  # Pushes made with GITHUB_TOKEN do not start another workflow run, so this cannot loop.
+  publish:
+    needs: test
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: publish
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Fetch results from the test job
+        id: fetch
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: test-results
+          path: ${{ runner.temp }}/results
+
+      - name: Set bot identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Push badge to the badges branch
+        if: steps.fetch.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          publish="$RUNNER_TEMP/badge"
+          mkdir "$publish" && cp "$RUNNER_TEMP/results/tests.json" "$publish/" && cd "$publish"
+          git init -q -b badges
+          git add tests.json
+          git commit -q -m "Update test-count badge from run ${GITHUB_RUN_ID}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
+          cat tests.json
+
+      - name: Write the test count into README.md (only if every test passed)
+        if: steps.fetch.outcome == 'success' && needs.test.result == 'success'
+        run: |
+          python3 scripts/check_test_count.py --update-readme "$RUNNER_TEMP/results/pytest-results.xml" README.md
+          if git diff --quiet README.md; then
+            exit 0
+          fi
+          count=$(python3 -c "import re;print(re.search(r'\((\d+) tests\)', open('README.md').read()).group(1))")
+          git add README.md
+          git commit -q -m "Update README test count to ${count}"
+          if ! git push -q origin HEAD:main; then
+            echo "::warning::main moved on during this run; the next push will update the README count."
+          fi
