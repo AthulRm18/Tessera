@@ -70,3 +70,14 @@ htmlcov/
 
 # Local Claude outputs
 Claude outputs/
+
+# Demo video recordings (too large for git; shared separately)
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+*.cap/
+
+# Local demo-prep scripts and their output (machine-specific paths)
+/demo/
