@@ -35,7 +35,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-5-tasks">The 5 tasks</a> ·
   <a href="#judging-criteria">Judging criteria</a> ·
-  <a href="#setup">Setup</a> ·
+  <a href="#setup">Generate your own</a> ·
   <a href="#team">Team</a>
 </p>
 
@@ -75,7 +75,7 @@ You only need **Docker**, on Linux or on Windows with WSL2. No Python, no Harbor
 **Linux / WSL2 terminal:**
 
 ```bash
-# Get a fresh copy, go into it and run the whole check (about 10 minutes).
+# Get a fresh copy, go into it and run the whole check (about 15 minutes).
 # Each step runs only if the one before it worked.
 cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd tessera-check && \
   docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" \
@@ -85,7 +85,7 @@ cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd t
 **Windows (PowerShell):**
 
 ```powershell
-# Runs the same check inside WSL2 (about 10 minutes). Needs WSL2 with Ubuntu, and Docker Desktop
+# Runs the same check inside WSL2 (about 15 minutes). Needs WSL2 with Ubuntu, and Docker Desktop
 # with Settings > Resources > WSL integration turned on for Ubuntu.
 # If Ubuntu is not your default WSL distro, write "wsl -d Ubuntu -e bash ..." instead.
 wsl -e bash -lc 'cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd tessera-check && docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh'
@@ -149,7 +149,24 @@ This starts from an empty container, installs everything, and then:
 4. reruns the whole pipeline on one task offline, using saved AI answers (`tessera run --replay`, no API key, no cost),
 5. opens the Tessera menu, so you can browse the accepted and rejected tasks, their tests and the recorded results (press `q` to quit).
 
-**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 2 Dec 2026 on a fresh clone of `new-fixes` (`34a76d6`): every setup check PASS, `185 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `689s` ([log](evidence/clean_container/verify_2026-12-02_new-fixes_34a76d6.log)). Running it a second time in the same folder gives the same result ([log](evidence/clean_container/verify_2026-12-02_new-fixes_35d8151_run2_same_folder.log)), and afterwards the folder deletes without sudo, also after Ctrl+C ([log](evidence/clean_container/verify_2026-12-02_new-fixes_35d8151_ctrl-c.log)). Earlier runs are kept in [`evidence/clean_container/`](evidence/clean_container/).
+| Menu | What it does |
+|---|---|
+| `/setup` | Check Docker, Harbor, git, Python and disk space |
+| `/results` | Show the recorded results tables |
+| `/samples` | Browse the 5 accepted tasks: gate checklist, instructions, tests, reference diff, package files |
+| `/rejected` | Browse the 4 rejected tasks: which check failed and why, their requirements and diff |
+| `/tests` | Run our own test suite |
+| `/verify` | Re-check all 5 tasks in Docker (`nop = 0.0`, `oracle = 1.0`) |
+| `/replay` | Replay a past run offline from saved AI answers (no API calls) |
+| `/generate` | Generate new tasks for real (needs your own API key, see [Generate your own tasks](#setup)) |
+
+Every menu action prints the command it runs, so you can repeat it by hand.
+
+The container mounts the repository and `/tmp` at the same paths as on your machine, because Tessera starts its task containers through your machine's Docker.
+
+This one command is all you need to check our work. To generate new tasks or change Tessera's code, see [Generate your own tasks](#setup).
+
+**You should see:** every setup check PASS, all tests passed, and `nop = 0.0` / `oracle = 1.0` for every task, and the replay reporting `Cache hits: 6/6`. The internet is used only for installing. We last ran this on 3 Dec 2026 on a fresh clone of `main` (`9cbbd03`): every setup check PASS, `200 passed`, all 5 tasks correct, and the replay accepted `task_001` with `Cache hits: 6/6`, in `815s` ([log](evidence/clean_container/verify_2026-12-03_main_9cbbd03.log)). Running it a second time in the same folder gives the same result ([log](evidence/clean_container/verify_2026-12-02_new-fixes_35d8151_run2_same_folder.log)), and afterwards the folder deletes without sudo, also after Ctrl+C ([log](evidence/clean_container/verify_2026-12-02_new-fixes_35d8151_ctrl-c.log)). Earlier runs are kept in [`evidence/clean_container/`](evidence/clean_container/).
 
 ---
 
@@ -304,12 +321,14 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 
 <a id="setup"></a>
 
-## <img src="assets/icons/code-terminal.svg" width="24" height="24" alt=""> Step-by-step setup
-
-**You need:** Python `3.12+` (needed by Harbor `0.25.0`; Tessera itself also runs on `3.11`), [`uv`](https://docs.astral.sh/uv/), `git`, Docker, and Harbor `0.25.0`.
+## <img src="assets/icons/code-terminal.svg" width="24" height="24" alt=""> Generate your own tasks
 
 > [!TIP]
-> **No API key is needed to check our work.** Everything except generating brand-new tasks costs nothing and needs no `.env` file.
+> **Only checking our work?** You don't need this section. [The one command above](#try-it) does everything: setup, tests, all 5 Harbor checks, the replay, and the menu. It needs only Docker and no API key.
+>
+> **This section is only for generating new tasks or changing Tessera's code.** The one command runs in a throwaway container: every launch reinstalls everything and reruns all the checks (about 15 minutes before you reach the menu), and the install it builds only works inside that container, so you can't use it from your own terminal afterwards. For repeated generating or coding, set Tessera up once on your own machine:
+
+**You need:** Python `3.12+` (needed by Harbor `0.25.0`; Tessera itself also runs on `3.11`), [`uv`](https://docs.astral.sh/uv/), `git`, Docker, Harbor `0.25.0`, and your own API key.
 
 **1. Install Harbor `0.25.0`** (once). `uv sync` below does not install it.
 
@@ -324,7 +343,7 @@ uv tool install --python 3.12 "harbor==0.25.0"
 wsl -e bash -lc 'curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv tool install --python 3.12 "harbor==0.25.0"'
 ```
 
-**2. Set up Tessera** (once): get the code and the target repo at the pinned commit, build the Docker image the tasks run in, install, and open the Tessera menu.
+**2. Set up Tessera** (once): get the code and the target repo at the pinned commit, build the Docker image the tasks run in, install, and check the setup.
 
 **Linux / WSL2 terminal** (each step runs only if the one before it worked):
 
@@ -334,7 +353,7 @@ cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
   && git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
   && docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment \
   && uv sync --frozen --extra dev \
-  && uv run tessera
+  && uv run tessera doctor
 ```
 
 **Windows (PowerShell)** (works in the built-in Windows PowerShell and in PowerShell 7). Docker Desktop must be running. Paste the lines one at a time, and stop if a line shows an error:
@@ -347,27 +366,19 @@ git clone https://github.com/pallets/click.git target_repo
 git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
 docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
 uv sync --frozen --extra dev
-uv run tessera
+uv run tessera doctor
 ```
 
-If `git clone` says `Tessera` "already exists":
-- **setup finished before:** just `cd ~/Tessera`, then `uv run tessera`;
-- **setup stopped partway** (for example Docker was not running): delete the folder and run the setup again. `rm -rf ~/Tessera` on Linux / WSL2, `Remove-Item -Recurse -Force ~\Tessera` in Windows PowerShell. A half-finished folder is missing `target_repo/`, the Docker image or `.venv/`, so `/verify`, `/tests` and `/setup` fail in it.
+If `git clone` says `Tessera` "already exists": if setup finished before, just `cd ~/Tessera`. If it stopped partway (for example Docker was not running), delete the folder (`rm -rf ~/Tessera` on Linux / WSL2, `Remove-Item -Recurse -Force ~\Tessera` in PowerShell) and run the setup again.
 
-**3. Use it.** From the menu you can do everything below without typing commands:
+**3. Add your API key and generate.** Copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell), add your key, then:
 
-| Menu | What it does |
-|---|---|
-| `/setup` | Check Docker, Harbor, git, Python and disk space |
-| `/results` | Show the recorded results tables |
-| `/samples` | Browse the 5 accepted tasks: gate checklist, instructions, tests, reference diff, package files |
-| `/rejected` | Browse the 4 rejected tasks: which check failed and why, their requirements and diff |
-| `/tests` | Run our own test suite |
-| `/verify` | Re-check all 5 tasks in Docker (`nop = 0.0`, `oracle = 1.0`) |
-| `/replay` | Replay a past run offline from saved AI answers (no API calls) |
-| `/generate` | Generate new tasks for real (needs your own API key) |
+```bash
+uv run tessera doctor --live              # also checks the API key works
+uv run tessera run -n 5 -o jobs/my_batch_1
+```
 
-Every menu action prints the command it runs, so you can repeat it by hand. Press `q` to quit.
+Or run `uv run tessera` and pick `/generate` from the menu.
 
 <details>
 <summary><b>Good to know</b></summary>
@@ -377,7 +388,6 @@ Every menu action prints the command it runs, so you can repeat it by hand. Pres
 - **Windows:** clone into a short folder path, or use `git clone -c core.longpaths=true ...`, because some evidence file paths are long.
 - **Menu:** `uv run tessera` opens the menu only in a real terminal. In a script, a pipe or CI it prints the command list instead, so it never waits for input.
 - **Replay:** replays the first task of the earlier Batch 2 run from [`evidence/demo_cache_task001/`](evidence/demo_cache_task001/). It is a single-task demo, not a full 5-task replay.
-- **One-command check:** the container must mount the repo and `/tmp` at the same paths as on the host, because Tessera starts sibling containers through the host's Docker.
 
 </details>
 
@@ -395,11 +405,9 @@ Run every command from inside the `Tessera` folder and start it with `uv run`: T
 | `uv run tessera report` | Prints the results tables from saved evidence |
 | `uv run tessera run -n 1 --replay -o jobs/replay_1` | Replays a past run offline from saved AI answers (no API key, no cost) |
 | `uv run tessera profile` | Runs Click's own tests and maps the code |
-| `uv run tessera run -n N -o DIR` | Generates, checks and packages `N` new tasks into `DIR` (needs an API key, see below) |
+| `uv run tessera run -n N -o DIR` | Generates, checks and packages `N` new tasks into `DIR` (needs an API key, see step 3) |
 
-Tessera never overwrites tasks from an earlier run, so give each `tessera run` a new `-o` folder (`jobs/replay_2`, `jobs/replay_3`, ...). The menu does this for you.
-
-**Generating new tasks for real** needs your own API key: copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell), add your key, check it with `uv run tessera doctor --live`, then `uv run tessera run -n 5 -o jobs/my_batch_1`.
+Tessera never overwrites tasks from an earlier run, so give each `tessera run` a new `-o` folder (`jobs/my_batch_2`, `jobs/replay_2`, ...). The menu does this for you.
 
 ---
 
