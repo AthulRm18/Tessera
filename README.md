@@ -82,25 +82,20 @@ cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd t
 ```powershell
 # Runs the same check inside WSL2 (about 10 minutes). Needs WSL2 with Ubuntu, and Docker Desktop
 # with Settings > Resources > WSL integration turned on for Ubuntu.
+# If Ubuntu is not your default WSL distro, write "wsl -d Ubuntu -e bash ..." instead.
 wsl -e bash -lc 'cd ~ && git clone https://github.com/AthulRm18/Tessera.git tessera-check && cd tessera-check && docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh'
 ```
 
 > [!WARNING]
 > Run it in a fresh clone, not a copy you work in: the check re-downloads `target_repo/` and replaces `.venv/`. On WSL2, keep the clone in your Linux home folder (`~`), not under `/mnt/c`. The Windows command does this for you.
 
-If `~/tessera-check` already exists, `git clone` stops with "already exists". Delete the old copy, then paste the block again:
+> [!NOTE]
+> **Running it from a script or CI?** Leave out `-it` (in both the Linux and the Windows command). The check then runs the same steps and ends without opening the menu, so it never waits for input. (With `-it` but no terminal attached, Docker refuses to start with "the input device is not a TTY".)
 
-```bash
-# Linux / WSL2 terminal
-rm -rf ~/tessera-check
-```
+<details>
+<summary><b>Running it again, or troubleshooting?</b></summary>
 
-```powershell
-# Windows (PowerShell)
-wsl -e bash -lc 'rm -rf ~/tessera-check'
-```
-
-To repeat the check in the same copy without cloning again (safe to run as often as you like):
+**Repeat the check in the same copy** without cloning again (safe to run as often as you like):
 
 ```bash
 # Linux / WSL2 terminal
@@ -113,19 +108,33 @@ cd ~/tessera-check && docker run --rm -it -v /var/run/docker.sock:/var/run/docke
 wsl -e bash -lc 'cd ~/tessera-check && docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v /tmp:/tmp -w "$PWD" python:3.12-slim bash scripts/clean_container_check.sh'
 ```
 
-> [!TIP]
-> The check runs as root inside Docker and gives every file back to you when it ends, even if you stop it with Ctrl+C. If an older copy still shows `Permission denied` when you delete it, give the files back first (no sudo needed), then delete it as usual:
-> ```bash
-> # Linux / WSL2 terminal
-> cd ~/tessera-check && docker run --rm -v "$PWD:$PWD" -w "$PWD" python:3.12-slim chown -R "$(id -u):$(id -g)" .
-> ```
-> ```powershell
-> # Windows (PowerShell)
-> wsl -e bash -lc 'cd ~/tessera-check && docker run --rm -v "$PWD:$PWD" -w "$PWD" python:3.12-slim chown -R "$(id -u):$(id -g)" .'
-> ```
+**Start over from a fresh clone.** If `~/tessera-check` already exists, `git clone` stops with "already exists". Delete the old copy, then paste the block again:
 
-> [!NOTE]
-> **Running it from a script or CI?** Leave out `-it` (in both the Linux and the Windows command). The check then runs the same steps and ends without opening the menu, so it never waits for input. (With `-it` but no terminal attached, Docker refuses to start with "the input device is not a TTY".)
+```bash
+# Linux / WSL2 terminal
+rm -rf ~/tessera-check
+```
+
+```powershell
+# Windows (PowerShell)
+wsl -e bash -lc 'rm -rf ~/tessera-check'
+```
+
+**`Permission denied` when deleting?** The check runs as root inside Docker and gives every file back to you when it ends, even after Ctrl+C. A copy made by an older version may still hold root-owned files. Give them back first (no sudo needed), then delete as above:
+
+```bash
+# Linux / WSL2 terminal
+cd ~/tessera-check && docker run --rm -v "$PWD:$PWD" -w "$PWD" python:3.12-slim chown -R "$(id -u):$(id -g)" .
+```
+
+```powershell
+# Windows (PowerShell)
+wsl -e bash -lc 'cd ~/tessera-check && docker run --rm -v "$PWD:$PWD" -w "$PWD" python:3.12-slim chown -R "$(id -u):$(id -g)" .'
+```
+
+**`wsl` opens the wrong Linux** (for example `docker-desktop`)? Add `-d Ubuntu`: `wsl -d Ubuntu -e bash -lc '...'`.
+
+</details>
 
 This starts from an empty container, installs everything, and then:
 
@@ -278,9 +287,22 @@ Their files are kept in [`evidence/rejected/`](evidence/rejected/).
 > [!TIP]
 > **No API key is needed to check our work.** Everything except generating brand-new tasks costs nothing and needs no `.env` file.
 
-Get the code and the target repo at the pinned commit, build the Docker image the tasks run in, install, and open the Tessera menu. Each step runs only if the one before it worked.
+**1. Install Harbor `0.25.0`** (once). `uv sync` below does not install it.
 
-**Linux / WSL2 terminal:**
+```bash
+# Linux / WSL2 terminal
+uv tool install --python 3.12 "harbor==0.25.0"
+```
+
+```powershell
+# Windows (PowerShell): Harbor goes inside WSL2, where Tessera finds it by itself.
+# This installs uv inside WSL2 first, then Harbor.
+wsl -e bash -lc 'curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv tool install --python 3.12 "harbor==0.25.0"'
+```
+
+**2. Set up Tessera** (once): get the code and the target repo at the pinned commit, build the Docker image the tasks run in, install, and open the Tessera menu.
+
+**Linux / WSL2 terminal** (each step runs only if the one before it worked):
 
 ```bash
 cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
@@ -291,23 +313,24 @@ cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
   && uv run tessera
 ```
 
-**Windows (PowerShell 7):**
+**Windows (PowerShell)** (works in the built-in Windows PowerShell and in PowerShell 7). Docker Desktop must be running. Paste the lines one at a time, and stop if a line shows an error:
 
 ```powershell
-# Docker Desktop must be running, and Harbor installed inside WSL2 (Tessera finds it there by itself).
-cd ~ &&
-  git clone -c core.longpaths=true https://github.com/AthulRm18/Tessera.git &&
-  cd Tessera &&
-  git clone https://github.com/pallets/click.git target_repo &&
-  git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 &&
-  docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment &&
-  uv sync --frozen --extra dev &&
-  uv run tessera
+cd ~
+git clone -c core.longpaths=true https://github.com/AthulRm18/Tessera.git
+cd Tessera
+git clone https://github.com/pallets/click.git target_repo
+git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment
+uv sync --frozen --extra dev
+uv run tessera
 ```
 
-If `~/Tessera` already exists, `git clone` stops with "already exists": either `cd ~/Tessera; uv run tessera` to use it, or delete it and paste the block again.
+If `git clone` says `Tessera` "already exists":
+- **setup finished before:** just `cd ~/Tessera`, then `uv run tessera`;
+- **setup stopped partway** (for example Docker was not running): delete the folder and run the setup again. `rm -rf ~/Tessera` on Linux / WSL2, `Remove-Item -Recurse -Force ~\Tessera` in Windows PowerShell. A half-finished folder is missing `target_repo/`, the Docker image or `.venv/`, so `/verify`, `/tests` and `/setup` fail in it.
 
-From the menu you can do everything below without typing commands:
+**3. Use it.** From the menu you can do everything below without typing commands:
 
 | Menu | What it does |
 |---|---|
@@ -321,58 +344,6 @@ From the menu you can do everything below without typing commands:
 | `/generate` | Generate new tasks for real (needs your own API key) |
 
 Every menu action prints the command it runs, so you can repeat it by hand. Press `q` to quit.
-
-**Prefer plain commands?** These do the same things without the menu. Already ran the block above? Skip the setup part and start from `cd ~/Tessera`.
-
-**Linux / WSL2 terminal:**
-
-```bash
-# Setup (once): get the code and the target repo, build the Docker image, install
-cd ~ && git clone https://github.com/AthulRm18/Tessera.git && cd Tessera \
-  && git clone https://github.com/pallets/click.git target_repo \
-  && git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
-  && docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment \
-  && uv sync --frozen --extra dev
-
-# Check our work (no API key, no cost); run these from inside ~/Tessera
-cd ~/Tessera
-uv run tessera doctor                                   # check the setup
-uv run pytest tests/ -v                                 # run our own tests
-uv run tessera verify samples/                          # re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
-uv run tessera report                                   # show the recorded results
-uv run tessera run -n 1 --replay -o jobs/demo_replay_$(date +%Y%m%d-%H%M%S)   # replay a past run offline from saved AI answers (new folder each time)
-
-# Generate new tasks for real (needs your own API key)
-cp .env.example .env          # then add your key
-uv run tessera doctor --live
-uv run tessera run -n 5 -o jobs/my_batch_$(date +%Y%m%d-%H%M%S)
-```
-
-**Windows (PowerShell 7):**
-
-```powershell
-# Setup (once): get the code and the target repo, build the Docker image, install
-cd ~ &&
-  git clone -c core.longpaths=true https://github.com/AthulRm18/Tessera.git &&
-  cd Tessera &&
-  git clone https://github.com/pallets/click.git target_repo &&
-  git -C target_repo checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 &&
-  docker build -t tessera-click-hardened:cf19179 samples/task_001_types_parameter_va/environment &&
-  uv sync --frozen --extra dev
-
-# Check our work (no API key, no cost); run these from inside ~\Tessera
-cd ~\Tessera
-uv run tessera doctor                                   # check the setup
-uv run pytest tests/ -v                                 # run our own tests
-uv run tessera verify samples/                          # re-check all 5 tasks in Docker (expect nop=0.0, oracle=1.0)
-uv run tessera report                                   # show the recorded results
-uv run tessera run -n 1 --replay -o "jobs/demo_replay_$(Get-Date -Format yyyyMMdd-HHmmss)"   # replay a past run offline from saved AI answers (new folder each time)
-
-# Generate new tasks for real (needs your own API key)
-Copy-Item .env.example .env   # then add your key
-uv run tessera doctor --live
-uv run tessera run -n 5 -o "jobs/my_batch_$(Get-Date -Format yyyyMMdd-HHmmss)"
-```
 
 <details>
 <summary><b>Good to know</b></summary>
@@ -388,19 +359,23 @@ uv run tessera run -n 5 -o "jobs/my_batch_$(Get-Date -Format yyyyMMdd-HHmmss)"
 
 ### All commands
 
-Tessera is installed inside the project's `.venv`, not on your system, so start every command with `uv run` from inside the project folder. Typing just `tessera` or `doctor` gives "command not found". (Or activate it once, and plain `tessera ...` works in that terminal: `source .venv/bin/activate` on Linux / WSL2, `.venv\Scripts\Activate.ps1` in Windows PowerShell.)
-
-Tessera never overwrites tasks from an earlier run, so give each `tessera run` a new `-o` folder. The menu does this for you.
+Run every command from inside the `Tessera` folder and start it with `uv run`: Tessera is installed in the project's `.venv`, not on your system, so typing just `tessera` gives "command not found".
 
 | Command | What it does |
 |---|---|
 | `uv run tessera` | Opens the interactive menu (in a real terminal; prints this list otherwise) |
 | `uv run tessera ui` | Opens the interactive menu by name |
 | `uv run tessera doctor` | Checks Docker, Harbor, git, Python and disk space (`--live` also checks API keys) |
-| `uv run tessera profile` | Runs Click's own tests and maps the code |
-| `uv run tessera run -n N` | Generates, checks and packages `N` tasks (`-o DIR` to choose the output folder) |
-| `uv run tessera verify PATH` | Re-runs the Harbor checks on one task or a whole folder |
+| `uv run pytest tests/ -v` | Runs our own test suite |
+| `uv run tessera verify samples/` | Re-runs the Harbor checks on all 5 tasks (expect `nop = 0.0`, `oracle = 1.0`); also takes a single task folder |
 | `uv run tessera report` | Prints the results tables from saved evidence |
+| `uv run tessera run -n 1 --replay -o jobs/replay_1` | Replays a past run offline from saved AI answers (no API key, no cost) |
+| `uv run tessera profile` | Runs Click's own tests and maps the code |
+| `uv run tessera run -n N -o DIR` | Generates, checks and packages `N` new tasks into `DIR` (needs an API key, see below) |
+
+Tessera never overwrites tasks from an earlier run, so give each `tessera run` a new `-o` folder (`jobs/replay_2`, `jobs/replay_3`, ...). The menu does this for you.
+
+**Generating new tasks for real** needs your own API key: copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell), add your key, check it with `uv run tessera doctor --live`, then `uv run tessera run -n 5 -o jobs/my_batch_1`.
 
 ---
 
