@@ -14,6 +14,10 @@
 <p align="center">
   <a href="https://tessera.atharv.site"><b>Browse the 5 tasks and the evidence in the live explorer → tessera.atharv.site</b></a>
 </p>
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=DjRwKbq4KLI"><b>▶ Watch the demo video on YouTube</b></a>
+</p>
+
 
 <p align="center">
   <img alt="Harbor 0.25.0" src="https://img.shields.io/badge/Harbor-0.25.0-FF3D7F?style=flat-square">
