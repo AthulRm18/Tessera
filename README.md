@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://tessera1.vercel.app"><b>Browse the 5 tasks and the evidence in the live explorer → tessera1.vercel.app</b></a>
+  <a href="https://tessera.atharv.site"><b>Browse the 5 tasks and the evidence in the live explorer → tessera.atharv.site</b></a>
 </p>
 
 <p align="center">
