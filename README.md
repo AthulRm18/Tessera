@@ -40,6 +40,8 @@
 </p>
 
 ---
+<img width="2854" height="1974" alt="homepage-and-terminal-menu" src="https://github.com/user-attachments/assets/53ab2962-88ce-4c26-80cd-2243e669c6ed" />
+
 
 ## <img src="assets/icons/tools-sparkles.svg" width="24" height="24" alt=""> The idea
 
