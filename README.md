@@ -166,7 +166,7 @@ This starts from an empty container, installs everything, and then:
 | `/replay` | Replay a past run offline from saved AI answers (no API calls) |
 | `/generate` | Generate new tasks for real (needs your own API key, see [Generate your own tasks](#setup)) |
 
-Every menu action prints the command it runs, so you can repeat it by hand.
+Each menu action displays the command it executes, allowing you to run it manually whenever needed.
 
 The container mounts the repository and `/tmp` at the same paths as on your machine, because Tessera starts its task containers through your machine's Docker.
 
